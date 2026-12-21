@@ -1,5 +1,6 @@
 """SQLite persistence layer (stdlib only, cross-platform)."""
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -54,6 +55,18 @@ _lock = threading.Lock()
 _conn = sqlite3.connect(str(DATA_DIR / "app.db"), check_same_thread=False)
 _conn.row_factory = sqlite3.Row
 
+
+def _owner_only(path):
+    """The database holds API keys and findings: only its owner may read it."""
+    if os.name == "posix":
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+
+
+_owner_only(DATA_DIR / "app.db")
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (
     id TEXT PRIMARY KEY,
@@ -65,6 +78,7 @@ CREATE TABLE IF NOT EXISTS projects (
     in_scope TEXT DEFAULT '[]',
     out_scope TEXT DEFAULT '[]',
     rules TEXT DEFAULT '',
+    rate_limit INTEGER DEFAULT 10,
     created_at TEXT,
     updated_at TEXT
 );
@@ -94,6 +108,8 @@ CREATE TABLE IF NOT EXISTS steps (
     output TEXT DEFAULT '',
     exit_code INTEGER,
     guide TEXT DEFAULT '',
+    reason TEXT DEFAULT '',
+    needs TEXT DEFAULT '[]',
     created_at TEXT,
     finished_at TEXT
 );
@@ -165,6 +181,8 @@ CREATE TABLE IF NOT EXISTS kv (
 
 # Columns added after v1.0 — migrated automatically on startup.
 MIGRATIONS = {
+    "projects": [("rate_limit", "INTEGER DEFAULT 10")],
+    "steps": [("reason", "TEXT DEFAULT ''"), ("needs", "TEXT DEFAULT '[]'")],
     "findings": [
         ("dup_score", "INTEGER"),
         ("dup_risk", "TEXT DEFAULT ''"),
@@ -184,14 +202,33 @@ MIGRATIONS = {
 }
 
 
+def _columns(table: str) -> set:
+    return {r["name"] for r in _conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _backup():
+    """Copy the database file before changing its structure (nothing to do in memory)."""
+    main = next((r["file"] for r in _conn.execute("PRAGMA database_list") if r["name"] == "main"), "")
+    if not main:
+        return
+    target = f"{main}.copia-{datetime.now():%Y%m%d-%H%M%S}"
+    os.close(os.open(target, os.O_CREAT | os.O_WRONLY, 0o600))
+    copy = sqlite3.connect(target)
+    try:
+        _conn.backup(copy)
+    finally:
+        copy.close()
+
+
 def init_db():
     with _lock:
+        pending = [(table, col, ddl) for table, cols in MIGRATIONS.items()
+                   for col, ddl in cols if _columns(table) and col not in _columns(table)]
+        if pending:
+            _backup()
         _conn.executescript(SCHEMA)
-        for table, cols in MIGRATIONS.items():
-            existing = {r["name"] for r in _conn.execute(f"PRAGMA table_info({table})")}
-            for col, ddl in cols:
-                if col not in existing:
-                    _conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+        for table, col, ddl in pending:
+            _conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
         _conn.commit()
     _seed_demo_project()
 
@@ -275,7 +312,7 @@ def delete(table: str, row_id: str):
 
 
 JSON_FIELDS = {"in_scope", "out_scope", "phases", "reproduction", "checklist", "items",
-               "screenshots", "payout_table"}
+               "screenshots", "payout_table", "needs"}
 
 
 def row_out(row):

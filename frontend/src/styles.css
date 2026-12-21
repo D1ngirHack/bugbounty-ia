@@ -148,6 +148,7 @@ tr.clickable:hover td { background: var(--panel2); }
 .alert { padding: 11px 14px; border-radius: 9px; font-size: 13px; margin: 10px 0; }
 .alert.err { background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.35); color: #fca5a5; }
 .alert.ok { background: rgba(45,212,167,.08); border: 1px solid rgba(45,212,167,.3); color: #6ee7c7; }
+.alert.warn { background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.35); color: #fcd34d; }
 .alert.info { background: rgba(56,189,248,.08); border: 1px solid rgba(56,189,248,.3); color: #7dd3fc; }
 .alert code { font-family: var(--mono); background: rgba(11,16,24,.75); padding: 1px 5px; border-radius: 4px; font-size: 12px; color: #a5f3d0; }
 .alert ol li { margin: 2px 0; }
@@ -295,3 +296,9 @@ a.res-tool:hover { border-color: var(--accent); transform: translateY(-1px); }
 }
 .prov-group-label:first-of-type { margin-top: 4px; }
 .check { height: 100%; } /* equal-height cards inside a grid row */
+
+/* Ventana «Te toca a ti» */
+.task-steps { margin: 6px 0 6px 20px; }
+.task-steps li { margin: 5px 0; }
+.task-why { white-space: pre-wrap; }
+.btn:focus-visible, .step-head:focus-visible, .check:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }

@@ -472,7 +472,7 @@ class NumberedCanvas(pdfcanvas.Canvas):
             self.line(18 * mm, 15.5 * mm, w - 18 * mm, 15.5 * mm)
             self.setFont(F["reg"], 7.4)
             self.setFillColor(MUTED)
-            self.drawString(18 * mm, 10.5 * mm, "BugBounty AI · v1.2 · Diciembre 2026")
+            self.drawString(18 * mm, 10.5 * mm, "BugBounty AI · v1.2.1 · Diciembre 2026")
             self.drawCentredString(w / 2, 10.5 * mm, "Solo para programas autorizados")
             self.setFont(F["bold"], 7.4)
             self.setFillColor(NAVY)
@@ -533,7 +533,7 @@ def cover() -> list:
     story.append(Spacer(1, 5 * mm))
     story.append(table(
         ["Documento", "Aplicación", "Ámbito"],
-        [["Guía de uso completa (v1.2)", "BugBounty AI — backend FastAPI + frontend React/Vite",
+        [["Guía de uso completa (v1.2.1)", "BugBounty AI — backend FastAPI + frontend React/Vite",
           "Windows y Linux · Kali recomendado"],
          ["Diciembre 2026", "Datos y capturas reales de la aplicación", "Solo programas autorizados"]],
         [48 * mm, 76 * mm, 50 * mm]))
@@ -953,18 +953,20 @@ ollama pull qwen2.5-coder:7b  # Qwen orientado a programación
     s.append(Spacer(1, 2 * mm))
     s.append(callout(
         "Cómo lo usa la IA",
-        "El token `[username]` se sustituye por tu apodo. La IA añade el User-Agent y las cabeceras a "
-        "cada `curl`/`httpx`/`nuclei` que genera, y en las guías te indica cómo ponerlas en Burp "
+        "El token `[username]` se sustituye por tu apodo. La app añade el User-Agent y las cabeceras a "
+        "todas las peticiones de las herramientas que ejecuta y, si le falta algún dato, no envía nada: te "
+        "lo pide en la ventana **Te toca a ti**. En las guías te indica cómo ponerlas en Burp "
         "(Proxy → Match and Replace). Así tus pruebas cumplen las normas del programa y cuentan. "
         "Recuerda pulsar **💾 Guardar ajustes**.", "tip"))
 
     s.append(H2("4.5 Ejecución de herramientas (modo híbrido)"))
     s.extend(bullets([
         "**Ejecutar automáticamente las herramientas instaladas:** cuando la herramienta existe en "
-        "el sistema (Kali o `~/.local/bin`), se ejecuta sola dentro del scope; si no existe, se "
-        "muestra una guía manual con el comando exacto para tu terminal.",
+        "el sistema (Kali o `~/.local/bin`) y la app puede hacer cumplir los límites del programa, se "
+        "ejecuta sola; si no, te lo pide en la ventana **Te toca a ti** con el comando exacto.",
         "**Timeout por comando (segundos):** límite de tiempo para cada herramienta (300 por defecto). "
-        "Auméntalo en programas con activos lentos o reduce si quieres pasos más ágiles.",
+        "Al agotarse, el paso queda como **parcial** y conserva lo encontrado. Auméntalo si nuclei o ffuf "
+        "se quedan a medias, sobre todo con un límite de peticiones bajo.",
         "**Tu apodo / handle (para el PDF):** aparece en la portada y en la cabecera del reporte "
         "(p. ej. `d1ngirhack`). Si lo dejas vacío se usa «BugBounty AI».",
         "**Herramientas detectadas:** la tabla inferior muestra el estado de las herramientas de "
@@ -1062,10 +1064,18 @@ def sec_6() -> list:
         "Pega en **📜 Reglas del programa** las prohibiciones, tipos de vulnerabilidad excluidos, "
         "requisitos de participación y plazos. Se incluyen en el proyecto y el PDF las resume en el "
         "anexo de alcance.",
+        "En **Máximo de peticiones por segundo** pon el límite que indique el programa (10 si no dice "
+        "nada). Es una media: algunas herramientas concentran sus peticiones en picos breves.",
         "Elige el **Idioma del reporte PDF** (inglés o español) y revisa la **URL del programa**.",
         "Pulsa **💾 Guardar scope y reglas** al terminar. Sin guardar, los cambios no se aplican.",
     ]))
 
+    s.append(callout(
+        "Cómo se interpreta cada entrada",
+        "`*.example.com` cubre el dominio y sus subdominios. `https://api.example.com/v1` autoriza "
+        "**solo** esa ruta, con ese protocolo y puerto; sin ruta, todo ese sitio. Un rango excluido "
+        "dentro de otro autorizado se respeta. Si una entrada no se puede aplicar, verás un aviso "
+        "arriba en esta pestaña.", "info"))
     s.append(H2("6.4 Probar el scope antes de trabajar"))
     s.append(P(
         "En **🧪 Probar el scope**, escribe una URL o host y pulsa **Comprobar**. La app responde "
@@ -1363,24 +1373,36 @@ def sec_9() -> list:
           "para planificar; sin IA se ignoran las instrucciones libres."],
          ["2. Elegir fases", "Marca una o varias: Reconocimiento pasivo, Superficie web, JS & secretos, "
           "Escaneo y Verificación dirigida."],
-         ["3. Pulsar 🤖 Lanzar escaneo", "La app planifica los pasos, valida cada comando contra el scope "
-          "y ejecuta o propone cada paso."],
-         ["4. Seguir el progreso", "Cada paso muestra su estado: pendiente, ejecutando, hecho, manual, "
-          "bloqueado, error u omitido. Si un comando sale del scope aparece como **bloqueado** con el "
-          "motivo y no se ejecuta."],
-         ["5. Pasos manuales", "Si una herramienta no está instalada, el paso queda en manual con una guía "
-          "y el comando exacto. Ejecútalo en tu terminal, pega la salida en «Resultado manual» y pulsa "
-          "**💾 Guardar resultado**."],
-         ["6. Analizar con IA", "Pulsa **🧠 Analizar con IA** para convertir las salidas en hallazgos, "
-          "resumen y nuevas hipótesis. Después pulsa **🐞 Ver vulnerabilidades**."]],
+         ["3. Pulsar 🤖 Lanzar escaneo", "La app planifica los pasos y, justo antes de cada uno, comprueba objetivo y "
+          "opciones y añade cabeceras y límites. Solo puede haber un escaneo en marcha por proyecto."],
+         ["4. Seguir el progreso", "Cada paso muestra su estado y el motivo. **Bloqueado**: fuera del scope, no se "
+          "ejecuta y no tienes que hacer nada. **Parcial**: se agotó el tiempo. **Interrumpido**: la app se "
+          "cerró. Con **⏹ Parar escaneo** se cierran la herramienta y sus procesos."],
+         ["5. Te toca a ti", "Si la app necesita algo, se abre una ventana (sección 9.2). El escaneo sigue "
+          "mientras tanto con lo que puede."],
+         ["6. Analizar con IA", "La app analiza las salidas al terminar. Si después envías resultados a mano, "
+          "pulsa **🧠 Analizar con IA**: añade lo nuevo sin duplicar ni tocar lo que hayas editado. Después pulsa **🐞 Ver vulnerabilidades**."]],
         [42 * mm, 132 * mm]))
-    s.append(H2("9.2 Fases disponibles"))
+    s.append(H2("9.2 La ventana «Te toca a ti»"))
+    s.append(figure("20-te-toca-a-ti.png",
+                    "Ventana «Te toca a ti»: motivo, pasos, comando para copiar y cuadro para enviar "
+                    "el resultado.", 164, 100))
+    s.extend(bullets([
+        "**Falta un dato** (por ejemplo, tu usuario en la plataforma): escríbelo y pulsa **Guardar y "
+        "continuar**. Se guarda en Ajustes y la app sigue sola.",
+        "**Tienes que ejecutar algo:** comprueba que el programa lo permite, copia el comando, ejecútalo en "
+        "tu terminal y pega la salida o sube un `.txt`. También puedes pulsar **No encontré nada** u "
+        "**Omitir**. La app no controla lo que ejecutas tú: respeta el scope y el límite de velocidad.",
+        "**Si la cierras,** queda el aviso «Tienes N tareas pendientes» en el escaneo y en la lista de "
+        "proyectos. Con **Avisarme si estoy en otra pestaña** recibes una notificación del navegador.",
+    ]))
+    s.append(H2("9.3 Fases disponibles"))
     s.append(table(
         ["Fase", "Descripción", "Herramientas típicas"],
         [["Reconocimiento pasivo", "Subdominios, fingerprinting, WAF.",
           "subfinder, assetfinder, gau, waybackurls"],
          ["Superficie web", "HTTP probing, crawling y URLs históricas.", "httpx, katana, gau"],
-         ["JS & secretos", "Endpoints ocultos y claves en JavaScript.", "jsluice, LinkFinder, SecretFinder"],
+         ["JS & secretos", "Endpoints ocultos y claves en JavaScript.", "katana + jsluice, nuclei"],
          ["Escaneo", "nmap, nuclei, nikto y fuzzing de rutas.", "nmap, nuclei, nikto, ffuf"],
          ["Verificación dirigida", "XSS, SQLi y parámetros (más ruidoso).", "dalfox, sqlmap, arjun"]],
         [38 * mm, 58 * mm, 78 * mm]))
@@ -1393,7 +1415,7 @@ def sec_9() -> list:
         "Pivoting automatizado acotado",
         "Tras analizar un escaneo, la app puede encadenar un pivoting automático de como máximo "
         "**2 rondas de 8 pasos** con los objetivos descubiertos que sigan dentro del scope. Cada "
-        "comando vuelve a pasar por el motor de scope; nada fuera del alcance se ejecuta.", "info"))
+        "comando vuelve a pasar por los mismos controles antes de ejecutarse.", "info"))
     s.append(callout(
         "Para The Hackers Labs",
         "No lances escaneos: el único activo es un repositorio de código. Si lo intentas, el motor de "
@@ -1407,8 +1429,8 @@ def sec_9() -> list:
     s.append(callout(
         "Programas que NO permiten escaneo automático",
         "Muchos programas prohíben escáneres ruidosos o fuzzing agresivo. **Antes de lanzar**, lee "
-        "las reglas. Si prohíben automatización: usa solo **Reconocimiento pasivo** (no envía tráfico "
-        "intrusivo) y haz el resto a mano desde la pestaña **Metodología** (hipótesis y checklists "
+        "las reglas. Si prohíben automatización: usa solo **Reconocimiento pasivo** (consultas a "
+        "fuentes públicas y unas pocas peticiones normales a la web) y haz el resto a mano desde la pestaña **Metodología** (hipótesis y checklists "
         "WSTG) con tu navegador y Burp. Respeta siempre los rate limits.", "warn"))
     s.append(PageBreak())
     return s
@@ -1905,6 +1927,9 @@ def sec_16() -> list:
           "El objetivo no está en in-scope o aparece en out-of-scope.",
           "Revisa **Scope**: tipo y valor del activo, y usa **Probar el scope**. Añade el activo solo si "
           "el programa lo autoriza."],
+         ["Salen pasos manuales aunque la herramienta está instalada",
+          "La app no puede hacerla cumplir el scope, las cabeceras o la velocidad.",
+          "Lee el motivo en la ventana **Te toca a ti** y decide si la ejecutas tú o la omites."],
          ["No puedo lanzar escaneos sobre un repositorio GitHub",
           "El repositorio se clasifica como **Otro activo** y no autoriza escaneo de red.",
           "Es el comportamiento correcto. Documenta el repo en Scope y trabaja con revisión manual y "
@@ -1958,7 +1983,7 @@ def sec_16() -> list:
           "Arranca con `--port 8001` y accede a esa URL, o detén el proceso anterior."],
          ["La app va lenta o se bloquea con el escaneo",
           "Herramientas lentas o timeout alto.",
-          "Reduce el **timeout por comando** en Ajustes, desmarca fases ruidosas o lanza escaneos más "
+          "Pulsa **⏹ Parar escaneo**, reduce el **timeout por comando** en Ajustes, desmarca fases ruidosas o lanza escaneos más "
           "pequeños."]],
         [44 * mm, 52 * mm, 78 * mm], font="td_small"))
     s.append(PageBreak())

@@ -47,6 +47,7 @@ export default function ScopeTab({ project, onSaved, showToast }) {
     name: project.name, platform: project.platform, program_url: project.program_url,
     description: project.description, report_language: project.report_language,
     in_scope: project.in_scope, out_scope: project.out_scope, rules: project.rules,
+    rate_limit: project.rate_limit || 10,
   })
   const [target, setTarget] = useState('')
   const [verdict, setVerdict] = useState(null)
@@ -71,15 +72,17 @@ export default function ScopeTab({ project, onSaved, showToast }) {
     setParsing(false)
   }
 
+  const cleanForm = () => ({
+    ...form,
+    rate_limit: Math.min(500, Math.max(1, parseInt(form.rate_limit) || 10)),
+    in_scope: form.in_scope.filter((e) => e.value.trim()),
+    out_scope: form.out_scope.filter((e) => e.value.trim()),
+  })
+
   const save = async () => {
     setSaving(true)
     try {
-      const clean = {
-        ...form,
-        in_scope: form.in_scope.filter((e) => e.value.trim()),
-        out_scope: form.out_scope.filter((e) => e.value.trim()),
-      }
-      await api.put(`/api/projects/${project.id}`, clean)
+      await api.put(`/api/projects/${project.id}`, cleanForm())
       onSaved()
       showToast('Scope guardado ✓')
     } catch (e) { showToast(e.message, true) }
@@ -88,11 +91,8 @@ export default function ScopeTab({ project, onSaved, showToast }) {
 
   const check = async () => {
     try {
-      await api.put(`/api/projects/${project.id}`, {
-        ...form,
-        in_scope: form.in_scope.filter((e) => e.value.trim()),
-        out_scope: form.out_scope.filter((e) => e.value.trim()),
-      })
+      await api.put(`/api/projects/${project.id}`, cleanForm())
+      onSaved()
       setVerdict(await api.post(`/api/projects/${project.id}/scope/check`, { target }))
     } catch (e) { showToast(e.message, true) }
   }
@@ -103,9 +103,20 @@ export default function ScopeTab({ project, onSaved, showToast }) {
         Copia aquí el scope <strong>tal cual lo define el programa</strong>. El motor de scope bloquea
         automáticamente cualquier comando que apunte a un activo excluido o no incluido.
         Los wildcard <span className="mono">*.example.com</span> cubren el dominio raíz y todos sus subdominios.
+        Una <strong>URL con ruta</strong> (<span className="mono">https://api.example.com/v1</span>) autoriza
+        solo esa ruta, y una URL sin ruta, solo ese sitio con su protocolo y puerto.
         Los activos de tipo <strong>Otro activo</strong> (repositorios de código, apps móviles…) se
         documentan en el scope pero <strong>no autorizan escaneo de red</strong> sobre su host.
       </div>
+
+      {project.scope_warnings?.length > 0 && (
+        <div className="alert warn">
+          <strong>Revisa estas entradas del scope guardado:</strong>
+          <ul style={{ margin: '4px 0 0 18px' }}>
+            {project.scope_warnings.map((w) => <li key={w}>{w}</li>)}
+          </ul>
+        </div>
+      )}
 
       <div className="card mt">
         <h2>📥 Importar scope desde texto del programa</h2>
@@ -144,6 +155,14 @@ export default function ScopeTab({ project, onSaved, showToast }) {
         <textarea rows={5} value={form.rules}
           placeholder={'Pega aquí las reglas: tipos de vulns aceptadas, rate limits, prohibiciones (DoS, ingeniería social…), cuentas de prueba…'}
           onChange={(e) => setForm({ ...form, rules: e.target.value })} />
+        <label htmlFor="rate-limit">Máximo de peticiones por segundo</label>
+        <input id="rate-limit" type="number" min="1" max="500" value={form.rate_limit} style={{ maxWidth: 160 }}
+          onChange={(e) => setForm({ ...form, rate_limit: e.target.value })} />
+        <p className="small muted" style={{ marginTop: 6 }}>
+          La app lo aplica a todo lo que ejecuta (es una media: puede haber picos breves). Pon el límite que indique el programa; si no
+          dice nada, 10 es prudente. Con un límite bajo, los escaneos largos pueden quedar a medias:
+          amplía entonces el tiempo máximo en Ajustes.
+        </p>
         <div className="row" style={{ gap: 12 }}>
           <div className="grow">
             <label>Idioma del reporte PDF</label>

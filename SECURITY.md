@@ -35,12 +35,16 @@ programas de terceros: esas se envían a cada programa.
 BugBounty AI es una herramienta **local y para una sola persona**. No tiene usuarios ni contraseña, y
 puede ejecutar programas en tu equipo.
 
-- Usa la release v1.2 o posterior. El código anterior a esa release aceptaba peticiones de
+- El código anterior a la release v1.2 aceptaba peticiones de
   otros equipos de la red y de otras webs, que podían leer las claves y ejecutar programas.
+- Usa la release v1.2.1 o posterior. En las anteriores, algunos comandos podían saltarse el scope: por
+  ejemplo, con objetivos escritos como `--target=...`, rangos mayores que el autorizado u opciones que
+  leen objetivos de un fichero. Si no puedes actualizar, desactiva «Ejecutar automáticamente las
+  herramientas instaladas» en Ajustes.
 - La app solo escucha en `127.0.0.1` y rechaza las peticiones de otras webs. No cambies `--host` ni la
   publiques con un proxy o un túnel.
 - Ciérrala cuando no la uses.
-- Las claves de API se guardan sin cifrar en `backend/data/app.db`. Protege esa carpeta y no la
-  compartas. Está excluida de Git.
+- Las claves de API se guardan sin cifrar en `backend/data/app.db` y en sus copias
+  `app.db.copia-*`. En Linux y macOS solo las puede leer tu usuario. No las compartas. Está excluida de Git.
 - Con un proveedor de IA en la nube, los datos que analices se envían a ese proveedor. Usa Ollama con
   un modelo local si no deben salir de tu equipo.

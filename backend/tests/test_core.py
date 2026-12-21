@@ -15,7 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from PIL import Image  # noqa: E402
 
-from app import agent, cvss, db, pdf_report, scope, scope_parser, tools  # noqa: E402
+from app import agent, command_policy, cvss, db, pdf_report, scope, scope_parser, tools  # noqa: E402
+
+
+def verdict_of(command, project):
+    return command_policy.build_from_text(command.split()[0], command, project, {})["status"]
 
 _real_state = None
 _module_tmp = None
@@ -66,23 +70,20 @@ class ScopeTests(unittest.TestCase):
         self.assertFalse(scope.check_target("notexample.com", PROJECT["in_scope"], PROJECT["out_scope"])["allowed"])
         self.assertFalse(scope.check_target("evil.com", PROJECT["in_scope"], PROJECT["out_scope"])["allowed"])
 
-    def test_url_entry_matches_host(self):
-        self.assertTrue(scope.check_target("api.example.org", PROJECT["in_scope"], PROJECT["out_scope"])["allowed"])
+    def test_url_entry_authorizes_only_its_path(self):
+        self.assertFalse(scope.check_target("api.example.org", PROJECT["in_scope"], PROJECT["out_scope"])["allowed"])
+        self.assertTrue(scope.check_target("https://api.example.org/v1/users", PROJECT["in_scope"], PROJECT["out_scope"])["allowed"])
 
     def test_ipv6_and_cidr(self):
         self.assertEqual(scope.host_of("http://[2001:db8::1]:8080/x"), "2001:db8::1")
         proj = {"in_scope": [{"type": "cidr", "value": "2001:db8::/32"}], "out_scope": []}
         self.assertTrue(scope.check_target("2001:db8::5", proj["in_scope"], proj["out_scope"])["allowed"])
-        cmd = ["nmap", "-sV", "2001:db8::/32"]
-        self.assertTrue(scope.validate_command(cmd, proj)["allowed"])
+        self.assertEqual(verdict_of("nmap -6 -sV 2001:db8::/32", proj), "ok")
 
     def test_command_validation_blocks_out_of_scope_and_shell_meta(self):
-        cmd = ["nuclei", "-u", "https://admin.example.com", "-silent"]
-        self.assertFalse(scope.validate_command(cmd, PROJECT)["allowed"])
-        bad = ["nuclei", "-u", "https://app.example.com;id"]
-        self.assertFalse(scope.validate_command(bad, PROJECT)["allowed"])
-        ok = ["nuclei", "-u", "https://app.example.com", "-silent", "-jsonl"]
-        self.assertTrue(scope.validate_command(ok, PROJECT)["allowed"])
+        self.assertEqual(verdict_of("httpx -u https://admin.example.com -silent", PROJECT), "blocked")
+        self.assertEqual(verdict_of("httpx -u https://app.example.com;id", PROJECT), "blocked")
+        self.assertEqual(verdict_of("httpx -u https://app.example.com -silent -json", PROJECT), "ok")
 
 
 class ToolsTests(unittest.TestCase):
@@ -93,7 +94,8 @@ class ToolsTests(unittest.TestCase):
         self.assertEqual(len(commands), len(set(commands)))
         for step in plan:
             self.assertIn(step["tool"], tools.TOOLS)
-            self.assertTrue(scope.validate_command(step["command"].split(), PROJECT)["allowed"])
+            verdict = command_policy.build_from_text(step["tool"], step["command"], PROJECT, {})
+            self.assertNotEqual(verdict["status"], "blocked", f"{step['command']}: {verdict['reason']}")
 
     def test_nuclei_emits_jsonl_for_fallback_parser(self):
         self.assertIn("-jsonl", tools.TOOLS["nuclei"]["template"])
@@ -245,9 +247,8 @@ class RepoScopeTests(unittest.TestCase):
         self.assertEqual(types["github.com/CuriosidadesDeHackers/TheHackersLabs-Academy"], "other")
         self.assertEqual(types["*.example.com"], "wildcard")
         project = {"in_scope": res["in_scope"], "out_scope": []}
-        verdict = scope.validate_command(["nuclei", "-u", "https://github.com/org/repo"], project)
-        self.assertFalse(verdict["allowed"])
-        self.assertTrue(scope.validate_command(["nuclei", "-u", "https://app.example.com"], project)["allowed"])
+        self.assertEqual(verdict_of("httpx -u https://github.com/org/repo", project), "blocked")
+        self.assertEqual(verdict_of("httpx -u https://app.example.com", project), "ok")
 
 
 class ApiCvssAndScreenshotsTests(unittest.TestCase):

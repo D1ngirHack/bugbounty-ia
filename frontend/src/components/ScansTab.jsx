@@ -1,34 +1,26 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { api, PHASES } from '../api'
-import { Badge, CopyBtn, Empty, HelpBox, Markdown, SevBadge, Spinner } from './ui'
+import { api, PHASES, tasksLabel } from '../api'
+import { Badge, CopyBtn, Empty, HelpBox, Spinner } from './ui'
+import TaskWindow, { isTask } from './TaskWindow'
 
 const ACTIVE = ['pending', 'planning', 'running', 'analyzing']
 const STATUS_BADGE = {
   pending: ['mut', 'en cola'], planning: ['warn', 'planificando'], running: ['warn', 'ejecutando'],
   analyzing: ['warn', 'analizando'], completed: ['ok', 'completado'], error: ['err', 'error'],
-  awaiting_manual: ['warn', 'esperando resultados'],
+  awaiting_manual: ['warn', 'esperando resultados'], cancelled: ['mut', 'parado'],
+  interrupted: ['err', 'interrumpido'],
 }
 const STEP_BADGE = {
   pending: ['mut', 'pendiente'], running: ['warn', 'ejecutando'], done: ['ok', 'hecho'],
   manual: ['warn', 'manual'], blocked: ['err', 'bloqueado'], error: ['err', 'error'], skipped: ['mut', 'omitido'],
+  needs_input: ['warn', 'falta un dato'], partial: ['warn', 'parcial'], cancelled: ['mut', 'cancelado'],
+  interrupted: ['mut', 'interrumpido'],
 }
 
-function StepCard({ step, onOutput, onSkip }) {
-  const [open, setOpen] = useState(step.status === 'manual' || step.status === 'blocked')
-  const [paste, setPaste] = useState('')
-  const [saving, setSaving] = useState(false)
+function StepCard({ step, onTask }) {
+  const [open, setOpen] = useState(false)
   const [kind, label] = STEP_BADGE[step.status] || ['mut', step.status]
-
-  useEffect(() => {
-    if (step.status === 'manual' || step.status === 'blocked') setOpen(true)
-  }, [step.status])
-
-  const saveOutput = async () => {
-    setSaving(true)
-    await onOutput(step.id, paste)
-    setPaste('')
-    setSaving(false)
-  }
+  const blocked = step.status === 'blocked'
 
   return (
     <div className="step">
@@ -48,17 +40,16 @@ function StepCard({ step, onOutput, onSkip }) {
           </div>
           <pre className="code">{step.command}</pre>
 
-          {step.status === 'blocked' && (
-            <div className="alert err">⛔ {step.output}</div>
+          {blocked && (
+            <div className="alert err">⛔ {step.reason || step.output} No tienes que hacer nada: la app no lo ejecuta.</div>
+          )}
+          {!blocked && step.reason && <div className="alert warn">{step.reason}</div>}
+
+          {isTask(step) && (
+            <button className="btn primary sm" onClick={onTask}>✋ Ver qué tengo que hacer</button>
           )}
 
-          {step.guide && step.status !== 'blocked' && (
-            <div className="mt">
-              <Markdown text={step.guide} />
-            </div>
-          )}
-
-          {step.output && step.status !== 'blocked' && (
+          {step.output && !blocked && (
             <div className="mt">
               <div className="row spread">
                 <span className="small muted">Salida {step.exit_code != null ? `(exit ${step.exit_code})` : ''}</span>
@@ -70,20 +61,6 @@ function StepCard({ step, onOutput, onSkip }) {
 
           {step.status === 'running' && <div className="mt"><Spinner /> Ejecutando en el sistema…</div>}
 
-          {(step.status === 'manual' || step.status === 'error') && (
-            <div className="mt">
-              <label>Resultado manual — pega aquí la salida de tu terminal</label>
-              <textarea rows={5} className="mono" value={paste}
-                placeholder="Ejecuta el comando en tu Kali/WSL y pega aquí el resultado completo…"
-                onChange={(e) => setPaste(e.target.value)} />
-              <div className="row mt">
-                <button className="btn primary sm" onClick={saveOutput} disabled={!paste.trim() || saving}>
-                  {saving ? <Spinner /> : '💾 Guardar resultado'}
-                </button>
-                <button className="btn sm ghost" onClick={() => onSkip(step.id)}>Omitir paso</button>
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>
@@ -96,7 +73,11 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
   const [objective, setObjective] = useState('')
   const [phases, setPhases] = useState(['recon', 'discovery', 'js', 'scan'])
   const [starting, setStarting] = useState(false)
+  const [stopping, setStopping] = useState(false)
+  const [windowOpen, setWindowOpen] = useState(false)
+  const [notify, setNotify] = useState(() => window.Notification?.permission)
   const pollRef = useRef(null)
+  const seenTasks = useRef(new Set())
 
   const loadScans = useCallback(async () => {
     const list = await api.get(`/api/projects/${project.id}/scans`)
@@ -128,6 +109,54 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
     return () => clearInterval(pollRef.current)
   }, [selected?.id, selected?.status])
 
+  const active = selected && ACTIVE.includes(selected.status)
+  const tasks = selected ? selected.steps.filter(isTask) : []
+  // Steps that need the same missing data are a single task.
+  const taskCount = tasks.filter((t) => t.status === 'manual').length
+    + (tasks.some((t) => t.status === 'needs_input') ? 1 : 0)
+  const isLatest = selected && scans[0]?.id === selected.id
+  const blockedCount = selected ? selected.steps.filter((s) => s.status === 'blocked').length : 0
+
+  // Open the window by itself when something new needs the person.
+  useEffect(() => {
+    if (!isLatest) return
+    const fresh = tasks.filter((t) => !seenTasks.current.has(`${t.id}-${t.status}`))
+    if (!fresh.length) return
+    fresh.forEach((t) => seenTasks.current.add(`${t.id}-${t.status}`))
+    // Once closed, later tasks of the same scan only update the banner.
+    if (seenTasks.current.has(selected.id)) return
+    seenTasks.current.add(selected.id)
+    setWindowOpen(true)
+    if (document.hidden && window.Notification?.permission === 'granted') {
+      new Notification('BugBounty AI — te toca a ti', { body: `${project.name}: ${tasksLabel(taskCount)}`, tag: selected.id })
+    }
+  }, [selected, isLatest])
+
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\) /, '')
+    document.title = isLatest && taskCount > 0 ? `(${taskCount}) ${base}` : base
+    return () => { document.title = base }
+  }, [taskCount, isLatest])
+
+  const closeWindow = useCallback(() => setWindowOpen(false), [])
+
+  const refresh = async () => {
+    await loadDetail(selected.id)
+    await loadScans()
+    onChanged()
+  }
+
+  const stop = async () => {
+    setStopping(true)
+    try {
+      setSelected(await api.post(`/api/scans/${selected.id}/stop`))
+      showToast('Escaneo parado')
+    } catch (e) { showToast(e.message, true) }
+    await loadScans()
+    onChanged()
+    setStopping(false)
+  }
+
   const start = async () => {
     setStarting(true)
     try {
@@ -147,27 +176,17 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
     } catch (e) { showToast(e.message, true) }
   }
 
-  const onOutput = async (stepId, output) => {
-    try {
-      await api.post(`/api/steps/${stepId}/output`, { output })
-      await loadDetail(selected.id)
-      showToast('Resultado guardado ✓ — pulsa «Analizar con IA»')
-    } catch (e) { showToast(e.message, true) }
-  }
-  const onSkip = async (stepId) => {
-    await api.post(`/api/steps/${stepId}/skip`)
-    await loadDetail(selected.id)
-  }
   const removeScan = async (sid) => {
-    if (!confirm('¿Eliminar este escaneo y sus pasos?')) return
+    if (!confirm(active && sid === selected.id
+      ? 'Este escaneo está en marcha. ¿Pararlo y eliminarlo con sus pasos?' : '¿Eliminar este escaneo y sus pasos?')) return
     await api.del(`/api/scans/${sid}`)
     setSelected(null)
     const l = await loadScans()
     if (l[0]) loadDetail(l[0].id)
+    onChanged()
   }
 
   const togglePhase = (p) => setPhases(phases.includes(p) ? phases.filter((x) => x !== p) : [...phases, p])
-  const manualCount = selected ? selected.steps.filter((s) => s.status === 'manual' && !s.output).length : 0
 
   return (
     <div>
@@ -182,14 +201,16 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
               si quieres, escribe un objetivo (p. ej. «céntrate en IDOR de la API»).</li>
             <li>Pulsa <strong>🤖 Lanzar escaneo</strong>. La IA genera un <strong>plan</strong> de
               comandos dentro del scope y, si las herramientas están instaladas (Kali), los
-              <strong> ejecuta sola</strong>. Si no, te da el comando para pegarlo en tu terminal y
-              traer el resultado.</li>
-            <li>Cuando termine, pulsa <strong>🧠 Analizar con IA</strong>: lee las salidas y crea
-              las <strong>vulnerabilidades</strong> (pestaña 🐞) con su guía y consejo de envío.</li>
+              <strong> ejecuta sola</strong>. Puedes pararla cuando quieras con <strong>⏹ Parar escaneo</strong>.</li>
+            <li>Si necesita algo de ti, se abre la ventana <strong>✋ Te toca a ti</strong>: te explica
+              por qué, qué hacer y dónde pegar el resultado. El escaneo sigue mientras tanto.</li>
+            <li>Al terminar, la app analiza las salidas y crea las <strong>vulnerabilidades</strong>
+              (pestaña 🐞). Si después envías resultados a mano, pulsa <strong>🧠 Analizar con IA</strong>.</li>
           </ol>
-          <p>Cada comando se valida contra el scope: la IA <strong>nunca</strong> toca nada fuera de
-            él. Los requisitos de la plataforma (User-Agent, cabeceras, alias) que configures en
-            <strong> Ajustes</strong> se aplican aquí automáticamente.</p>
+          <p>Justo antes de ejecutar cada comando, la app comprueba sus objetivos y sus opciones, y añade
+            las cabeceras de la plataforma y el límite de velocidad. Lo que está fuera del scope se
+            bloquea y lo que no puede limitar te lo pasa a ti. Las tareas que ejecutas tú en tu
+            terminal no las controla la app.</p>
         </HelpBox>
         <HelpBox title="⚠️ Algunos programas NO permiten escaneo automático" tone="warn">
           <p>Muchos programas prohíben herramientas automáticas ruidosas (escáneres, fuzzing
@@ -199,11 +220,11 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
             <li>Si prohíben automatización: desmarca las fases de escaneo agresivo y usa solo
               <strong> recon pasivo</strong> + revisión manual, o ejecuta los pasos tú mismo
               controlando el ritmo.</li>
-            <li>Respeta siempre los <em>rate limits</em>; la IA añade <code>-rate-limit</code>/
-              <code>-delay</code> cuando puede, pero la responsabilidad final es tuya.</li>
+            <li>Pon en Scope el <strong>máximo de peticiones por segundo</strong> que permita el
+              programa. La app lo aplica siempre, pero la responsabilidad final es tuya.</li>
           </ol>
-          <p>En caso de duda, lanza solo <strong>Reconocimiento pasivo</strong>: no envía tráfico
-            intrusivo al objetivo.</p>
+          <p>En caso de duda, lanza solo <strong>Reconocimiento pasivo</strong>: casi todo son consultas a
+            fuentes públicas, más unas pocas peticiones normales a la web (whatweb y wafw00f).</p>
         </HelpBox>
         <label>Objetivo / instrucciones para la IA (opcional)</label>
         <textarea rows={2} value={objective}
@@ -255,10 +276,15 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
                   <div className="row">
                     <Badge kind={(STATUS_BADGE[selected.status] || ['mut'])[0]}>{(STATUS_BADGE[selected.status] || ['', selected.status])[1]}</Badge>
                     <Badge kind="mut">{selected.plan_source === 'ai' ? '🧠 Plan generado por IA' : '📋 Metodología integrada'}</Badge>
-                    {manualCount > 0 && <Badge kind="warn">{manualCount} pasos manuales pendientes</Badge>}
+                    {blockedCount > 0 && <Badge kind="err">{blockedCount} fuera del scope</Badge>}
                   </div>
                   <div className="row">
-                    <button className="btn sm" onClick={analyze} disabled={ACTIVE.includes(selected.status)}>
+                    {active && (
+                      <button className="btn sm danger" onClick={stop} disabled={stopping}>
+                        {stopping ? <><Spinner /> Parando…</> : '⏹ Parar escaneo'}
+                      </button>
+                    )}
+                    <button className="btn sm" onClick={analyze} disabled={active}>
                       🧠 Analizar con IA
                     </button>
                     <button className="btn sm" onClick={gotoFindings}>🐞 Ver vulnerabilidades</button>
@@ -267,18 +293,38 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
                 </div>
                 {selected.summary && <div className="alert ok mt">📋 {selected.summary}</div>}
                 {selected.error && <div className="alert err mt">{selected.error}</div>}
-                {selected.status === 'awaiting_manual' && (
+                {taskCount > 0 && (
+                  <div className="alert warn mt">
+                    <div className="row spread wrap">
+                      <strong>✋ {tasksLabel(taskCount)}</strong>
+                      <div className="row">
+                        {notify === 'default' && (
+                          <button className="btn sm ghost"
+                            onClick={() => Notification.requestPermission().then(setNotify)}>
+                            🔔 Avisarme si estoy en otra pestaña
+                          </button>
+                        )}
+                        <button className="btn sm primary" onClick={() => setWindowOpen(true)}>Ver qué tengo que hacer</button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {selected.status === 'awaiting_manual' && taskCount === 0 && (
                   <div className="alert info mt">
-                    Ejecuta los pasos manuales en tu Kali/WSL, pega los resultados y pulsa «Analizar con IA».
+                    Ya no te queda nada pendiente. Pulsa «Analizar con IA» para evaluar lo que has enviado.
                   </div>
                 )}
               </div>
               {selected.steps.map((st) => (
-                <StepCard key={st.id} step={st} onOutput={onOutput} onSkip={onSkip} />
+                <StepCard key={st.id} step={st} onTask={() => setWindowOpen(true)} />
               ))}
             </div>
           )}
         </div>
+      )}
+
+      {windowOpen && taskCount > 0 && (
+        <TaskWindow scanId={selected.id} tasks={tasks} onClose={closeWindow} onDone={refresh} showToast={showToast} />
       )}
     </div>
   )

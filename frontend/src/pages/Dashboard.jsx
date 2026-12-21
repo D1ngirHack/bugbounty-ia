@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, PLATFORMS } from '../api'
+import { api, PLATFORMS, tasksLabel } from '../api'
 import { Badge, Empty, Modal, useToast } from '../components/ui'
 
 const EMPTY_FORM = {
@@ -62,6 +62,11 @@ export default function Dashboard() {
                 <span className="small muted">🐞 {p.findings_count} hallazgos</span>
                 <span className="small muted">🤖 {p.scans_count} escaneos</span>
               </div>
+              {p.tasks_count > 0 && (
+                <div className="mt" style={{ marginTop: 10 }}>
+                  <Badge kind="warn">✋ {tasksLabel(p.tasks_count)}</Badge>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -95,7 +100,7 @@ export default function Dashboard() {
             placeholder="Qué tipo de activos tiene, recompensas, foco del programa…" />
           <div className="alert info mt">
             El siguiente paso será definir el <strong>scope</strong> (dominios incluidos y excluidos).
-            La IA nunca tocará nada fuera de él.
+            La app no lanza sola ningún comando contra activos que no estén en él.
           </div>
           <div className="row spread mt">
             <button className="btn ghost" onClick={() => setShowNew(false)}>Cancelar</button>

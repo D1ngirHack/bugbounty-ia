@@ -113,6 +113,43 @@ def program_constraints_text(project: dict, settings: dict = None) -> str:
     return "\n".join(lines).strip()
 
 
+PLACEHOLDER_RE = re.compile(r"\[[A-Za-z][\w -]{0,40}\]")
+IDENTITY_FIELDS = {
+    "username": ("Tu usuario en la plataforma", "d1ngirhack"),
+    "user_agent": ("User-Agent completo que exige el programa", "MiPrograma-tuusuario"),
+    "headers": ("Cabeceras que exige el programa, una por línea", "X-Bug-Bounty: tuusuario"),
+}
+
+
+def program_identity(project: dict, settings: dict = None) -> dict:
+    """What every request must carry: {user_agent, headers, missing}.
+
+    `missing` lists the Settings fields that still have to be filled in.
+    """
+    s = settings or get_settings()
+    rules = platform_rules_for((project or {}).get("platform") or "", s)
+    handle = rules.get("username") or s.get("author") or ""
+    out, missing = {}, []
+
+    def need(key, current=""):
+        label, example = IDENTITY_FIELDS[key]
+        if not any(m["key"] == key for m in missing):
+            missing.append({"key": key, "label": label, "example": example, "current": current})
+
+    for key in ("user_agent", "headers"):
+        text = rules.get(key, "")
+        if "[username]" in text and not handle:
+            need("username")
+        text = text.replace("[username]", handle or "x").replace("[user-agent]", "BugBountyAI")
+        if PLACEHOLDER_RE.search(text):
+            need(key, rules.get(key, ""))
+        out[key] = text
+    headers = [h.strip() for h in out["headers"].splitlines() if h.strip()]
+    if any(not re.match(r"^[A-Za-z0-9-]+:\s*\S", h) for h in headers) or not out["user_agent"].isprintable():
+        need("headers" if headers else "user_agent", rules.get("headers", ""))
+    return {"user_agent": out["user_agent"], "headers": headers, "missing": missing}
+
+
 def get_settings() -> dict:
     saved = db.get_setting("settings", {})
     out = json.loads(json.dumps(DEFAULT_SETTINGS))

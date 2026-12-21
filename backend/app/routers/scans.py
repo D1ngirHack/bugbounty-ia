@@ -1,12 +1,13 @@
-import asyncio
 import json
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from .. import agent, db
+from .. import agent, db, llm, runner
 
 router = APIRouter(prefix="/api", tags=["scans"])
+
+BUSY = "Este proyecto ya tiene un escaneo en marcha. Páralo o espera a que termine."
 
 
 class ScanIn(BaseModel):
@@ -15,7 +16,27 @@ class ScanIn(BaseModel):
 
 
 class ManualOutput(BaseModel):
-    output: str
+    output: str = Field(max_length=5_000_000)
+
+
+class IdentityIn(BaseModel):
+    username: str = Field(default="", max_length=200)
+    user_agent: str = Field(default="", max_length=500)
+    headers: str = Field(default="", max_length=4000)
+
+
+def _scan(sid: str) -> dict:
+    scan = db.get("scans", sid)
+    if not scan:
+        raise HTTPException(404, "Escaneo no encontrado")
+    return scan
+
+
+def _step(step_id: str) -> dict:
+    step = db.get("steps", step_id)
+    if not step:
+        raise HTTPException(404, "Paso no encontrado")
+    return step
 
 
 @router.post("/projects/{pid}/scans")
@@ -28,16 +49,18 @@ async def start_scan(pid: str, body: ScanIn):
     phases = [p for p in body.phases if p in ("recon", "discovery", "js", "scan", "vuln")]
     if not phases:
         raise HTTPException(400, "Selecciona al menos una fase.")
+    if runner.active_scan(pid):
+        raise HTTPException(409, BUSY)
     scan = db.insert("scans", {
         "project_id": pid, "objective": body.objective, "phases": phases, "status": "pending",
     })
-    asyncio.create_task(agent.run_scan(scan["id"]))
+    runner.launch(scan["id"], pid, agent.run_scan(scan["id"]))
     return scan
 
 
 @router.get("/projects/{pid}/scans")
 def list_scans(pid: str):
-    rows = db.query("SELECT * FROM scans WHERE project_id = ? ORDER BY created_at DESC", (pid,))
+    rows = db.query("SELECT * FROM scans WHERE project_id = ? ORDER BY created_at DESC, rowid DESC", (pid,))
     for r in rows:
         r["phases"] = json.loads(r["phases"])
         r["steps_count"] = db.query_one("SELECT COUNT(*) c FROM steps WHERE scan_id = ?", (r["id"],))["c"]
@@ -46,18 +69,25 @@ def list_scans(pid: str):
 
 @router.get("/scans/{sid}")
 def get_scan(sid: str):
-    scan = db.get("scans", sid)
-    if not scan:
-        raise HTTPException(404, "Escaneo no encontrado")
+    scan = _scan(sid)
     scan["phases"] = json.loads(scan["phases"])
-    scan["steps"] = db.query("SELECT * FROM steps WHERE scan_id = ? ORDER BY idx", (sid,))
+    scan["steps"] = [db.row_out(s) for s in db.query(
+        "SELECT * FROM steps WHERE scan_id = ? ORDER BY idx", (sid,))]
     return scan
 
 
+@router.post("/scans/{sid}/stop")
+async def stop_scan(sid: str):
+    _scan(sid)
+    if not await runner.stop(sid):
+        raise HTTPException(409, "El escaneo ya había terminado.")
+    return get_scan(sid)
+
+
 @router.delete("/scans/{sid}")
-def delete_scan(sid: str):
-    if not db.get("scans", sid):
-        raise HTTPException(404, "Escaneo no encontrado")
+async def delete_scan(sid: str):
+    _scan(sid)
+    await runner.stop(sid)
     db.execute("DELETE FROM steps WHERE scan_id = ?", (sid,))
     db.delete("scans", sid)
     return {"ok": True}
@@ -65,28 +95,55 @@ def delete_scan(sid: str):
 
 @router.post("/scans/{sid}/analyze")
 async def analyze_scan(sid: str):
-    scan = db.get("scans", sid)
-    if not scan:
-        raise HTTPException(404, "Escaneo no encontrado")
-    asyncio.create_task(agent.analyze_scan(sid))
+    scan = _scan(sid)
+    if runner.active_scan(scan["project_id"]):
+        raise HTTPException(409, BUSY)
+    db.update("scans", sid, {"error": ""})
+    runner.launch(sid, scan["project_id"], agent.reanalyze(sid))
+    return {"ok": True}
+
+
+@router.post("/scans/{sid}/identity")
+async def save_identity(sid: str, body: IdentityIn):
+    """Save the missing participation data in Settings and carry on with the steps that need it."""
+    scan = _scan(sid)
+    project = db.row_out(db.get("projects", scan["project_id"]))
+    platform = (project["platform"] or "").lower().strip()
+    values = {k: v.strip() for k, v in body.model_dump().items() if v.strip()}
+    if any(not line.isprintable() for v in values.values() for line in v.splitlines()) \
+            or "\n" in values.get("username", "") + values.get("user_agent", ""):
+        raise HTTPException(400, "El dato contiene caracteres que no se pueden enviar en una cabecera.")
+    active = runner.active_scan(project["id"])
+    if active and active != sid:
+        raise HTTPException(409, BUSY)
+    settings = llm.get_settings()
+    rules = dict(settings.get("platform_rules") or {})
+    rules[platform] = {**(rules.get(platform) or {}), **values}
+    missing = llm.program_identity(project, {**settings, "platform_rules": rules})["missing"]
+    if missing:
+        raise HTTPException(400, "Todavía falta: " + ", ".join(m["label"] for m in missing))
+    llm.save_settings({"platform_rules": rules})
+    db.execute("UPDATE steps SET status = 'pending', reason = '', needs = '[]', finished_at = NULL "
+               "WHERE scan_id = ? AND status = 'needs_input'", (sid,))
+    if not active:
+        runner.launch(sid, project["id"], agent.run_scan(sid, resume=True))
     return {"ok": True}
 
 
 @router.post("/steps/{step_id}/output")
 def save_manual_output(step_id: str, body: ManualOutput):
-    step = db.get("steps", step_id)
-    if not step:
-        raise HTTPException(404, "Paso no encontrado")
+    step = _step(step_id)
     if step["status"] == "blocked":
         raise HTTPException(400, "Este paso está bloqueado por el scope; no se puede ejecutar.")
-    return db.update("steps", step_id, {
-        "output": body.output[:20000], "status": "done", "exit_code": 0, "finished_at": db.now(),
-    })
+    if step["status"] in ("pending", "running"):
+        raise HTTPException(409, "La app está ejecutando este paso.")
+    return db.row_out(db.update("steps", step_id, {
+        "output": body.output[:20000], "status": "done", "exit_code": None, "reason": "", "finished_at": db.now(),
+    }))
 
 
 @router.post("/steps/{step_id}/skip")
 def skip_step(step_id: str):
-    step = db.get("steps", step_id)
-    if not step:
-        raise HTTPException(404, "Paso no encontrado")
-    return db.update("steps", step_id, {"status": "skipped", "finished_at": db.now()})
+    if _step(step_id)["status"] == "running":
+        raise HTTPException(409, "La app está ejecutando este paso.")
+    return db.row_out(db.update("steps", step_id, {"status": "skipped", "finished_at": db.now()}))

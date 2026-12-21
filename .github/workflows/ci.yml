@@ -23,6 +23,21 @@ jobs:
         working-directory: backend
         run: python -m unittest discover -s tests
 
+  windows:
+    name: Stop tools on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+      - name: Run tests
+        working-directory: backend
+        run: python -m unittest tests.test_runner -v
+
   frontend:
     name: Frontend build
     runs-on: ubuntu-latest

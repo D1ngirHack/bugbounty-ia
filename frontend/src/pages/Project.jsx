@@ -19,11 +19,15 @@ const TABS = [
 export default function Project() {
   const { id } = useParams()
   const [project, setProject] = useState(null)
-  const [tab, setTab] = useState('scope')
+  const [tab, setTab] = useState(null)
   const [toast, showToast] = useToast()
   const nav = useNavigate()
 
-  const load = useCallback(() => api.get(`/api/projects/${id}`).then(setProject)
+  const load = useCallback(() => api.get(`/api/projects/${id}`).then((p) => {
+    setProject(p)
+    // Something waiting for the person: go straight to it.
+    setTab((t) => t || (p.tasks_count > 0 ? 'scans' : 'scope'))
+  })
     .catch((e) => showToast(e.message, true)), [id])
   useEffect(() => { load() }, [load])
 

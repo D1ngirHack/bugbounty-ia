@@ -44,17 +44,20 @@ salen de tu equipo** salvo hacia el proveedor de IA que elijas. Interfaz en espa
 
 - **Proyectos por programa**: cada programa tiene su scope, reglas, escaneos, hallazgos y reportes.
 - **Scope estricto**: in-scope / out-of-scope con soporte de wildcard (`*.example.com`), dominios,
-  URLs, IPs (v4/v6) y rangos CIDR. Las exclusiones siempre ganan. Probador de scope integrado.
+  URLs, IPs (v4/v6) y rangos CIDR. Las exclusiones siempre ganan. Una URL con ruta
+  (`https://api.example.com/v1`) autoriza solo esa ruta. Probador de scope integrado y límite de
+  peticiones por segundo por proyecto (10 por defecto).
 - **Importar scope con IA**: pega el texto del scope tal cual aparece en la plataforma (incluidas
   exclusiones y reglas) y la IA extrae los activos in-scope / out-of-scope. Sin IA configurada
   funciona un extractor heurístico. Nada se guarda hasta que lo revisas y pulsas «Guardar scope».
 - **Agente de IA (modo híbrido)**:
   1. La IA recibe el scope y genera un plan de ataque por fases (recon → superficie web → JS →
      escaneo → verificación), con un máximo de 16 pasos.
-  2. Si la herramienta está instalada (p. ej. en Kali), la ejecuta automáticamente con timeout y
-     validación de scope. Si no, genera una **guía manual paso a paso**; pegas la salida y la IA
-     la analiza.
-  3. **Pivoting adaptativo**: tras la primera ronda, el agente extrae de las salidas los hosts
+  2. Si la herramienta está instalada (p. ej. en Kali) y la app puede hacer cumplir los límites del
+     programa, la ejecuta. Si no, se abre la ventana **«Te toca a ti»**: explica por qué, te da el
+     comando y recoge el resultado. Si falta un dato, te lo pide y continúa sola.
+  3. **⏹ Parar escaneo** cierra la herramienta en marcha y sus procesos, y conserva lo encontrado.
+  4. **Pivoting adaptativo**: tras la primera ronda, el agente extrae de las salidas los hosts
      nuevos que estén in-scope (subdominios, URLs…) y lanza hasta 2 rondas adicionales (máx. 8
      pasos cada una) de httpx / nuclei / katana-js / dalfox sobre ellos. La IA planifica estas
      rondas; sin IA se usa una regla determinista.
@@ -66,8 +69,8 @@ salen de tu equipo** salvo hacia el proveedor de IA que elijas. Interfaz en espa
   siendo funcional.
 - **Reglas del programa por plataforma**: en Ajustes defines los requisitos de participación de
   cada plataforma (alias de email, User-Agent y cabeceras obligatorias, reglas extra). Cuando un
-  proyecto usa esa plataforma, la IA aplica esas reglas automáticamente en todos los comandos,
-  planes y guías (p. ej. Secur0: `[alias]@imnotahacker.com`, `Secur0-[username]-[user-agent]`,
+  proyecto usa esa plataforma, la app añade el User-Agent y las cabeceras a cada comando que ejecuta,
+  y la IA tiene en cuenta el resto en planes y guías (p. ej. Secur0: `[alias]@imnotahacker.com`, `Secur0-[username]-[user-agent]`,
   `X-Secur0-Username: [username]`). El token `[username]` se sustituye por tu apodo.
 - **Reportes narrativos**: el resumen ejecutivo lo redacta el modelo con voz humana (sin muletillas
   de IA), la portada lleva el nombre del proyecto y tu apodo, y el PDF se copia a la carpeta del
@@ -154,7 +157,7 @@ salen de tu equipo** salvo hacia el proveedor de IA que elijas. Interfaz en espa
 Además del pipeline automático, la app implementa el workflow completo de un hunter profesional:
 
 1. **Fase JS & secretos**: crawling con jsluice, plantillas nuclei de exposición de tokens,
-   SecretFinder y LinkFinder para minar el JavaScript del frontend (endpoints ocultos y claves).
+   y análisis del JavaScript del frontend (endpoints ocultos y claves).
 2. **Triaje de superficie con IA** (pestaña *Metodología*): tras cada escaneo, la IA convierte lo
    descubierto en **hipótesis de ataque manual** priorizadas (IDOR, auth, takeover, SSRF, secretos,
    race conditions…) con su checklist de comandos exactos. Sin IA configurada funciona un triaje
@@ -180,6 +183,8 @@ bugbounty-ai/
 │   │   ├── main.py        # App FastAPI + sirve el frontend compilado
 │   │   ├── db.py          # SQLite (stdlib, sin servidor de BD)
 │   │   ├── scope.py       # Motor de scope (la pieza de seguridad central)
+│   │   ├── command_policy.py # Lista cerrada de opciones por herramienta y límites que añade la app
+│   │   ├── runner.py      # Ejecuta y para herramientas (con sus procesos hijos)
 │   │   ├── scope_parser.py# Extracción de scope desde texto (IA + heurística)
 │   │   ├── tools.py       # Registro de herramientas + metodología integrada
 │   │   ├── llm.py         # Cliente multi-proveedor (OpenAI/Anthropic/Ollama + CLI Claude/Codex/Gemini) y reglas por plataforma
@@ -202,7 +207,7 @@ bugbounty-ai/
     └── src/
         ├── pages/         # Dashboard, Proyecto, Recursos, Ajustes
         └── components/    # ScopeTab, ScansTab, FindingsTab (capturas + CVSS), CvssCalc,
-                           # MethodologyTab, ReportsTab, ui
+                           # MethodologyTab, ReportsTab, TaskWindow («Te toca a ti»), ui
 ```
 
 ### Guía de uso y ejemplo de reporte
@@ -326,8 +331,8 @@ PDF (sección 4.2) explica el proceso paso a paso.
    añade los activos a mano. Revisa in-scope / out-of-scope y reglas. Usa «Probar el scope» para
    verificar cualquier objetivo antes de lanzar nada.
 3. **Escaneos IA** → elige fases y lanza. La IA planifica, ejecuta (o te guía), pivota sobre los
-   activos descubiertos y analiza los resultados. Si algún paso sale en modo manual, ejecútalo en
-   tu terminal, pega la salida y pulsa «Analizar con IA».
+   activos descubiertos y analiza los resultados. Si necesita algo de ti, se abre la ventana «Te toca
+   a ti» con las instrucciones.
 4. **Metodología** → revisa hipótesis de ataque y checklists WSTG; convierte una hipótesis
    confirmada en hallazgo.
 5. **Vulnerabilidades** → revisa cada hallazgo, consulta la tarjeta **💰 ¿Merece la pena
@@ -353,7 +358,16 @@ PDF (sección 4.2) explica el proceso paso a paso.
   contraseña: no la expongas a la red (ver [`SECURITY.md`](SECURITY.md)).
 - Las API keys guardadas no se devuelven nunca a la interfaz: solo se muestra un marcador.
 - Solo se ejecutan binarios del registro de herramientas (nada de comandos arbitrarios).
-- Cada objetivo de red de cada comando se valida contra el scope **antes** de ejecutar.
+- **Lista cerrada de opciones** por herramienta: si un comando lleva una opción que la app no conoce,
+  no se ejecuta solo. Quedan fuera las que leen listas de objetivos, escriben ficheros, usan proxies,
+  cargan scripts, extraen datos o abren una shell.
+- Justo antes de ejecutar se valida cada objetivo (host, puerto y ruta) y se añaden las cabeceras del
+  programa, el límite de velocidad, las exclusiones y el bloqueo de redirecciones. Si una herramienta
+  no puede cumplir algo de esto, el paso pasa a ser manual.
+- El límite de velocidad es una media: alguna herramienta concentra peticiones en picos breves. En nmap
+  se aplica a paquetes (10 por cada petición configurada).
+- Sin plantillas de nuclei de denegación de servicio, fuerza bruta o que contacten con terceros.
+- Lo que ejecutas tú en tu terminal no lo controla la app.
 - Sin shell: los comandos se ejecutan como lista de argumentos (sin pipes ni inyección).
 - Timeout duro por comando y límite de salida almacenada.
 - Los pasos fuera de scope quedan **bloqueados** y no admiten resultados manuales.

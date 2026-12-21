@@ -53,3 +53,4 @@ export const HYP_CATEGORIES = {
   secrets: 'Secretos', info: 'Información',
 }
 export const DUP_LABEL = { high: ['err', 'alto'], medium: ['warn', 'medio'], low: ['ok', 'bajo'] }
+export const tasksLabel = (n) => (n === 1 ? 'Tienes 1 tarea pendiente' : `Tienes ${n} tareas pendientes`)

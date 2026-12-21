@@ -248,7 +248,7 @@ def heuristic_hypotheses(project: dict, steps: list) -> list:
     hyps = []
 
     def in_scope(host):
-        return scope.is_in_scope(host, project)
+        return scope.host_in_scope(host, project)
 
     hosts = []
     for m in INTERESTING_HOST_RE.finditer(blob):
@@ -270,7 +270,7 @@ def heuristic_hypotheses(project: dict, steps: list) -> list:
     param_urls = []
     for m in PARAM_URL_RE.finditer(blob):
         u = m.group(0)
-        if u not in param_urls and in_scope(scope.host_of(u)):
+        if u not in param_urls and scope.is_in_scope(u, project):
             param_urls.append(u)
     for u in param_urls[:3]:
         param = re.search(r"[?&]([a-z_]+)=$", u, re.I)
@@ -312,7 +312,7 @@ def heuristic_hypotheses(project: dict, steps: list) -> list:
         })
 
     js_urls = list(dict.fromkeys(m.group(0) for m in JS_URL_RE.finditer(blob)))
-    js_urls = [u for u in js_urls if in_scope(scope.host_of(u))][:2]
+    js_urls = [u for u in js_urls if scope.is_in_scope(u, project)][:2]
     for u in js_urls:
         hyps.append({
             "title": f"Análisis profundo de JS: {u.split('/')[-1]}",
@@ -532,7 +532,7 @@ def _asset_scope_state(finding: dict, project: dict) -> str:
     if not network:
         return ""
     verdict = scope.check_target(asset, in_scope, out_scope)
-    if verdict["allowed"]:
+    if verdict["allowed"] or ("/" not in asset and scope.host_in_scope(asset, project)):
         return "in"
     if not scope.host_of(asset):
         return ""

@@ -3,19 +3,23 @@
 Safety model:
 - Only whitelisted tools from the registry can be executed.
 - Every network target in every command is validated against project scope.
-- Commands run without a shell (argv list), with a hard timeout.
+- command_policy decides the exact arguments right before execution: only options from a
+  closed list, plus the program headers, rate limit and redirect limits it always adds.
+- Commands run without a shell (argv list), with a hard timeout, and can be stopped.
 - Out-of-scope steps are BLOCKED, never executed.
 """
 import asyncio
 import ipaddress
+import difflib
 import json
 import re
 import shlex
+import tempfile
 import traceback
+from pathlib import Path
 
-from . import db, llm, methodology, playbooks, resources_data, scope, tools
+from . import command_policy, db, llm, methodology, playbooks, resources_data, runner, scope, tools
 
-MAX_OUTPUT = 20000
 MAX_STEPS = 16
 FOLLOWUP_MAX_STEPS = 8
 FOLLOWUP_MAX_HOSTS = 8
@@ -27,11 +31,12 @@ Reglas:
 - Solo puedes usar herramientas de la lista proporcionada.
 - Cada comando debe atacar EXCLUSIVAMENTE objetivos in-scope; jamás los excluidos.
 - Comandos no interactivos, sin shell pipes, sin redirecciones, sin sudo.
-- Respeta rate limits razonables (rate-limit/t/-delay) para no saturar el objetivo.
+- Usa SOLO las opciones de la lista «OPCIONES PERMITIDAS». Con cualquier otra, el paso no se ejecuta.
+- No añadas opciones de velocidad, redirecciones, proxy ni ficheros de salida: las controla la app.
+- Escribe siempre la URL completa del objetivo (https://...), con la ruta si el scope la limita.
 - Si se adjuntan REQUISITOS DE PARTICIPACIÓN de la plataforma (User-Agent, cabeceras, alias de
-  email, handle), aplícalos SIEMPRE en cada comando: añade el User-Agent (p. ej. -H "User-Agent: ..."
-  o -A en curl, -H en httpx/nuclei/ffuf) y las cabeceras obligatorias (p. ej. -H "X-...: ...") a
-  TODAS las peticiones. Son obligatorios para que el programa cuente tus pruebas.
+  email, handle), la app añade sola el User-Agent y las cabeceras configuradas. Añade con -H solo
+  las que exijan las reglas del programa y no estén en esa lista.
 - Si se adjunta una BASE DE CONOCIMIENTO, úsala para elegir la técnica y la herramienta más
   rentables en cada fase; pero el campo "tool" de cada paso DEBE ser una de la lista permitida
   (las demás herramientas solo valen como referencia para pasos manuales).
@@ -44,6 +49,7 @@ ANALYZE_SYSTEM = """Eres un analista senior de bug bounty. Recibes scope de un p
 reales de herramientas de seguridad. Identifica VULNERABILIDADES REALES Y REPORTABLES.
 Reglas:
 - Solo reporta hallazgos con evidencia en las salidas. No inventes.
+- No repitas los hallazgos ya guardados que se adjunten.
 - Descarta informativos sin impacto (a menos que sean relevantes para el programa).
 - severity: critical|high|medium|low|info. Estima cvss (0-10) y CWE si aplica.
 - 'reproduction' debe permitir a un humano recrear el hallazgo: pasos con comandos exactos y, si
@@ -136,7 +142,8 @@ Reglas:
 - Solo activos in-scope; jamás los excluidos.
 - No repitas comandos ya ejecutados.
 - Comandos no interactivos, sin pipes, redirecciones ni sudo.
-- Respeta rate limits razonables.
+- Usa SOLO las opciones de la lista «OPCIONES PERMITIDAS». Velocidad, redirecciones y cabeceras de
+  la plataforma las añade la app.
 Devuelve SOLO JSON:
 {"steps": [{"phase": "recon|discovery|js|scan|vuln", "title": "...", "tool": "...",
 "command": "comando completo no interactivo", "target": "host objetivo", "purpose": "..."}]}
@@ -204,6 +211,7 @@ async def build_plan(project: dict, phases: list, objective: str) -> tuple:
                 f"Objetivo del investigador: {objective or 'Encontrar vulnerabilidades reportables'}\n"
                 f"Herramientas disponibles en este sistema: {', '.join(tools.installed_names()) or 'NINGUNA (modo manual: genera igualmente los comandos)'}\n"
                 f"Herramientas permitidas (registro completo): {', '.join(tools.TOOLS.keys())}\n"
+                f"OPCIONES PERMITIDAS:\n{command_policy.options_text(tools.TOOLS)}\n"
                 f"{_knowledge_context()}"
             )
             data = await llm.chat_json(PLAN_SYSTEM, user, num_ctx=16384)
@@ -226,67 +234,63 @@ async def build_plan(project: dict, phases: list, objective: str) -> tuple:
     return tools.builtin_plan(project, phases), "builtin"
 
 
-async def execute_step(step: dict, project: dict, settings: dict):
-    """Hybrid execution: run if possible, otherwise produce a manual guide."""
-    tool = step["tool"]
-    if tool not in tools.TOOLS:
-        db.update("steps", step["id"], {"status": "blocked", "output": "Herramienta no permitida por el registro."})
-        return
-    accepted_bins = set(tools.candidates(tool)) | {tool}
+async def execute_step(step: dict):
+    """Hybrid execution: run if possible; otherwise explain why and what the person can do.
+
+    Project and settings are read again here, so scope changes made during a scan apply.
+    """
+    scan = db.get("scans", step["scan_id"])
+    project = db.row_out(db.get("projects", scan["project_id"]))
+    settings = llm.get_settings()
+    identity = llm.program_identity(project, settings)
+
+    def finish(status, **data):
+        db.update("steps", step["id"], {"status": status, "finished_at": db.now(), **data})
+
+    def hand_over(reason, **data):
+        finish("manual", reason=reason,
+               guide=tools.manual_guide(step, identity, project.get("rate_limit") or 10), **data)
+
+    decision = command_policy.build_from_text(step["tool"], step["command"], project, identity)
+    if decision["status"] == "blocked":
+        return finish("blocked", reason=decision["reason"], output="BLOQUEADO: " + decision["reason"])
+    if decision["status"] == "manual":
+        return hand_over(decision["reason"])
+    if not settings.get("auto_execute", True):
+        return hand_over("Tienes desactivada la ejecución automática en Ajustes.")
+    _, binary = tools.resolve_binary(step["tool"])
+    if not binary:
+        return hand_over("La herramienta no está instalada en este equipo.")
+    if decision["status"] == "needs_input":
+        return finish("needs_input", reason=decision["reason"], needs=decision["needs"])
+
+    argv = decision["argv"]
+    db.update("steps", step["id"], {"status": "running", "reason": "", "needs": [], "output": "",
+                                    "command": shlex.join(argv)})
+    timeout = max(10, int(settings.get("command_timeout") or 300))
     try:
-        argv = shlex.split(step["command"])
-    except ValueError as e:
-        db.update("steps", step["id"], {"status": "blocked", "output": f"Comando no parseable: {e}"})
-        return
-    first = argv[0].replace("\\", "/").split("/")[-1] if argv else ""
-    if first not in accepted_bins:
-        db.update("steps", step["id"], {"status": "blocked", "output": "El comando no empieza por la herramienta declarada."})
-        return
-    verdict = scope.validate_command(argv, project)
-    if not verdict["allowed"]:
-        db.update("steps", step["id"], {
-            "status": "blocked",
-            "output": "BLOQUEADO POR SCOPE: " + verdict["reason"],
-            "finished_at": db.now(),
-        })
-        return
-    _, binary = tools.resolve_binary(tool)
-    if binary and settings.get("auto_execute", True):
-        argv[0] = binary  # run the resolved executable (e.g. httpx-toolkit on Kali)
-        db.update("steps", step["id"], {"status": "running"})
-        timeout = int(settings.get("command_timeout", 300))
-        try:
-            proc = await asyncio.create_subprocess_exec(
-                *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-            )
-            try:
-                stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-            except asyncio.TimeoutError:
-                proc.kill()
-                db.update("steps", step["id"], {
-                    "status": "error", "output": f"Timeout tras {timeout}s. Ejecútalo manualmente.",
-                    "guide": tools.manual_guide(step), "finished_at": db.now(),
-                })
-                return
-            text = stdout.decode(errors="replace")[:MAX_OUTPUT]
-            db.update("steps", step["id"], {
-                "status": "done" if proc.returncode == 0 else "error",
-                "output": text or "(sin salida)",
-                "exit_code": proc.returncode,
-                "finished_at": db.now(),
-            })
-        except Exception as e:  # noqa: BLE001
-            db.update("steps", step["id"], {
-                "status": "manual", "output": f"No se pudo ejecutar: {e}",
-                "guide": tools.manual_guide(step), "finished_at": db.now(),
-            })
-    else:
-        db.update("steps", step["id"], {
-            "status": "manual",
-            "guide": tools.manual_guide(step),
-            "output": "",
-            "finished_at": db.now(),
-        })
+        with tempfile.TemporaryDirectory(prefix="bugbounty-", ignore_cleanup_errors=True) as cwd:
+            for name, content in decision["files"].items():
+                Path(cwd, name).write_text(content, encoding="utf-8")
+            result = await runner.run(
+                [binary, *argv[1:]], cwd, timeout,
+                lambda text: db.update("steps", step["id"], {"output": text}))
+    except asyncio.CancelledError:
+        finish("cancelled", reason="Escaneo parado. Se conserva la salida que hubo hasta ese momento.")
+        raise
+    except Exception as e:  # noqa: BLE001
+        return hand_over(f"No se pudo ejecutar: {e}")
+    output, code = result["output"], result["exit_code"]
+    if result["timed_out"]:
+        return finish("partial", output=output or "(sin salida)", exit_code=None,
+                      reason=f"Cortado a los {timeout} segundos: el resultado es parcial. "
+                             "Puedes ampliar el tiempo máximo en Ajustes.")
+    if code != 0 and runner.BAD_OPTION_RE.search(output[:4000]):
+        return hand_over("Tu versión de la herramienta no acepta una de las opciones de seguridad que "
+                         "añade la app, así que no la ejecuto sin ella.", exit_code=code, output="")
+    ok = code in command_policy.OK_EXIT_CODES.get(step["tool"], (0,))
+    finish("done" if ok else "error", output=output or "(sin salida)", exit_code=code,
+           reason=decision["note"] if ok else f"La herramienta terminó con el código de error {code}.")
 
 
 async def analyze_scan(scan_id: str):
@@ -295,7 +299,7 @@ async def analyze_scan(scan_id: str):
     steps = db.query("SELECT * FROM steps WHERE scan_id = ? ORDER BY idx", (scan_id,))
     outputs = []
     for st in steps:
-        if st["output"] and st["status"] in ("done", "error", "manual") and not st["output"].startswith("BLOQUEADO"):
+        if st["output"] and st["status"] in ("done", "partial", "error", "manual", "cancelled", "interrupted") and not st["output"].startswith("BLOQUEADO"):
             outputs.append(f"### PASO: {st['title']}\nCOMANDO: {st['command']}\nSALIDA:\n{st['output'][:5000]}")
     if not outputs:
         db.update("scans", scan_id, {
@@ -312,11 +316,13 @@ async def analyze_scan(scan_id: str):
         db.update("scans", scan_id, {"status": "completed", "summary": summary, "finished_at": db.now()})
         await _auto_triage(project, scan_id)
         return
-    db.update("scans", scan_id, {"status": "analyzing"})
+    db.update("scans", scan_id, {"status": "analyzing", "error": ""})
+    saved = db.query("SELECT title, severity, asset FROM findings WHERE project_id = ?", (project["id"],))
     user = (
         f"SCOPE:\n{_project_ctx(project)}\n\n"
         f"{_constraints_block(project)}"
         f"{_knowledge_context()}\n"
+        f"HALLAZGOS YA GUARDADOS (no los repitas):\n{json.dumps(saved, ensure_ascii=False)}\n\n"
         f"SALIDAS DE HERRAMIENTAS ({len(outputs)} pasos):\n\n" + "\n\n---\n\n".join(outputs)
     )
     try:
@@ -374,8 +380,26 @@ def _fallback_findings(project: dict, steps: list) -> list:
     return findings
 
 
+def _is_same_finding(new: dict, old: dict) -> bool:
+    """Same asset and same problem. Different problems on one asset are kept apart."""
+    def norm(v):
+        return re.sub(r"\s+", " ", str(v or "").strip().lower()).rstrip("/")
+    if norm(new.get("asset")) != norm(old.get("asset")):
+        return False
+    a, b = norm(new.get("title")), norm(old.get("title"))
+    if a == b:
+        return True
+    same_kind = any(norm(new.get(k)) and norm(new.get(k)) == norm(old.get(k)) for k in ("vuln_type", "cwe"))
+    return same_kind and difflib.SequenceMatcher(None, a, b).ratio() >= 0.75
+
+
 def _save_findings(project: dict, scan_id: str, findings: list, summary: str):
+    """Add new findings only: saved ones may have been edited and are never touched."""
+    saved = db.query("SELECT title, asset, vuln_type, cwe FROM findings WHERE project_id = ?", (project["id"],))
     for f in findings:
+        if any(_is_same_finding(f, old) for old in saved):
+            continue
+        saved.append(f)
         sev = str(f.get("severity", "info")).lower()
         if sev not in ("critical", "high", "medium", "low", "info"):
             sev = "info"
@@ -475,8 +499,7 @@ def _deterministic_followup(project: dict, phases: list, new_hosts: list,
         meta = tools.TOOLS.get(tool)
         if not meta or len(steps) >= FOLLOWUP_MAX_STEPS:
             return
-        command = tools.localize_command(
-            tools.resolve_paths(meta["template"]).format(domain=host), tool)
+        command = tools.render(tool, host)
         if command in seen:
             return
         seen.add(command)
@@ -524,6 +547,7 @@ async def build_followup_plan(project: dict, phases: list, objective: str,
                 f"NUEVOS ACTIVOS IN-SCOPE DESCUBIERTOS: {', '.join(new_hosts)}\n"
                 f"Herramientas disponibles: {', '.join(tools.installed_names()) or 'NINGUNA (modo manual)'}\n"
                 f"Herramientas permitidas: {', '.join(tools.TOOLS.keys())}\n"
+                f"OPCIONES PERMITIDAS:\n{command_policy.options_text(tools.TOOLS)}\n"
                 f"{_knowledge_context()}"
                 f"COMANDOS YA EJECUTADOS (no repetir):\n" + "\n".join(sorted(existing)) + "\n\n"
                 f"SALIDAS RECIENTES (resumen):\n" + "\n\n---\n\n".join(recent[-8:])
@@ -535,14 +559,7 @@ async def build_followup_plan(project: dict, phases: list, objective: str,
                 command = str(st.get("command") or "").strip()
                 if tool not in tools.TOOLS or not command or command in seen:
                     continue
-                try:
-                    argv = shlex.split(command)
-                except ValueError:
-                    continue
-                first = argv[0].replace("\\", "/").split("/")[-1] if argv else ""
-                if first not in set(tools.candidates(tool)) | {tool}:
-                    continue
-                if not scope.validate_command(argv, project)["allowed"]:
+                if command_policy.build_from_text(tool, command, project, {})["status"] == "blocked":
                     continue
                 seen.add(command)
                 cleaned.append({
@@ -560,28 +577,35 @@ async def build_followup_plan(project: dict, phases: list, objective: str,
     return _deterministic_followup(project, phases, new_hosts, existing)
 
 
-async def run_scan(scan_id: str):
+async def _run_pending(scan_id: str):
+    """Run every pending step in order, including those put back while the scan is running."""
+    while step := db.query_one(
+            "SELECT * FROM steps WHERE scan_id = ? AND status = 'pending' ORDER BY idx LIMIT 1", (scan_id,)):
+        await execute_step(step)
+
+
+def _add_steps(scan_id: str, steps: list):
+    first = db.query_one("SELECT COALESCE(MAX(idx), -1) + 1 n FROM steps WHERE scan_id = ?", (scan_id,))["n"]
+    for i, step in enumerate(steps):
+        db.insert("steps", {**step, "scan_id": scan_id, "idx": first + i, "status": "pending"})
+
+
+async def run_scan(scan_id: str, resume: bool = False):
+    """Plan, run and analyze. With `resume`, run only what was put back as pending."""
     scan = db.get("scans", scan_id)
-    project = db.row_out(db.get("projects", scan["project_id"]))
-    settings = llm.get_settings()
     phases = json.loads(scan["phases"])
     try:
-        db.update("scans", scan_id, {"status": "planning"})
-        plan, source = await build_plan(project, phases, scan["objective"])
-        db.update("scans", scan_id, {"status": "running", "plan_source": source})
-        next_idx = 0
-
-        async def run_batch(batch: list):
-            nonlocal next_idx
-            for step in batch:
-                row = db.insert("steps", {**step, "scan_id": scan_id, "idx": next_idx,
-                                          "status": "pending"})
-                next_idx += 1
-                await execute_step(row, project, settings)
-
-        await run_batch(plan)
+        if not resume:
+            db.update("scans", scan_id, {"status": "planning"})
+            project = db.row_out(db.get("projects", scan["project_id"]))
+            plan, source = await build_plan(project, phases, scan["objective"])
+            db.update("scans", scan_id, {"plan_source": source})
+            _add_steps(scan_id, plan)
+        db.update("scans", scan_id, {"status": "running", "error": "", "summary": "", "finished_at": None})
+        await _run_pending(scan_id)
         # Adaptive waves: pivot onto in-scope hosts discovered by recon outputs.
         for _ in range(MAX_FOLLOWUP_ROUNDS):
+            project = db.row_out(db.get("projects", scan["project_id"]))
             current = db.query("SELECT * FROM steps WHERE scan_id = ? ORDER BY idx", (scan_id,))
             new_hosts = discover_new_hosts(current, project)
             if not new_hosts:
@@ -590,11 +614,42 @@ async def run_scan(scan_id: str):
                 project, phases, scan["objective"], current, new_hosts)
             if not followup:
                 break
-            await run_batch(followup)
+            _add_steps(scan_id, followup)
+            await _run_pending(scan_id)
         await analyze_scan(scan_id)
+        # Something may have been put back while the analysis was running.
+        while db.query_one("SELECT 1 FROM steps WHERE scan_id = ? AND status = 'pending'", (scan_id,)):
+            db.update("scans", scan_id, {"status": "running"})
+            await _run_pending(scan_id)
+            await analyze_scan(scan_id)
+    except asyncio.CancelledError:
+        _close_unfinished(scan_id, "cancelled", "Escaneo parado antes de llegar a este paso.")
+        raise
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
         db.update("scans", scan_id, {"status": "error", "error": str(e)[:500], "finished_at": db.now()})
+
+
+def _close_unfinished(scan_id: str, status: str, reason: str):
+    db.execute("UPDATE steps SET status = ?, reason = ?, finished_at = ? "
+               "WHERE scan_id = ? AND status IN ('pending', 'running')", (status, reason, db.now(), scan_id))
+    db.update("scans", scan_id, {"status": status, "finished_at": db.now()})
+
+
+async def reanalyze(scan_id: str):
+    """Analyze again on demand. If stopped, the scan goes back to how it was."""
+    before = db.get("scans", scan_id)["status"]
+    try:
+        await analyze_scan(scan_id)
+    except asyncio.CancelledError:
+        db.update("scans", scan_id, {"status": before})
+        raise
+
+
+def mark_interrupted():
+    """On startup nothing is running: close what a previous session left unfinished."""
+    for scan in db.query("SELECT id FROM scans WHERE status IN ('pending', 'planning', 'running', 'analyzing')"):
+        _close_unfinished(scan["id"], "interrupted", "La app se cerró durante el escaneo.")
 
 
 def default_screenshot_hint(finding: dict, step: dict, index: int) -> str:
@@ -1016,7 +1071,8 @@ def _collect_outputs(project_id: str, max_scans: int = 3) -> list:
     steps = []
     for sc in scans:
         steps += db.query("SELECT * FROM steps WHERE scan_id = ? ORDER BY idx", (sc["id"],))
-    return [s for s in steps if s.get("output") and not s["output"].startswith("BLOQUEADO")]
+    return [s for s in steps if s.get("output") and s["status"] != "blocked"
+            and not s["output"].startswith("BLOQUEADO")]
 
 
 async def run_triage(project: dict, scan_id: str = None) -> dict:
