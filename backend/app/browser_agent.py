@@ -283,6 +283,7 @@ class Agent:
         if not (own.get("ok") and theirs.get("ok")):
             return "unclear"
         tokens = self._owner_tokens(owner, other)
+        other_tokens = self._owner_tokens(other, owner)
         own_body, their_body, anon_body = own.get("body", ""), theirs.get("body", ""), anon.get("body", "")
 
         def leaks(body, status):
@@ -290,6 +291,11 @@ class Agent:
         if leaks(their_body, theirs.get("status")):
             if leaks(anon_body, anon.get("status")):
                 return "public"
+            # If the other account also sees its OWN data in that same response, it is a shared listing
+            # (everyone sees everyone), not a private resource leaking across accounts: only a hypothesis.
+            if any(t in their_body for t in other_tokens):
+                self._save_hypothesis(owner, other, url)
+                return "unclear"
             await self._save_finding(owner, other, url, their_body)
             return "confirmed"
         if self._alike(own_body, their_body, own, theirs):

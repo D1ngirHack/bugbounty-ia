@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import browser, browser_agent, db, llm  # noqa: E402
 from tests.browser_base import BrowserCase  # noqa: E402
-from tests.shop import shop  # noqa: E402
+from tests.shop import LOGIN, shop  # noqa: E402
 
 
 class AgentCase(BrowserCase):
@@ -102,6 +102,18 @@ class FlawTests(AgentCase):
                 *self.log_in("B", site.url), self.replay_invoice("B"))
         await self.play(site)
         self.assertEqual(self.findings, [])
+
+    async def test_shared_member_listing_is_not_confirmed(self):
+        """A page any logged-in member sees (which lists everyone's email) is not an IDOR: the other
+        account sees its OWN data there too, so it is a shared listing, not a private resource."""
+        site = shop()
+        directory = "<title>Miembros</title><p>a@pruebas.test</p><p>b@pruebas.test</p>"
+        site.routes["/factura"] = lambda r: directory if "sid=" in (r.headers.get("Cookie") or "") else LOGIN
+        self.ai(*self.log_in("A", site.url), {"accion": "pulsar", "elemento": "Mi factura"},
+                *self.log_in("B", site.url), self.replay_invoice("B"))
+        await self.play(site)
+        self.assertEqual(self.findings, [], "un listado que todos los miembros ven no es un IDOR confirmado")
+        self.assertEqual(len(self.ideas), 1)
 
     async def test_similar_answers_without_proof_are_a_hypothesis(self):
         site = shop()
