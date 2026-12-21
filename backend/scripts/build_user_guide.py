@@ -41,6 +41,7 @@ from reportlab.platypus.tableofcontents import TableOfContents
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "docs" / "guia-assets"
 OUTPUT = ROOT / "docs" / "Guia-Uso-BugBounty-AI.pdf"
+HEADER = "BugBounty AI · Guía de uso paso a paso"  # top band of every page but the cover
 RESOURCES_JSON = ROOT / "backend" / "app" / "data" / "resources.json"
 
 
@@ -462,7 +463,7 @@ class NumberedCanvas(pdfcanvas.Canvas):
             self.rect(0, h - 12.8 * mm, w, 0.8 * mm, fill=1, stroke=0)
             self.setFillColor(WHITE)
             self.setFont(F["bold"], 8.2)
-            self.drawString(18 * mm, h - 7.8 * mm, "BugBounty AI · Guía de uso paso a paso")
+            self.drawString(18 * mm, h - 7.8 * mm, HEADER)
             self.setFont(F["reg"], 7.8)
             self.setFillColor(colors.HexColor("#cbd5e1"))
             self.drawRightString(w - 18 * mm, h - 7.8 * mm, self._section_for(page)[:78])
