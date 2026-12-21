@@ -37,6 +37,13 @@ def _signal_group(proc, force: bool):
         pass
 
 
+async def _exited(proc):
+    """Wait for the tool itself. Before Python 3.13, proc.wait() also waits for its output to
+    close, and a leftover child can keep it open."""
+    while proc.returncode is None:
+        await asyncio.sleep(0.05)
+
+
 async def terminate(proc):
     """Ask the tool to finish; after a few seconds, force the whole group to close."""
     if proc.returncode is None:
@@ -46,13 +53,13 @@ async def terminate(proc):
         else:
             _signal_group(proc, False)
         try:
-            await asyncio.wait_for(asyncio.shield(proc.wait()), GRACE_SECONDS)
+            await asyncio.wait_for(_exited(proc), GRACE_SECONDS)
         except asyncio.TimeoutError:
             pass
     if not IS_WINDOWS or proc.returncode is None:
         _signal_group(proc, True)
     try:
-        await asyncio.wait_for(proc.wait(), GRACE_SECONDS)
+        await asyncio.wait_for(_exited(proc), GRACE_SECONDS)
     except asyncio.TimeoutError:
         pass
 
@@ -80,7 +87,7 @@ async def run(argv: list, cwd: str, timeout: float, on_output) -> dict:
     reader = asyncio.create_task(read())
     timed_out = False
     try:
-        await asyncio.wait_for(proc.wait(), timeout)
+        await asyncio.wait_for(_exited(proc), timeout)
         # A leftover child may keep the output open: do not wait for it.
         await asyncio.wait([reader], timeout=2)
     except asyncio.TimeoutError:
