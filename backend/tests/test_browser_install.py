@@ -25,8 +25,8 @@ class InstallTests(unittest.IsolatedAsyncioTestCase):
         async def run(argv, **kw):
             self.ran.append(argv)
             if argv == browser.VENV_CMD(self.env):
-                (self.env / "bin").mkdir(parents=True, exist_ok=True)
-                (self.env / "bin" / "python").write_text("#!/bin/sh\n")
+                browser.python_path().parent.mkdir(parents=True, exist_ok=True)  # bin/ or Scripts\\
+                browser.python_path().write_text("")
             return 0 if ok else 1
         mock.patch.object(browser, "_run", run).start()
         mock.patch.object(browser.chromium, "find", lambda: "/usr/bin/chromium" if system_chromium else None).start()

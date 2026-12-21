@@ -1,6 +1,7 @@
 """Shared setup for tests that open a real browser session against local sites."""
 import asyncio
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -15,6 +16,8 @@ from app import browser, db, llm  # noqa: E402
 from tests.webs import Site  # noqa: E402
 
 PYTHON = os.environ.get("NAVEGADOR_PYTHON") or str(browser.python_path())
+# A bare name such as "python" (as in CI) is looked up on PATH: the app checks that the file exists.
+PYTHON = shutil.which(PYTHON) or PYTHON if not Path(PYTHON).is_absolute() else PYTHON
 REQUIRED = os.environ.get("NAVEGADOR_OBLIGATORIO") == "1"
 READY = REQUIRED or Path(PYTHON).exists()
 

@@ -37,13 +37,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-navegador.txt
           python -m playwright install --with-deps chromium
+          sudo apt-get install -y xvfb
       - name: Run browser tests
         working-directory: backend
         env:
           NAVEGADOR_OBLIGATORIO: "1"
           NAVEGADOR_PYTHON: python
+        # Some tests open a visible window (CAPTCHA hand-over): give them a virtual display.
         run: |
-          python -m unittest tests.test_browser_rules tests.test_accounts tests.test_browser_install \
+          xvfb-run -a python -m unittest tests.test_browser_rules tests.test_accounts tests.test_browser_install \
             tests.test_browser_proxy tests.test_browser_session tests.test_browser_actions \
             tests.test_browser_agent tests.test_browser_scan
 
