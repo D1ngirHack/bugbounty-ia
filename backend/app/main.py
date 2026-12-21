@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import agent, browser, db, runner
+from .routers import browser as browser_api
 from .routers import findings, methodology, projects, reports, resources, scans, settings_api
 
 
@@ -71,6 +72,7 @@ async def local_only(request, call_next):
 
 app.include_router(projects.router)
 app.include_router(scans.router)
+app.include_router(browser_api.router)
 app.include_router(findings.router)
 app.include_router(methodology.router)
 app.include_router(settings_api.router)

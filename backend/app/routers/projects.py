@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import db, runner, scope, scope_parser
+from .. import browser, db, runner, scope, scope_parser
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -102,6 +102,8 @@ async def delete_project(pid: str):
         await runner.stop(active)
     for scan in db.query("SELECT id FROM scans WHERE project_id = ?", (pid,)):
         db.execute("DELETE FROM steps WHERE scan_id = ?", (scan["id"],))
+        browser.delete_scan_data(scan["id"])
+    db.execute("DELETE FROM accounts WHERE project_id = ?", (pid,))
     db.execute("DELETE FROM scans WHERE project_id = ?", (pid,))
     for f in db.query("SELECT id FROM findings WHERE project_id = ?", (pid,)):
         for path in db.SCREENSHOTS_DIR.glob(f"{f['id']}-*"):

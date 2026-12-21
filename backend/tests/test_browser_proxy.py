@@ -229,6 +229,26 @@ class ProxyTests(unittest.IsolatedAsyncioTestCase):
         await page.goto(site.url + "/")
         await page.wait_for_function("document.title==='hola'", timeout=3000)
 
+    async def test_closing_the_last_window_is_noticed(self):
+        from browser_worker.actions import Browser
+        site, closed = self.site(), []
+        await self.start([site])
+        pw = await async_playwright().start()
+        self.addAsyncCleanup(pw.stop)
+        browser = Browser(self.port, self.config, self.tmp.name, lambda: closed.append(1))
+        await browser.open(pw, self.spki, visible=False)
+        self.addAsyncCleanup(browser.close)
+        await browser.act("abrir", {"url": site.url + "/"})
+        await browser.act("cambiar_cuenta", {"account": "B"})
+        await browser.act("abrir", {"url": site.url + "/"})
+        await (await browser.page()).close()
+        await asyncio.sleep(0.2)
+        self.assertEqual(closed, [], "the window of account A is still open")
+        browser.account = "anon"
+        await (await browser.page()).close()
+        await asyncio.sleep(0.2)
+        self.assertEqual(closed, [1])
+
     async def test_dead_proxy_means_no_network(self):
         site = self.site()
         await self.start([site])

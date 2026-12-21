@@ -16,6 +16,7 @@ from app import scope
 
 MAX_BODY = 20000
 STREAM_OVER = 2_000_000
+BLOCKED_HEADER = "x-bugbounty-bloqueado"  # tells the browser side that the refusal is ours
 PAGES = ("document", "iframe", "frame", "object", "embed")
 
 
@@ -73,7 +74,9 @@ class Gate:
         return "", res["reason"]
 
     def _refuse(self, flow, account, reason, kind="blocked"):
-        flow.response = http.Response.make(403, reason.encode(), {"Content-Type": "text/plain; charset=utf-8"})
+        flow.metadata["bloqueado"] = True
+        flow.response = http.Response.make(403, reason.encode(), {
+            "Content-Type": "text/plain; charset=utf-8", BLOCKED_HEADER: reason.encode().hex()})
         self.record({"type": kind, "account": account, "method": flow.request.method, "url": flow.request.url,
                      "host": urlsplit(flow.request.url).netloc, "reason": reason})
 
@@ -141,6 +144,8 @@ class Gate:
             flow.response.stream = True
 
     def response(self, flow):
+        if "bloqueado" not in flow.metadata:
+            flow.response.headers.pop(BLOCKED_HEADER, None)  # a web cannot pretend to be the proxy
         if "id" not in flow.metadata:
             return
         kind = flow.response.headers.get("Content-Type", "")

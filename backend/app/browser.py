@@ -7,10 +7,13 @@ import asyncio
 import hmac
 import json
 import os
+import re
 import secrets
 import shutil
+import string
 import sys
 import tempfile
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -151,6 +154,8 @@ class Session:
                     call = self.calls.pop(message["id"], None)
                     if call and not call.done():
                         call.set_result(message["result"])
+                elif kind == "window_closed":
+                    self._spawn(self.close("Has cerrado la ventana del navegador."))
                 elif kind == "ask":
                     self._decide(message["request"])
                 elif kind == "event":
@@ -305,8 +310,7 @@ class Session:
 
     # ------------------------------------------------------------- record
     def secrets(self) -> list:
-        return [r["password"] for r in db.query(
-            "SELECT password FROM accounts WHERE project_id = ?", (self.project_id,)) if r["password"]]
+        return [a["password"] for a in accounts(self.project_id) if a["password"]]
 
     def clean(self, text: str) -> str:
         return rules.redact(text or "", self.secrets())
@@ -331,6 +335,73 @@ class Session:
                 db.update("browser_sessions", self.id, {"blocked": self.blocked})
         elif kind == "bad_certificate":
             self.log_action("", "", event["host"], "", "error", "El certificado de la web no es válido. No se continúa.")
+
+
+# --------------------------------------------------------------------- test accounts
+NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,20}")
+FIELDS = {"correo": "email", "email": "email", "usuario": "username", "contraseña": "password", "contrasena": "password"}
+MARK_RE = re.compile(r"\{\{\s*cuenta\.([A-Za-z0-9_-]+)\.(\w+)\s*\}\}")
+
+
+def accounts(project_id: str) -> list:
+    return db.query("SELECT * FROM accounts WHERE project_id = ? ORDER BY rowid", (project_id,))
+
+
+def name_problem(project_id: str, name: str, account_id: str = "") -> str:
+    if not NAME_RE.fullmatch(name) or name.lower() == "anon":
+        return "El nombre de la cuenta debe tener entre 1 y 20 letras, números o guiones, por ejemplo «A»."
+    if any(a["name"].lower() == name.lower() and a["id"] != account_id for a in accounts(project_id)):
+        return f"Ya hay una cuenta «{name}» en este proyecto."
+    return ""
+
+
+def new_password() -> str:
+    letters = string.ascii_letters + string.digits
+    while True:
+        password = "".join(secrets.choice(letters) for _ in range(18)) + secrets.choice("!#*-_") + secrets.choice(string.digits)
+        if any(c.islower() for c in password) and any(c.isupper() for c in password):
+            return password
+
+
+def account_email(project: dict, name: str) -> str:
+    """The address the program demands or, without one, the person's test address with +alias."""
+    settings = llm.get_settings()
+    rules_ = llm.platform_rules_for(project.get("platform") or "", settings)
+    alias = unicodedata.normalize("NFD", f"{project['name'][:30]}-{name}").encode("ascii", "ignore").decode().lower()
+    alias = re.sub(r"[^a-z0-9]+", "-", alias).strip("-")
+    pattern = rules_.get("email") or ""
+    if not pattern:
+        user, at, host = (settings.get("test_email") or "").strip().partition("@")
+        pattern = f"{user}+[alias]@{host}" if user and at and host else ""
+    email = pattern.replace("[alias]", alias).replace(
+        "[username]", rules_.get("username") or settings.get("author") or "[username]")
+    return email if re.fullmatch(r"[^\s\[\]@]+@[^\s\[\]@]+", email) else ""
+
+
+def new_account(project: dict, name: str, **data) -> dict:
+    return db.insert("accounts", {"password": new_password(), "email": account_email(project, name), **data,
+                                  "project_id": project["id"], "name": name})
+
+
+def fill(text: str, known: list) -> tuple:
+    """Replace {{cuenta.A.correo}} marks. Returns (text, whether it is a password)."""
+    secret = False
+
+    def value(match):
+        nonlocal secret
+        account = next((a for a in known if a["name"].lower() == match[1].lower()), None)
+        field = FIELDS.get(match[2].lower())
+        if not account or not field or not account[field]:
+            raise ValueError(f"No existe el dato {match[0]}.")
+        secret = secret or field == "password"
+        return account[field]
+
+    filled = MARK_RE.sub(value, text)
+    if "{{" in MARK_RE.sub("", text):
+        raise ValueError("Marcador desconocido. Usa {{cuenta.A.correo}}, {{cuenta.A.usuario}} o {{cuenta.A.contraseña}}.")
+    if secret and MARK_RE.sub("", text).strip():
+        raise ValueError("La contraseña debe ir sola, sin más texto.")
+    return filled, secret
 
 
 # --------------------------------------------------------------------- for the rest of the app

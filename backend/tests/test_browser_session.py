@@ -97,6 +97,8 @@ class PermissionTests(BrowserCase):
         browser.answer(self.permissions()[0]["id"], "once")
         second = (await self.waiting())[0]
         self.assertIn("dos", second["request"])
+        await self.until(lambda: site.paths("POST"))
+        await asyncio.sleep(0.3)
         self.assertEqual([h.body for h in site.hits if h.command == "POST"], ["texto=uno"])
 
     async def test_answer_twice_or_unknown(self):

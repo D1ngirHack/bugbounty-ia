@@ -48,7 +48,7 @@ class Worker:
         master, port, spki = await proxy.start(
             self.config, self.ask, lambda e: self.send({"type": "event", "event": e}), self.workdir)
         async with async_playwright() as pw:
-            self.browser = Browser(port, self.config["token"], self.captures)
+            self.browser = Browser(port, self.config, self.captures, lambda: self.send({"type": "window_closed"}))
             try:
                 await self.browser.open(pw, spki, start["visible"])
                 self.send({"type": "ready"})
