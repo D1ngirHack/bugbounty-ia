@@ -647,9 +647,10 @@ async def _run_browser_phase(scan_id: str):
         message = await browser_agent.run(scan_id)
         db.update("scans", scan_id, {"status": "completed", "summary": (scan["summary"] + "\n" + message).strip(),
                   "finished_at": db.now()})
-    except browser.MissingData as e:
+    except (browser.MissingData, db.SettingsLocked) as e:
+        reason = db.SettingsLocked.MESSAGE if isinstance(e, db.SettingsLocked) else str(e)
         db.insert("browser_sessions", {"scan_id": scan_id, "project_id": scan["project_id"], "status": "needs_input",
-                  "reason": str(e), "finished_at": db.now()})
+                  "reason": reason, "finished_at": db.now()})
         db.update("scans", scan_id, {"status": "awaiting_manual"})
 
 

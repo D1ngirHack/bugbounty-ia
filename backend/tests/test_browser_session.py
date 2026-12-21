@@ -140,7 +140,9 @@ class ScopeTests(BrowserCase):
         await session.call("abrir", url=site.url + "/")
         await self.until(lambda: cdn.url[7:] in browser.view(self.scan["id"])["blocked"])
         self.assertEqual(cdn.conns, 0)
-        self.assertEqual(await session.allow_external(cdn.url[7:]), "")
+        # Written as a URL, in capitals: it is stored as host:port all the same.
+        self.assertEqual(await session.allow_external(cdn.url.upper() + "/"), "")
+        self.assertNotIn(cdn.url[7:], browser.view(self.scan["id"])["blocked"])
         self.assertIn("exclu", await session.allow_external(bad.url[7:]))
         await session.call("abrir", url=site.url + "/")
         await self.until(lambda: cdn.paths())

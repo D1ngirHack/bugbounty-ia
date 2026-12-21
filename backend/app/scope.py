@@ -35,6 +35,35 @@ def host_of(value: str) -> str:
     return value.rstrip(".")
 
 
+def _host_port(host: str, port) -> str:
+    host = f"[{host}]" if ":" in host else host
+    return f"{host}:{port}" if port else host
+
+
+def external_key(value: str) -> str:
+    """How an outside host the person allows is stored: «host» (any port) or «host:port». '' if invalid."""
+    value = (value or "").strip()
+    try:
+        parts = urlsplit(value if "//" in value else "//" + value)
+        host, port = (parts.hostname or "").rstrip("."), parts.port
+    except ValueError:
+        return ""
+    if not host or not re.fullmatch(r"[a-z0-9._:-]+", host) or value.endswith(":"):
+        return ""
+    return _host_port(host, port)
+
+
+def external_match(url: str, allowed: list) -> bool:
+    """Whether a request goes to one of the outside hosts allowed with external_key()."""
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").rstrip(".")
+        port = parts.port or {"https": 443, "wss": 443, "http": 80, "ws": 80}.get(parts.scheme)
+    except ValueError:
+        return False
+    return bool(host) and (_host_port(host, None) in allowed or _host_port(host, port) in allowed)
+
+
 # --------------------------------------------------------------------- parsing
 def normalize_path(path: str):
     """Canonical path, or None when servers could read it in different ways."""

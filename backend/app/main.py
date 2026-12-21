@@ -20,6 +20,10 @@ async def lifespan(app: FastAPI):
     db.init_db()
     agent.mark_interrupted()
     browser.mark_interrupted()
+    try:
+        browser.seal_accounts()  # passwords saved before the key was configured
+    except db.SettingsLocked:
+        pass  # wrong or missing key: leave everything as it is; the app reports it when used
     # Backfill tidy per-project workspaces for projects created before this feature.
     try:
         for row in db.query("SELECT name FROM projects"):
@@ -37,7 +41,7 @@ app = FastAPI(title="BugBounty AI", version="1.3.0", lifespan=lifespan)
 @app.exception_handler(db.SettingsLocked)
 async def settings_locked(request, exc):
     return JSONResponse(status_code=503, content={
-        "detail": "Ajustes bloqueados. Revisa BUGBOUNTY_KEY_FILE, la clave original y sus permisos."
+        "detail": db.SettingsLocked.MESSAGE
     })
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}

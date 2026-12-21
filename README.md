@@ -24,8 +24,7 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
 > **Privacidad.** Si eliges una IA en la nube, el proveedor recibe los datos que la aplicación
 > envía para el análisis, incluido el contenido de páginas consultadas por el navegador.
 > Por defecto se guardan las claves de API y las contraseñas de prueba **sin cifrar**.
-> Puedes [cifrar los ajustes y las claves de API](SECURITY.md#cifrado-opcional-de-ajustes).
-> Las contraseñas de prueba quedan fuera de ese cifrado.
+> Puedes [cifrar los ajustes, las claves de API y las contraseñas de prueba](SECURITY.md#cifrado-opcional-de-ajustes).
 
 > ⚠️ **Uso responsable**: esta herramienta es exclusivamente para programas de bug bounty y tests
 > autorizados. El motor de scope bloquea cualquier objetivo fuera de lo permitido, pero tú eres
@@ -272,6 +271,10 @@ npm run dev        # http://localhost:5173
 
 O usa los scripts: `./start.sh` (desarrollo) — en Windows `start.bat`.
 
+`requirements.txt` fija la versión exacta de cada dependencia, así que dos instalaciones con la misma
+versión de Python quedan iguales. Para cambiar una dependencia, edita `requirements.in` y regenera la
+lista con el comando de su cabecera. Lo mismo vale para el navegador (`requirements-navegador.in`).
+
 ### Producción (un solo proceso)
 
 ```bash
@@ -307,7 +310,7 @@ Por defecto, las claves se guardan en `backend/data/app.db`. La aplicación usa 
 autenticarse ante el proveedor elegido. Evita compartir la base de datos o sus copias.
 
 Para cifrarlas, define `BUGBOUNTY_KEY_FILE` con la ruta de un archivo de clave privado fuera del
-repositorio: los ajustes se cifran al guardarlos. Los pasos están en
+repositorio: los ajustes se cifran al guardarlos y las contraseñas de las cuentas de prueba, al arrancar. Los pasos están en
 [`SECURITY.md`](SECURITY.md#cifrado-opcional-de-ajustes) y en la sección 4.7 de la guía de uso.
 
 ### 🦙 Ollama local con Qwen o cualquier modelo gratuito
@@ -388,8 +391,8 @@ PDF (sección 4.2) explica el proceso paso a paso.
 - La app solo escucha en `127.0.0.1` y rechaza las peticiones de otras webs o equipos. No tiene
   contraseña: no la expongas a la red (ver [`SECURITY.md`](SECURITY.md)).
 - Las API keys guardadas no se devuelven nunca a la interfaz: solo se muestra un marcador.
-- **Cifrado opcional de los ajustes** (`BUGBOUNTY_KEY_FILE`): si falta la clave o sus permisos no son
-  seguros, la app bloquea los ajustes en vez de borrarlos o sobrescribirlos.
+- **Cifrado opcional de los ajustes y las contraseñas de prueba** (`BUGBOUNTY_KEY_FILE`): si falta la
+  clave o sus permisos no son seguros, la app bloquea esos datos en vez de borrarlos o sobrescribirlos.
 - Solo se ejecutan binarios del registro de herramientas (nada de comandos arbitrarios).
 - **Lista cerrada de opciones** por herramienta: si un comando lleva una opción que la app no conoce,
   no se ejecuta solo. Quedan fuera las que leen listas de objetivos, escriben ficheros, usan proxies,

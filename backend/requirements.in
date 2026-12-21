@@ -1,0 +1,8 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+httpx>=0.27
+reportlab>=4.1
+pillow>=10
+python-multipart>=0.0.9
+cryptography>=44.0.3
+httpx2>=2.18; python_version >= "3.11"  # cliente de pruebas de Starlette (sin aviso de obsolescencia)

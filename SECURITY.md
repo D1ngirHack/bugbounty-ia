@@ -54,8 +54,8 @@ puede ejecutar programas en tu equipo.
   una IA en la nube, el contenido de las páginas que recorre sale de tu equipo.
 - El **navegador autónomo** es opcional y se instala aparte. Todo su tráfico pasa por un proxy que
   valida el scope en cada petición (también en HTTPS); aun así, úsalo solo en programas que permitan
-  automatización. Las cuentas de prueba se guardan sin cifrar junto a las claves: **no uses
-  contraseñas personales** y crea cuentas dedicadas. Pide permiso antes de enviar o modificar datos,
+  automatización. Sin `BUGBOUNTY_KEY_FILE`, las contraseñas de las cuentas de prueba se guardan sin
+  cifrar junto a las claves: **no uses contraseñas personales** y crea cuentas dedicadas. Pide permiso antes de enviar o modificar datos,
   pero una web puede cambiar datos con un simple enlace que no lo aparente; revisa lo que hace en la
   ventana visible y usa **⏹ Parar** si algo no te encaja.
 
@@ -63,8 +63,10 @@ puede ejecutar programas en tu equipo.
 
 La variable de entorno `BUGBOUNTY_KEY_FILE` indica la ruta de un archivo privado que contiene
 una clave [Fernet](https://cryptography.io/en/latest/fernet/). Al guardar los ajustes, se cifra
-el registro completo de configuración, incluidas las claves de API. Las cuentas de prueba,
-las evidencias y el resto de la base de datos quedan fuera de este cifrado.
+el registro completo de configuración, incluidas las claves de API. Con la misma clave se cifran
+las contraseñas de las cuentas de prueba: las nuevas al guardarlas y las que ya tenías al arrancar
+la aplicación. Los correos y nombres de las cuentas, las evidencias y el resto de la base de datos
+quedan fuera de este cifrado.
 
 1. Crea una clave nueva solo para la primera configuración. Guárdala fuera del repositorio y
    de la carpeta de datos. Conserva una copia protegida por separado. Sin la clave original
@@ -75,7 +77,8 @@ las evidencias y el resto de la base de datos quedan fuera de este cifrado.
 3. Si ya tenías ajustes, abre **Ajustes** y pulsa **Guardar ajustes**. El cambio se aplica
    al guardar. Las copias anteriores y los posibles restos de datos en disco siguen sin cifrar.
 4. Si aparece «Ajustes bloqueados», restaura el archivo de clave original y comprueba sus
-   permisos. Si cambias la variable de entorno, reinicia la aplicación antes de reintentar.
+   permisos. Mientras tanto puedes ver la lista de cuentas de prueba, pero el navegador no puede
+   usar sus contraseñas. Si cambias la variable de entorno, reinicia la aplicación antes de reintentar.
 
 Ejemplo para Linux y macOS desde la raíz del proyecto con las dependencias instaladas.
 El script crea el archivo una sola vez y se detiene si ya existe.

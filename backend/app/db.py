@@ -398,6 +398,8 @@ def row_out(row):
 class SettingsLocked(RuntimeError):
     """Settings must not be reset or overwritten when the key is unavailable."""
 
+    MESSAGE = "Ajustes bloqueados. Revisa BUGBOUNTY_KEY_FILE, la clave original y sus permisos."
+
 
 _ENCRYPTED = "fernet:v1:"
 
@@ -417,28 +419,44 @@ def _settings_cipher():
         raise SettingsLocked from exc
 
 
+def sealing() -> bool:
+    """Whether private values are encrypted when saved (BUGBOUNTY_KEY_FILE is set)."""
+    return "BUGBOUNTY_KEY_FILE" in os.environ
+
+
+def seal(text: str) -> str:
+    """Encrypt a private value with the external key, if one is configured. Empty stays empty."""
+    if not text or not sealing() or text.startswith(_ENCRYPTED):
+        return text
+    return _ENCRYPTED + _settings_cipher().encrypt(text.encode()).decode()
+
+
+def unseal(text: str) -> str:
+    """The plain value. Raises SettingsLocked when it is encrypted and the key is missing or wrong."""
+    if not (text or "").startswith(_ENCRYPTED):
+        return text
+    from cryptography.fernet import InvalidToken
+
+    try:
+        return _settings_cipher().decrypt(text[len(_ENCRYPTED):].encode()).decode()
+    except (InvalidToken, ValueError) as exc:
+        raise SettingsLocked from exc
+
+
 def get_setting(key: str, default=None):
     row = query_one("SELECT value FROM kv WHERE key = ?", (key,))
     if row is None:
         return default
-    value = row["value"]
-    if value.startswith(_ENCRYPTED):
-        from cryptography.fernet import InvalidToken
-
-        try:
-            return json.loads(_settings_cipher().decrypt(value[len(_ENCRYPTED):].encode()))
-        except (InvalidToken, ValueError) as exc:
-            raise SettingsLocked from exc
     try:
-        return json.loads(value)
+        return json.loads(unseal(row["value"]))
     except (ValueError, TypeError):
         return default
 
 
 def set_setting(key: str, value):
     stored = json.dumps(value, ensure_ascii=False)
-    if key == "settings" and "BUGBOUNTY_KEY_FILE" in os.environ:
-        stored = _ENCRYPTED + _settings_cipher().encrypt(stored.encode()).decode()
+    if key == "settings":
+        stored = seal(stored)
     execute(
         "INSERT INTO kv (key, value) VALUES (?, ?) "
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",

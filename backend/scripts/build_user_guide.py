@@ -978,12 +978,14 @@ ollama pull qwen2.5-coder:7b  # Qwen orientado a programación
         "`~/.local/bin` (ya está en el PATH de la app) o instálala con `go install` / `pipx`. "
         "Las plantillas de Nuclei se guardan en `~/.local/nuclei-templates` y las listas de "
         "Seclists en `~/.local/share/seclists/`. Tras instalar, recarga la página de Ajustes.", "body"))
-    s.append(H2("4.7 Privacidad: cifrar los ajustes (opcional)"))
+    s.append(H2("4.7 Privacidad: cifrar ajustes y contraseñas (opcional)"))
     s.append(P(
         "Por defecto, los ajustes (incluidas las claves de API) se guardan sin cifrar en "
         "`backend/data/app.db` y en sus copias `app.db.copia-*`. Si quieres protegerlos, la app puede "
         "cifrar todo el registro de ajustes con una clave **Fernet** guardada en un archivo aparte. La "
-        "variable de entorno `BUGBOUNTY_KEY_FILE` indica dónde está ese archivo.", "body"))
+        "variable de entorno `BUGBOUNTY_KEY_FILE` indica dónde está ese archivo. Con la misma clave se "
+        "cifran las **contraseñas de las cuentas de prueba** del navegador: las nuevas al guardarlas y "
+        "las que ya tenías al arrancar la app.", "body"))
     s.extend(bullets([
         "**Crea la clave una sola vez** y guárdala **fuera** del repositorio y de la carpeta de datos, "
         "con permisos solo para tu usuario. Si la pones dentro, o la pueden leer otros, la app la rechaza.",
@@ -1006,7 +1008,7 @@ ollama pull qwen2.5-coder:7b  # Qwen orientado a programación
         "PY"))
     s.append(callout(
         "Qué no cubre el cifrado",
-        "Las **contraseñas de las cuentas de prueba**, las evidencias, el resto de la base de datos y las "
+        "Los correos y nombres de las cuentas, las evidencias, el resto de la base de datos y las "
         "**copias creadas antes** de activarlo siguen sin cifrar. Sin la clave original no se pueden "
         "recuperar los ajustes cifrados: guarda una copia protegida. Un programa que pueda leer a la vez "
         "la base de datos y la clave también puede descifrarlos.", "warn"))

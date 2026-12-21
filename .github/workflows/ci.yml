@@ -7,13 +7,17 @@ on:
 
 jobs:
   backend:
-    name: Backend tests
+    name: Backend tests (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python }}
       - name: Install dependencies
         working-directory: backend
         run: |
@@ -36,19 +40,21 @@ jobs:
         working-directory: backend
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-navegador.txt
-          python -m playwright install --with-deps chromium
+          pip install -r requirements.txt
+          # The browser has its own environment, where the app installs it (its versions differ).
+          python -m venv .venv-navegador
+          .venv-navegador/bin/python -m pip install -r requirements-navegador.txt
+          .venv-navegador/bin/python -m playwright install --with-deps chromium
           sudo apt-get install -y xvfb
       - name: Run browser tests
         working-directory: backend
         env:
           NAVEGADOR_OBLIGATORIO: "1"
-          NAVEGADOR_PYTHON: python
         # Some tests open a visible window (CAPTCHA hand-over): give them a virtual display.
         run: |
+          xvfb-run -a .venv-navegador/bin/python -m unittest tests.test_browser_proxy
           xvfb-run -a python -m unittest tests.test_browser_rules tests.test_accounts tests.test_browser_install \
-            tests.test_browser_proxy tests.test_browser_session tests.test_browser_actions \
-            tests.test_browser_agent tests.test_browser_scan
+            tests.test_browser_session tests.test_browser_actions tests.test_browser_agent tests.test_browser_scan
 
   windows:
     name: Stop and browser install on Windows
@@ -60,15 +66,17 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         working-directory: backend
-        run: pip install -r requirements.txt -r requirements-navegador.txt
+        run: |
+          pip install -r requirements.txt
+          python -m venv .venv-navegador
+          .venv-navegador\Scripts\python.exe -m pip install -r requirements-navegador.txt
       - name: Install Chromium
         working-directory: backend
-        run: python -m playwright install chromium
+        run: .venv-navegador\Scripts\python.exe -m playwright install chromium
       - name: Run tests
         working-directory: backend
         env:
           NAVEGADOR_OBLIGATORIO: "1"
-          NAVEGADOR_PYTHON: python
         run: python -m unittest tests.test_runner tests.test_browser_install tests.test_browser_session -v
 
   frontend:

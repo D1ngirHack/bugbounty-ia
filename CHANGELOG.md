@@ -23,6 +23,17 @@
 - La guía de uso explica el cifrado opcional de ajustes (sección 4.7) y el README cómo ejecutar el test de interfaz.
 - Un test del navegador espera a que la sesión registre su estado final, que se escribe al terminar el cierre.
 
+- Con `BUGBOUNTY_KEY_FILE` también se cifran las contraseñas de las cuentas de prueba (las antiguas,
+  al arrancar). Si falta la clave, la lista de cuentas se sigue viendo y la fase Navegador avisa
+  en vez de quedarse a medias.
+- `requirements.txt` y `requirements-navegador.txt` fijan versiones exactas para Python 3.10-3.14;
+  los rangos están en los archivos `.in`. Los tests ya no muestran el aviso de obsolescencia de
+  Starlette (en Python 3.11 o posterior). CI prueba el backend con Python 3.10, 3.11 y 3.14, y el
+  navegador en su propio entorno, como lo instala la app.
+- Permitir una web externa funciona también si se escribe como URL o con el puerto por defecto
+  (por ejemplo `cdn.ejemplo.com:443`).
+- Una acción del navegador que espera tu permiso ya no se da por fallida a los 90 segundos.
+
 ## v1.3.0 · 21 de diciembre de 2026
 
 - Se publicó la versión con navegador opcional y la guía de uso actualizada.

@@ -64,9 +64,7 @@ class Gate:
         res = scope.check_target(req.url, cfg["in_scope"], cfg["out_scope"])
         if res["allowed"]:
             return "scope", ""
-        parts = urlsplit(req.url)
-        if (parts.netloc in cfg["external"] or parts.hostname in cfg["external"]) \
-                and scope.not_excluded(req.url, cfg["out_scope"]):
+        if scope.external_match(req.url, cfg["external"]) and scope.not_excluded(req.url, cfg["out_scope"]):
             if req.method == "GET" and "upgrade" not in req.headers \
                     and req.headers.get("Sec-Fetch-Dest", "document") not in PAGES:
                 return "external", ""

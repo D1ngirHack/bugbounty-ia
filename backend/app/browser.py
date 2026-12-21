@@ -270,9 +270,14 @@ class Session:
         self.calls[number] = asyncio.get_running_loop().create_future()
         self._send({"type": "call", "id": number, "action": action, "args": args})
         try:
-            return await asyncio.wait_for(self.calls[number], CALL_SECONDS)
-        except asyncio.TimeoutError:
-            return {"ok": False, "reason": "La página no responde."}
+            while True:
+                try:
+                    return await asyncio.wait_for(asyncio.shield(self.calls[number]), CALL_SECONDS)
+                except asyncio.TimeoutError:
+                    # A request held for the person's permission is not a page that stopped answering:
+                    # keep waiting until the permission is settled (it expires on its own).
+                    if not self.waiting:
+                        return {"ok": False, "reason": "La página no responde."}
         finally:
             self.calls.pop(number, None)
 
@@ -284,13 +289,13 @@ class Session:
 
     async def allow_external(self, host: str) -> str:
         """Let pages load resources from another host, only in this session. Returns the problem, if any."""
-        host = host.strip().lower()
-        name = scope.host_of(host)
+        given, host = host.strip(), scope.external_key(host)
         project = db.row_out(db.get("projects", self.project_id))
-        if not name or not scope.not_excluded(f"https://{host}/", project["out_scope"]):
-            return f"«{host}» está excluido del scope o no es un dominio válido."
+        if not host or not scope.not_excluded(f"https://{host}/", project["out_scope"]):
+            return f"«{given}» está excluido del scope o no es un dominio válido."
         if host not in self.config["external"]:
             self.config["external"].append(host)
+        self.blocked.pop(given, None)
         self.blocked.pop(host, None)
         self._send({"type": "config", "config": {"external": self.config["external"]}})
         db.update("browser_sessions", self.id, {"external": self.config["external"], "blocked": self.blocked})
@@ -402,8 +407,23 @@ FIELDS = {"correo": "email", "email": "email", "usuario": "username", "contrase�
 MARK_RE = re.compile(r"\{\{\s*cuenta\.([A-Za-z0-9_-]+)\.(\w+)\s*\}\}")
 
 
-def accounts(project_id: str) -> list:
-    return db.query("SELECT * FROM accounts WHERE project_id = ? ORDER BY rowid", (project_id,))
+def accounts(project_id: str, reveal: bool = True) -> list:
+    """The project's test accounts. With reveal, passwords come decrypted (for filling them in)."""
+    rows = db.query("SELECT * FROM accounts WHERE project_id = ? ORDER BY rowid", (project_id,))
+    if reveal:
+        for row in rows:
+            row["password"] = db.unseal(row["password"])
+    return rows
+
+
+def seal_accounts() -> int:
+    """Encrypt passwords saved before BUGBOUNTY_KEY_FILE was set. Returns how many changed."""
+    if not db.sealing():
+        return 0
+    rows = db.query("SELECT id, password FROM accounts WHERE password != '' AND password NOT LIKE 'fernet:%'")
+    for row in rows:
+        db.update("accounts", row["id"], {"password": db.seal(row["password"])})
+    return len(rows)
 
 
 class InvalidAccountName(ValueError):
@@ -447,8 +467,9 @@ def account_email(project: dict, name: str) -> str:
 def new_account(project: dict, name: str, **data) -> dict:
     if problem := name_problem(project["id"], name):
         raise InvalidAccountName(problem)
-    return db.insert("accounts", {"password": new_password(), "email": account_email(project, name), **data,
-                                  "project_id": project["id"], "name": name})
+    data = {"email": account_email(project, name), **data}
+    data["password"] = db.seal(data.get("password") or new_password())
+    return db.insert("accounts", {**data, "project_id": project["id"], "name": name})
 
 
 def fill(text: str, known: list) -> tuple:

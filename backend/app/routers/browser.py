@@ -42,7 +42,7 @@ def _normalized(body: AccountIn) -> dict:
 
 @router.get("/projects/{pid}/accounts")
 def list_accounts(pid: str):
-    return [_public(a) for a in browser.accounts(pid)]
+    return [_public(a) for a in browser.accounts(pid, reveal=False)]
 
 
 @router.post("/projects/{pid}/accounts")
@@ -70,6 +70,8 @@ def edit_account(aid: str, body: AccountIn):
         raise HTTPException(400, problem)
     if data["password"] in ("", llm.API_KEY_MASK):
         data.pop("password")
+    else:
+        data["password"] = db.seal(data["password"])
     return _public(db.update("accounts", aid, data))
 
 
