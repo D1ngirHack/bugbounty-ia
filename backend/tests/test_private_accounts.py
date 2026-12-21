@@ -69,20 +69,20 @@ class PrivateAccountsTests(unittest.TestCase):
         listing = client.get(f"/api/projects/{self.project['id']}/accounts")
         self.assertEqual(listing.json()[0]["password"], llm.API_KEY_MASK)
 
-    def test_old_plain_passwords_are_encrypted_by_seal_accounts(self):
+    def test_old_plain_passwords_are_encrypted_by_seal_existing(self):
         db.insert("accounts", {"project_id": self.project["id"], "name": "A", "password": SECRET})
         db.insert("accounts", {"project_id": self.project["id"], "name": "B", "password": ""})
-        self.assertEqual(browser.seal_accounts(), 1)
+        self.assertEqual(db.seal_existing()["database"], 1)
         self.assertTrue(self.raw("A").startswith("fernet:v1:"))
         self.assertEqual(self.raw("B"), "")
-        self.assertEqual(browser.seal_accounts(), 0)
+        self.assertEqual(db.seal_existing()["database"], 0)
         self.assertEqual(browser.accounts(self.project["id"])[0]["password"], SECRET)
 
     def test_without_key_variable_nothing_changes(self):
         del os.environ["BUGBOUNTY_KEY_FILE"]
         browser.new_account(self.project, "A", password=SECRET)
         self.assertEqual(self.raw(), SECRET)
-        self.assertEqual(browser.seal_accounts(), 0)
+        self.assertEqual(db.seal_existing(), {"database": 0, "copies": 0})
 
     def test_missing_or_changed_key_locks_passwords_but_not_the_listing(self):
         browser.new_account(self.project, "A", password=SECRET)

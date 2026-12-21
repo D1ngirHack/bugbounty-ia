@@ -310,7 +310,8 @@ Por defecto, las claves se guardan en `backend/data/app.db`. La aplicación usa 
 autenticarse ante el proveedor elegido. Evita compartir la base de datos o sus copias.
 
 Para cifrarlas, define `BUGBOUNTY_KEY_FILE` con la ruta de un archivo de clave privado fuera del
-repositorio: los ajustes se cifran al guardarlos y las contraseñas de las cuentas de prueba, al arrancar. Los pasos están en
+repositorio: los ajustes y las contraseñas de las cuentas de prueba se cifran al guardarlos, y lo que ya tenías
+(también en las copias `app.db.copia-*`), al arrancar. Los pasos están en
 [`SECURITY.md`](SECURITY.md#cifrado-opcional-de-ajustes) y en la sección 4.7 de la guía de uso.
 
 ### 🦙 Ollama local con Qwen o cualquier modelo gratuito

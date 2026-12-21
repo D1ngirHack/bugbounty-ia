@@ -64,9 +64,10 @@ puede ejecutar programas en tu equipo.
 La variable de entorno `BUGBOUNTY_KEY_FILE` indica la ruta de un archivo privado que contiene
 una clave [Fernet](https://cryptography.io/en/latest/fernet/). Al guardar los ajustes, se cifra
 el registro completo de configuración, incluidas las claves de API. Con la misma clave se cifran
-las contraseñas de las cuentas de prueba: las nuevas al guardarlas y las que ya tenías al arrancar
-la aplicación. Los correos y nombres de las cuentas, las evidencias y el resto de la base de datos
-quedan fuera de este cifrado.
+las contraseñas de las cuentas de prueba al guardarlas. Al arrancar con la clave, la aplicación cifra
+también lo que ya tenías guardado sin cifrar, en `app.db` y en sus copias `app.db.copia-*`, y
+reescribe esos archivos para que no queden restos legibles dentro de ellos. Los correos y nombres de
+las cuentas, las evidencias y el resto de la base de datos quedan fuera de este cifrado.
 
 1. Crea una clave nueva solo para la primera configuración. Guárdala fuera del repositorio y
    de la carpeta de datos. Conserva una copia protegida por separado. Sin la clave original
@@ -74,8 +75,10 @@ quedan fuera de este cifrado.
 2. Indica la ruta absoluta mediante `BUGBOUNTY_KEY_FILE` cada vez que arranques la aplicación.
    En Linux y macOS el archivo debe tener permisos exclusivos del propietario. En Windows
    restringe el acceso al archivo desde las propiedades de seguridad.
-3. Si ya tenías ajustes, abre **Ajustes** y pulsa **Guardar ajustes**. El cambio se aplica
-   al guardar. Las copias anteriores y los posibles restos de datos en disco siguen sin cifrar.
+3. Arranca la aplicación con la variable definida: los ajustes, las contraseñas y las copias de la
+   carpeta de datos se cifran solos. Las copias que hayas sacado tú fuera de esa carpeta no se
+   tocan, y el disco puede conservar bloques antiguos (sobre todo en SSD): si eso te preocupa,
+   cambia también las claves de API y las contraseñas de prueba.
 4. Si aparece «Ajustes bloqueados», restaura el archivo de clave original y comprueba sus
    permisos. Mientras tanto puedes ver la lista de cuentas de prueba, pero el navegador no puede
    usar sus contraseñas. Si cambias la variable de entorno, reinicia la aplicación antes de reintentar.

@@ -21,7 +21,7 @@ async def lifespan(app: FastAPI):
     agent.mark_interrupted()
     browser.mark_interrupted()
     try:
-        browser.seal_accounts()  # passwords saved before the key was configured
+        db.seal_existing()  # secrets saved before the key was configured, also in backups
     except db.SettingsLocked:
         pass  # wrong or missing key: leave everything as it is; the app reports it when used
     # Backfill tidy per-project workspaces for projects created before this feature.

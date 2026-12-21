@@ -26,6 +26,9 @@
 - Con `BUGBOUNTY_KEY_FILE` también se cifran las contraseñas de las cuentas de prueba (las antiguas,
   al arrancar). Si falta la clave, la lista de cuentas se sigue viendo y la fase Navegador avisa
   en vez de quedarse a medias.
+- Al arrancar con la clave, también se cifran los ajustes y contraseñas antiguos de las copias
+  `app.db.copia-*`, y los archivos se reescriben para no dejar restos legibles (`secure_delete` y
+  `VACUUM`). Un valor guardado sin clave que empiece por `fernet:` ya no se confunde con uno cifrado.
 - `requirements.txt` y `requirements-navegador.txt` fijan versiones exactas para Python 3.10-3.14;
   los rangos están en los archivos `.in`. Los tests ya no muestran el aviso de obsolescencia de
   Starlette (en Python 3.11 o posterior). CI prueba el backend con Python 3.10, 3.11 y 3.14, y el

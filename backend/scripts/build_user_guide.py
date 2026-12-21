@@ -984,13 +984,14 @@ ollama pull qwen2.5-coder:7b  # Qwen orientado a programación
         "`backend/data/app.db` y en sus copias `app.db.copia-*`. Si quieres protegerlos, la app puede "
         "cifrar todo el registro de ajustes con una clave **Fernet** guardada en un archivo aparte. La "
         "variable de entorno `BUGBOUNTY_KEY_FILE` indica dónde está ese archivo. Con la misma clave se "
-        "cifran las **contraseñas de las cuentas de prueba** del navegador: las nuevas al guardarlas y "
-        "las que ya tenías al arrancar la app.", "body"))
+        "cifran las **contraseñas de las cuentas de prueba** del navegador. Al arrancar con la clave, la "
+        "app cifra también lo que tenías guardado sin cifrar, en `app.db` y en sus copias, y reescribe "
+        "esos archivos para que no queden restos legibles.", "body"))
     s.extend(bullets([
         "**Crea la clave una sola vez** y guárdala **fuera** del repositorio y de la carpeta de datos, "
         "con permisos solo para tu usuario. Si la pones dentro, o la pueden leer otros, la app la rechaza.",
-        "**Define la variable cada vez que arranques la app.** Al pulsar **Guardar ajustes** se cifran; "
-        "los ajustes antiguos se cifran en el siguiente guardado.",
+        "**Define la variable cada vez que arranques la app.** Lo nuevo se cifra al guardarlo y lo "
+        "antiguo, al arrancar.",
         "**Si aparece «Ajustes bloqueados»**, la app no encuentra la clave original o sus permisos no son "
         "seguros. No borra ni sobrescribe nada: restaura el archivo de clave y reinicia la app.",
     ]))
@@ -1008,8 +1009,9 @@ ollama pull qwen2.5-coder:7b  # Qwen orientado a programación
         "PY"))
     s.append(callout(
         "Qué no cubre el cifrado",
-        "Los correos y nombres de las cuentas, las evidencias, el resto de la base de datos y las "
-        "**copias creadas antes** de activarlo siguen sin cifrar. Sin la clave original no se pueden "
+        "Los correos y nombres de las cuentas, las evidencias y el resto de la base de datos no se cifran. "
+        "Tampoco las **copias que saques tú** fuera de la carpeta de datos, ni los bloques antiguos que el "
+        "disco pueda conservar: si te preocupa, cambia las claves y contraseñas. Sin la clave original no se pueden "
         "recuperar los ajustes cifrados: guarda una copia protegida. Un programa que pueda leer a la vez "
         "la base de datos y la clave también puede descifrarlos.", "warn"))
     s.append(PageBreak())

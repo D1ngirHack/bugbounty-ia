@@ -416,15 +416,6 @@ def accounts(project_id: str, reveal: bool = True) -> list:
     return rows
 
 
-def seal_accounts() -> int:
-    """Encrypt passwords saved before BUGBOUNTY_KEY_FILE was set. Returns how many changed."""
-    if not db.sealing():
-        return 0
-    rows = db.query("SELECT id, password FROM accounts WHERE password != '' AND password NOT LIKE 'fernet:%'")
-    for row in rows:
-        db.update("accounts", row["id"], {"password": db.seal(row["password"])})
-    return len(rows)
-
 
 class InvalidAccountName(ValueError):
     pass

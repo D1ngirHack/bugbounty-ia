@@ -6,6 +6,7 @@ import sqlite3
 import tempfile
 import threading
 import uuid
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -54,6 +55,8 @@ def ensure_project_dirs(name: str) -> dict:
 _lock = threading.Lock()
 _conn = sqlite3.connect(str(DATA_DIR / "app.db"), check_same_thread=False)
 _conn.row_factory = sqlite3.Row
+# Overwritten or deleted data (an old plain password, say) is zeroed, not left in free pages.
+_conn.execute("PRAGMA secure_delete = ON")
 
 
 def _owner_only(path):
@@ -286,6 +289,7 @@ def _backup():
 
 
 def init_db():
+    _conn.execute("PRAGMA secure_delete = ON")
     with _lock:
         pending = [(table, col, ddl) for table, cols in MIGRATIONS.items()
                    for col, ddl in cols if _columns(table) and col not in _columns(table)]
@@ -402,6 +406,7 @@ class SettingsLocked(RuntimeError):
 
 
 _ENCRYPTED = "fernet:v1:"
+_PLAIN = "plain:v1:"
 
 
 def _settings_cipher():
@@ -425,14 +430,22 @@ def sealing() -> bool:
 
 
 def seal(text: str) -> str:
-    """Encrypt a private value with the external key, if one is configured. Empty stays empty."""
-    if not text or not sealing() or text.startswith(_ENCRYPTED):
+    """Encrypt a private value with the external key, if one is configured. Empty stays empty.
+
+    Without a key, a value that happens to start like a sealed one is marked as plain text,
+    so unseal() never mistakes it for an encrypted one.
+    """
+    if not text:
         return text
-    return _ENCRYPTED + _settings_cipher().encrypt(text.encode()).decode()
+    if sealing():
+        return _ENCRYPTED + _settings_cipher().encrypt(text.encode()).decode()
+    return _PLAIN + text if text.startswith(("fernet:", "plain:")) else text
 
 
 def unseal(text: str) -> str:
     """The plain value. Raises SettingsLocked when it is encrypted and the key is missing or wrong."""
+    if (text or "").startswith(_PLAIN):
+        return text[len(_PLAIN):]
     if not (text or "").startswith(_ENCRYPTED):
         return text
     from cryptography.fernet import InvalidToken
@@ -462,3 +475,48 @@ def set_setting(key: str, value):
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         (key, stored),
     )
+
+
+def _seal_file(conn) -> int:
+    """Encrypt the plain settings and test-account passwords of one database. Returns how many."""
+    changed = 0
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if "kv" in tables:
+        row = conn.execute("SELECT value FROM kv WHERE key = 'settings'").fetchone()
+        if row and row[0] and not row[0].startswith(_ENCRYPTED):
+            conn.execute("UPDATE kv SET value = ? WHERE key = 'settings'", (seal(unseal(row[0])),))
+            changed += 1
+    if "accounts" in tables:
+        rows = conn.execute("SELECT id, password FROM accounts "
+                            "WHERE password != '' AND password NOT LIKE 'fernet:%'").fetchall()
+        for account_id, password in rows:
+            conn.execute("UPDATE accounts SET password = ? WHERE id = ?", (seal(unseal(password)), account_id))
+        changed += len(rows)
+    if changed:
+        conn.commit()
+        conn.execute("VACUUM")  # rewrite the file so no old plain copy is left in it
+    return changed
+
+
+def seal_existing() -> dict:
+    """With BUGBOUNTY_KEY_FILE set, encrypt secrets saved before: in app.db and in its backups.
+
+    Raises SettingsLocked when the key is unusable. Unreadable backup files are left alone.
+    """
+    if not sealing():
+        return {"database": 0, "copies": 0}
+    _settings_cipher()  # fail early, before touching anything, if the key is unusable
+    with _lock:
+        _conn.execute("PRAGMA secure_delete = ON")
+        database = _seal_file(_conn)
+    copies = 0
+    main = next((r["file"] for r in _conn.execute("PRAGMA database_list") if r["name"] == "main"), "")
+    if main:
+        for path in sorted(Path(main).parent.glob(f"{Path(main).name}.copia-*")):
+            try:
+                with closing(sqlite3.connect(path)) as copy:
+                    copy.execute("PRAGMA secure_delete = ON")
+                    copies += bool(_seal_file(copy))
+            except sqlite3.DatabaseError:
+                continue
+    return {"database": database, "copies": copies}
