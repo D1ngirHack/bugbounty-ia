@@ -42,6 +42,7 @@ export const PHASES = [
   ['js', 'JS & secretos', 'Endpoints ocultos y claves en JavaScript'],
   ['scan', 'Escaneo', 'nmap, nuclei, nikto, fuzzing de rutas'],
   ['vuln', 'Verificación dirigida', 'XSS, SQLi, parámetros (más ruidoso)'],
+  ['browser', 'Navegador autónomo', 'La IA navega la web y prueba accesos entre cuentas'],
 ]
 export const HYP_STATUSES = [
   ['open', 'Abierta'], ['investigating', 'Investigando'],

@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DATA_DIR = Path(os.environ.get("BUGBOUNTY_DATA") or (Path(__file__).resolve().parent.parent / "data"))
 REPORTS_DIR = DATA_DIR / "reports"
 SCREENSHOTS_DIR = DATA_DIR / "screenshots"
 DATA_DIR.mkdir(parents=True, exist_ok=True)

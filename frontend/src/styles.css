@@ -302,3 +302,11 @@ a.res-tool:hover { border-color: var(--accent); transform: translateY(-1px); }
 .task-steps li { margin: 5px 0; }
 .task-why { white-space: pre-wrap; }
 .btn:focus-visible, .step-head:focus-visible, .check:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+
+/* Navegador autónomo */
+.browser-actions { max-height: 280px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg-soft, rgba(0,0,0,.02)); }
+.browser-shot { width: 300px; max-width: 42%; border: 1px solid var(--line); border-radius: 8px; align-self: flex-start; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perm-fields { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.perm-fields td { padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.perm-fields td:first-child { width: 35%; word-break: break-word; }

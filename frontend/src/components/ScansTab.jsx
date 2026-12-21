@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { api, PHASES, tasksLabel } from '../api'
 import { Badge, CopyBtn, Empty, HelpBox, Spinner } from './ui'
 import TaskWindow, { isTask } from './TaskWindow'
+import BrowserPanel from './BrowserPanel'
+import AccountsCard from './AccountsCard'
 
-const ACTIVE = ['pending', 'planning', 'running', 'analyzing']
+const ACTIVE = ['pending', 'planning', 'running', 'analyzing', 'browsing']
 const STATUS_BADGE = {
   pending: ['mut', 'en cola'], planning: ['warn', 'planificando'], running: ['warn', 'ejecutando'],
-  analyzing: ['warn', 'analizando'], completed: ['ok', 'completado'], error: ['err', 'error'],
+  analyzing: ['warn', 'analizando'], browsing: ['warn', 'navegando'], completed: ['ok', 'completado'], error: ['err', 'error'],
   awaiting_manual: ['warn', 'esperando resultados'], cancelled: ['mut', 'parado'],
   interrupted: ['err', 'interrumpido'],
 }
@@ -70,6 +72,7 @@ function StepCard({ step, onTask }) {
 export default function ScansTab({ project, onChanged, showToast, gotoFindings }) {
   const [scans, setScans] = useState([])
   const [selected, setSelected] = useState(null)
+  const [browser, setBrowser] = useState(null)
   const [objective, setObjective] = useState('')
   const [phases, setPhases] = useState(['recon', 'discovery', 'js', 'scan'])
   const [starting, setStarting] = useState(false)
@@ -86,8 +89,12 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
   }, [project.id])
 
   const loadDetail = useCallback(async (sid) => {
-    const detail = await api.get(`/api/scans/${sid}`)
+    const [detail, browserSession] = await Promise.all([
+      api.get(`/api/scans/${sid}`),
+      api.get(`/api/scans/${sid}/browser`).catch(() => null),
+    ])
     setSelected(detail)
+    setBrowser(browserSession)
     return detail
   }, [])
 
@@ -104,25 +111,27 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
           loadScans()
           onChanged()
         }
-      }, 2000)
+      }, selected.status === 'browsing' ? 1200 : 2000)
     }
     return () => clearInterval(pollRef.current)
   }, [selected?.id, selected?.status])
 
   const active = selected && ACTIVE.includes(selected.status)
   const tasks = selected ? selected.steps.filter(isTask) : []
+  const permissions = browser?.permissions || []
   // Steps that need the same missing data are a single task.
   const taskCount = tasks.filter((t) => t.status === 'manual').length
-    + (tasks.some((t) => t.status === 'needs_input') ? 1 : 0)
+    + (tasks.some((t) => t.status === 'needs_input') ? 1 : 0) + permissions.length
   const isLatest = selected && scans[0]?.id === selected.id
   const blockedCount = selected ? selected.steps.filter((s) => s.status === 'blocked').length : 0
 
   // Open the window by itself when something new needs the person.
   useEffect(() => {
     if (!isLatest) return
-    const fresh = tasks.filter((t) => !seenTasks.current.has(`${t.id}-${t.status}`))
+    const items = [...tasks.map((t) => `${t.id}-${t.status}`), ...permissions.map((p) => `perm-${p.id}`)]
+    const fresh = items.filter((k) => !seenTasks.current.has(k))
     if (!fresh.length) return
-    fresh.forEach((t) => seenTasks.current.add(`${t.id}-${t.status}`))
+    fresh.forEach((k) => seenTasks.current.add(k))
     // Once closed, later tasks of the same scan only update the banner.
     if (seenTasks.current.has(selected.id)) return
     seenTasks.current.add(selected.id)
@@ -130,7 +139,7 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
     if (document.hidden && window.Notification?.permission === 'granted') {
       new Notification('BugBounty AI — te toca a ti', { body: `${project.name}: ${tasksLabel(taskCount)}`, tag: selected.id })
     }
-  }, [selected, isLatest])
+  }, [selected, isLatest, browser])
 
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\) /, '')
@@ -190,6 +199,7 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
 
   return (
     <div>
+      <AccountsCard project={project} showToast={showToast} />
       <div className="card">
         <h2>🚀 Nuevo escaneo con IA</h2>
         <HelpBox title="¿Qué es «Escaneos IA» y qué hago aquí?">
@@ -239,6 +249,14 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
             </div>
           ))}
         </div>
+        {phases.includes('browser') && (
+          <div className="alert warn mt">
+            <strong>🌐 Navegador autónomo.</strong> La IA abrirá un navegador y probará la web, pidiéndote
+            permiso antes de registrarse, enviar formularios o modificar datos. Requiere instalarlo en
+            <strong> Ajustes</strong>. Úsalo solo si el programa permite automatización; con una IA en la nube,
+            el contenido de las páginas sale de tu equipo. Define las <strong>cuentas de prueba</strong> arriba.
+          </div>
+        )}
         <div className="mt">
           <button className="btn primary" onClick={start} disabled={starting || phases.length === 0}>
             {starting ? <Spinner /> : '🤖 Lanzar escaneo'}
@@ -315,6 +333,9 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
                   </div>
                 )}
               </div>
+              {browser && browser.status !== 'skipped' && (
+                <BrowserPanel session={browser} onChanged={refresh} showToast={showToast} />
+              )}
               {selected.steps.map((st) => (
                 <StepCard key={st.id} step={st} onTask={() => setWindowOpen(true)} />
               ))}
@@ -324,7 +345,8 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
       )}
 
       {windowOpen && taskCount > 0 && (
-        <TaskWindow scanId={selected.id} tasks={tasks} onClose={closeWindow} onDone={refresh} showToast={showToast} />
+        <TaskWindow scanId={selected.id} tasks={tasks} permissions={permissions}
+          onClose={closeWindow} onDone={refresh} showToast={showToast} />
       )}
     </div>
   )

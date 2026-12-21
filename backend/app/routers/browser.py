@@ -76,6 +76,26 @@ def delete_account(aid: str):
     return {"ok": True}
 
 
+_installing = {"task": None}
+
+
+@router.get("/browser/status")
+def browser_status():
+    return browser.install_status()
+
+
+@router.post("/browser/install")
+async def browser_install():
+    if _installing["task"] and not _installing["task"].done():
+        raise HTTPException(409, "Ya se está instalando el navegador.")
+    import asyncio
+    _installing["task"] = asyncio.ensure_future(browser.install())
+    try:
+        return await _installing["task"]
+    except browser.InstallError as e:
+        raise HTTPException(500, str(e))
+
+
 @router.get("/scans/{sid}/browser")
 def get_session(sid: str):
     return browser.view(sid)

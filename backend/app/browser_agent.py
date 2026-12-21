@@ -183,6 +183,7 @@ class Agent:
             self._record(action, decision, "hecho" if result.get("ok") else "no: " + result.get("reason", ""))
             if action == "capturar" and result.get("ok"):
                 self.last_shot = result["file"]
+                db.update("browser_sessions", self.session.id, {"capture": result["file"]})
             return None
         except ValueError as e:  # a credential used where it must not be
             self._record(action, decision, "rechazado: " + str(e))

@@ -17,6 +17,8 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from browser_worker import chromium
+
 from . import browser_rules as rules
 from . import db, llm, runner, scope
 
@@ -36,14 +38,81 @@ class Closed(Exception):
     """The session has ended; the message says why."""
 
 
+class InstallError(Exception):
+    pass
+
+
 class MissingData(Exception):
     def __init__(self, missing: list):
         super().__init__("Falta un dato que el programa exige: " + ", ".join(m["label"] for m in missing))
         self.missing = missing
 
 
+REQUIREMENTS = BACKEND / "requirements-navegador.txt"
+
+
 def python_path() -> Path:
     return ENV_DIR / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def VENV_CMD(env: Path) -> list:
+    return [sys.executable, "-m", "venv", str(env)]
+
+
+def _marker() -> Path:
+    return ENV_DIR / ".listo"
+
+
+def _dir_size_mb(path: Path) -> int:
+    try:
+        return round(sum(f.stat().st_size for f in path.rglob("*") if f.is_file()) / 1_000_000)
+    except OSError:
+        return 0
+
+
+async def _run(argv: list, **kw) -> int:
+    proc = await asyncio.create_subprocess_exec(*argv, stdout=asyncio.subprocess.PIPE,
+                                                stderr=asyncio.subprocess.STDOUT, **kw)
+    out, _ = await proc.communicate()
+    if proc.returncode != 0:
+        _run.last_output = (out or b"").decode(errors="replace")[-2000:]
+    return proc.returncode
+
+
+_run.last_output = ""
+
+
+def chromium_ready() -> bool:
+    from . import chromium_check
+    if chromium_check.chromium.find():
+        return True
+    try:
+        return any((ENV_DIR / "lib").rglob("chrome-linux*/chrome")) or any(ENV_DIR.rglob("chrome.exe"))             or any(Path.home().rglob(".cache/ms-playwright/chromium*/*/chrome")) is not None and False
+    except OSError:
+        return False
+
+
+def install_status() -> dict:
+    return {"installed": _marker().exists() and python_path().exists(),
+            "chromium": bool(chromium.find()) or _marker().exists(),
+            "size_mb": _dir_size_mb(ENV_DIR), "can_show_window": can_show_window()}
+
+
+async def install() -> dict:
+    """Create the browser environment. Idempotent; the marker is written only when everything worked."""
+    marker = _marker()
+    if marker.exists():
+        marker.unlink()
+    ENV_DIR.mkdir(parents=True, exist_ok=True)
+    steps = [VENV_CMD(ENV_DIR),
+             [str(python_path()), "-m", "pip", "install", "-q", "-r", str(REQUIREMENTS)]]
+    if not chromium.find():
+        steps.append([str(python_path()), "-m", "playwright", "install", "chromium"])
+    for argv in steps:
+        if await _run(argv) != 0:
+            raise InstallError("No se pudo instalar el navegador. " + (getattr(_run, "last_output", "") or "")[-500:])
+    marker.write_text("ok")
+    return install_status()
 
 
 def can_show_window() -> bool:
