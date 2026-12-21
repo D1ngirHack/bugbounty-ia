@@ -57,7 +57,7 @@ Lo que más puede afectar a una persona y no sale directamente del diseño. Cada
 
 ---
 
-### Tarea 1: Proxy sin escapes
+### Task 1: Proxy sin escapes
 
 **Ficheros:** crear `requirements-navegador.txt`, `browser_worker/{__init__,__main__,proxy}.py`; test `backend/tests/test_browser_proxy.py` y `backend/tests/webs.py` (servidores locales, a partir de las pruebas desechables).
 
@@ -81,7 +81,7 @@ Lo que más puede afectar a una persona y no sale directamente del diseño. Cada
 - [ ] **5. Ejecutar todo en 3.11 y 3.14.** Esperado: OK y cero escapes. **Si algo se escapa y no se puede cerrar, se para el plan y se avisa.**
 - [ ] **6. Commit:** `Proxy del navegador con control de scope`.
 
-### Tarea 2: Reglas de permisos
+### Task 2: Reglas de permisos
 
 **Ficheros:** crear `app/browser_rules.py`; test `tests/test_browser_rules.py`.
 
@@ -100,7 +100,7 @@ Lo que más puede afectar a una persona y no sale directamente del diseño. Cada
   - `redact`: valores secretos también codificados en URL, `Authorization`, `Cookie`, `Set-Cookie` y JWT.
 - [ ] **2. Ver que fallan. 3. Implementar. 4. Ver que pasan. 5. Commit:** `Reglas de permiso del navegador`.
 
-### Tarea 3: Sesión, permisos y datos
+### Task 3: Sesión, permisos y datos
 
 **Ficheros:** crear `app/browser.py`, `app/routers/browser.py`; modificar `app/db.py`, `app/main.py`, `browser_worker/__main__.py`; test `tests/test_browser_session.py`.
 
@@ -124,7 +124,7 @@ Lo que más puede afectar a una persona y no sale directamente del diseño. Cada
   - `test_delete_scan_removes_browser_data`; `test_old_database_migrates_with_backup`.
 - [ ] **2. Ver que fallan. 3. Implementar**, abriendo el worker con las funciones de grupo de procesos de `runner.py`. **4. Ver que pasan junto a los 105 actuales. 5. Commit:** `Sesiones y permisos del navegador`.
 
-### Tarea 4: Acciones
+### Task 4: Acciones
 
 **Ficheros:** crear `browser_worker/actions.py`; ampliar `tests/webs.py`; test `tests/test_browser_actions.py`.
 
@@ -140,7 +140,7 @@ Lo que más puede afectar a una persona y no sale directamente del diseño. Cada
   - `test_closing_the_window_ends_the_session`: estado `closed`, sin error.
 - [ ] **2. Ver que fallan. 3. Implementar** con ventana visible si hay pantalla y sin ella si no. **4. Ver que pasan. 5. Commit:** `Acciones del navegador`.
 
-### Tarea 5: Cuentas de prueba
+### Task 5: Cuentas de prueba
 
 **Ficheros:** modificar `app/routers/browser.py`, `app/browser.py`; crear `AccountsCard.jsx` y añadirlo a `pages/Project.jsx`; test `tests/test_accounts.py`.
 
@@ -149,7 +149,7 @@ Lo que más puede afectar a una persona y no sale directamente del diseño. Cada
 - [ ] **1. Tests que fallan.** La API devuelve la contraseña enmascarada, y guardar la máscara no la cambia. `account_email` usa el formato del programa si existe y, si no, el de la persona con `+a`. Un marcador desconocido se rechaza. Borrar el proyecto borra sus cuentas.
 - [ ] **2. Ver que fallan. 3. Implementar**, con el aviso «No uses contraseñas personales». **4. Ver que pasan. 5. Commit:** `Cuentas de prueba`.
 
-### Tarea 6: IA y comparación entre cuentas
+### Task 6: IA y comparación entre cuentas
 
 **Ficheros:** crear `app/browser_agent.py`; test `tests/test_browser_agent.py`, con una IA simulada.
 
@@ -165,14 +165,14 @@ Lo que más puede afectar a una persona y no sale directamente del diseño. Cada
   - `crawl` visita como máximo 30 páginas y no rellena nada.
 - [ ] **2. Ver que fallan. 3. Implementar**, con el contenido de la web separado y marcado como no fiable. Los hallazgos se guardan con `agent._save_findings`. **4. Ver que pasan. 5. Commit:** `Agente del navegador`.
 
-### Tarea 7: Dentro del escaneo
+### Task 7: Dentro del escaneo
 
 **Ficheros:** modificar `app/agent.py`, `app/tools.py`, `app/routers/scans.py`, `app/runner.py`; test `tests/test_browser_scan.py`.
 
 - [ ] **1. Tests que fallan.** La fase `browser` va después de las demás y puede ir sola. `POST /scans/{id}/stop` deja cero procesos del worker y de Chromium en menos de 10 s, también con un permiso esperando. Sin instalar, la fase se omite con el motivo. Falta de User-Agent: `needs_input` y cero peticiones.
 - [ ] **2. Ver que fallan. 3. Implementar. 4. Ver que pasan todos. 5. Commit:** `Fase Navegador en los escaneos`.
 
-### Tarea 8: Instalación y pantallas
+### Task 8: Instalación y pantallas
 
 **Ficheros:** crear `BrowserPanel.jsx`, `PermissionTask.jsx`; modificar `TaskWindow.jsx`, `ScansTab.jsx`, `Settings.jsx`, `api.js`, `styles.css`; `app/browser.py` (instalación); test `tests/test_browser_install.py`.
 
@@ -185,7 +185,7 @@ Lo que más puede afectar a una persona y no sale directamente del diseño. Cada
 - [ ] **5. Avisos** al marcar la fase: comprobar que el programa permite automatización y, con IA en la nube, que el contenido de las páginas sale del equipo.
 - [ ] **6. Prueba completa en un navegador** contra la web local: instalar, permitir, denegar, tomar el control, parar, cerrar la ventana y volver. Sin errores de consola. **Commit:** `Pantallas del navegador`.
 
-### Tarea 9: Prueba final y publicación
+### Task 9: Prueba final y publicación
 
 - [ ] **1. Medir la IA real** (`qwen3.5:4b`) en la web local: tiempo por decisión, si encuentra el fallo y dónde se pierde. Contar el resultado tal cual, también si es malo.
 - [ ] **2. Repetir la contención** con la app completa. Esperado: cero conexiones fuera y cero peticiones sin cabeceras.

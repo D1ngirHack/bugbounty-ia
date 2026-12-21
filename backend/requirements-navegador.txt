@@ -1,0 +1,2 @@
+playwright>=1.60,<2
+mitmproxy>=11.0.2,<13
