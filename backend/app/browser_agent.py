@@ -371,12 +371,7 @@ async def _crawl(session: browser.Session, project: dict):
 # --------------------------------------------------------------------- entry point
 async def run(scan_id: str) -> str:
     """Open the browser, drive it and close it. Returns a human message about how it ended."""
-    try:
-        session = await browser.Session.open(scan_id)
-    except browser.MissingData as e:
-        return str(e)
-    except browser.Closed as e:
-        return str(e)
+    session = await browser.Session.open(scan_id)  # MissingData propagates to the scan
     project = db.row_out(db.get("projects", session.project_id))
     message = "Fin de la sesión del navegador."
     try:
