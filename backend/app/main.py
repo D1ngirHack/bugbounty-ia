@@ -1,13 +1,13 @@
 """BugBounty AI — FastAPI backend.
 
-Run (from backend/):  uvicorn app.main:app --host 0.0.0.0 --port 8000
+Run (from backend/):  uvicorn app.main:app --host 127.0.0.1 --port 8000
 """
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import db
@@ -28,12 +28,42 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="BugBounty AI", version="1.2.0", lifespan=lifespan)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # local tool; frontend dev server runs on another port
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _is_local_request(headers) -> bool:
+    """True only for requests made by the app itself (or a local non-browser client).
+
+    The API has no login and can run programs, so other websites must not reach it:
+    - Host must be loopback (stops DNS rebinding and access through the LAN address).
+    - Origin, when sent, must match Host (stops cross-origin requests and CSRF).
+    - Browsers flag cross-site requests that carry no Origin in Sec-Fetch-Site.
+    The Vite dev proxy forwards the original Host, so port 5173 passes too.
+    """
+    host = headers.get("host", "").lower()
+    try:
+        if urlsplit(f"//{host}").hostname not in LOCAL_HOSTS:
+            return False
+    except ValueError:
+        return False
+    origin = headers.get("origin")
+    if origin is not None and origin.lower() != f"http://{host}":
+        return False
+    return headers.get("sec-fetch-site") != "cross-site"
+
+
+@app.middleware("http")
+async def local_only(request, call_next):
+    path = request.url.path
+    # A link from another site may open the SPA itself, but never the API.
+    headers = dict(request.headers)
+    if not path.startswith("/api"):
+        headers.pop("sec-fetch-site", None)
+        headers.pop("origin", None)
+    if not _is_local_request(headers):
+        return JSONResponse({"detail": "Petición rechazada: la app solo admite acceso local."}, 403)
+    return await call_next(request)
+
 
 app.include_router(projects.router)
 app.include_router(scans.router)

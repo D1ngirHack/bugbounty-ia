@@ -242,7 +242,7 @@ Requisitos: **Python 3.10+** y **Node.js 18+** (para el frontend). En Kali/Debia
 cd backend
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 ```bash
@@ -257,7 +257,7 @@ O usa los scripts: `./start.sh` (desarrollo) — en Windows `start.bat`.
 
 ```bash
 cd frontend && npm install && npm run build   # genera frontend/dist
-cd ../backend && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+cd ../backend && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 # El backend sirve la SPA y la API en http://localhost:8000
 ```
 
@@ -349,6 +349,9 @@ PDF (sección 4.2) explica el proceso paso a paso.
 
 ## 🔒 Barreras de seguridad integradas
 
+- La app solo escucha en `127.0.0.1` y rechaza las peticiones de otras webs o equipos. No tiene
+  contraseña: no la expongas a la red (ver [`SECURITY.md`](SECURITY.md)).
+- Las API keys guardadas no se devuelven nunca a la interfaz: solo se muestra un marcador.
 - Solo se ejecutan binarios del registro de herramientas (nada de comandos arbitrarios).
 - Cada objetivo de red de cada comando se valida contra el scope **antes** de ejecutar.
 - Sin shell: los comandos se ejecutan como lista de argumentos (sin pipes ni inyección).

@@ -7,12 +7,13 @@ router = APIRouter(prefix="/api", tags=["settings"])
 
 @router.get("/settings")
 def get_settings():
-    return llm.get_settings()
+    return llm.public_settings()
 
 
 @router.put("/settings")
 def put_settings(body: dict):
-    return llm.save_settings(body)
+    llm.save_settings(body)
+    return llm.public_settings()
 
 
 @router.post("/settings/test")

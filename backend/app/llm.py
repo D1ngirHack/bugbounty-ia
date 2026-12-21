@@ -124,8 +124,23 @@ def get_settings() -> dict:
     return out
 
 
+API_KEY_MASK = "••••••••"
+
+
+def public_settings() -> dict:
+    """Settings for the UI: saved API keys are masked, never returned."""
+    out = get_settings()
+    for v in out.values():
+        if isinstance(v, dict) and v.get("api_key"):
+            v["api_key"] = API_KEY_MASK
+    return out
+
+
 def save_settings(data: dict) -> dict:
     current = get_settings()
+    # The UI sends the mask back when the key was not edited: keep the saved one.
+    data = {k: ({f: x for f, x in v.items() if not (f == "api_key" and x == API_KEY_MASK)}
+                if isinstance(v, dict) else v) for k, v in data.items()}
     for k, v in data.items():
         if isinstance(v, dict) and isinstance(current.get(k), dict):
             current[k].update(v)

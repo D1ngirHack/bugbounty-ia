@@ -262,7 +262,7 @@ class ApiCvssAndScreenshotsTests(unittest.TestCase):
         db.SCREENSHOTS_DIR = Path(self.tmp.name) / "screenshots"
         db.REPORTS_DIR.mkdir()
         db.SCREENSHOTS_DIR.mkdir()
-        self.client_cm = TestClient(app)
+        self.client_cm = TestClient(app, base_url="http://127.0.0.1:8000")
         self.client = self.client_cm.__enter__()
         proj = self.client.post("/api/projects", json={**PROJECT, "description": "", "report_language": "es"}).json()
         self.pid = proj["id"]
@@ -471,7 +471,7 @@ class AgentOutputRobustnessTests(unittest.TestCase):
                 db.SCREENSHOTS_DIR = Path(test.tmp2.name) / "s"
                 db.REPORTS_DIR.mkdir()
                 db.SCREENSHOTS_DIR.mkdir()
-                self_c.cm = TestClient(app)
+                self_c.cm = TestClient(app, base_url="http://127.0.0.1:8000")
                 return self_c.cm.__enter__()
 
             def __exit__(self_c, *a):
@@ -802,11 +802,78 @@ class ReportNarrativeTests(unittest.TestCase):
             self.assertEqual(out, "")
 
 
+class LocalOnlyApiTests(unittest.TestCase):
+    """The API has no login, so other websites and hosts must not reach it."""
+
+    def setUp(self):
+        from fastapi.testclient import TestClient
+        from app.main import app
+        db.execute("DELETE FROM kv WHERE key = 'settings'")
+        self.client = TestClient(app, base_url="http://127.0.0.1:8000")
+
+    def tearDown(self):
+        db.execute("DELETE FROM kv WHERE key = 'settings'")
+
+    def test_foreign_origin_cannot_change_cli_command(self):
+        for origin in ("https://evil.example", "null", "http://localhost:3000",
+                       "http://127.0.0.1:8000.evil.example"):
+            r = self.client.put("/api/settings", headers={"Origin": origin},
+                                json={"provider": "claude_cli", "claude_cli": {"command": "touch x"}})
+            self.assertEqual(r.status_code, 403, origin)
+            self.assertNotIn("access-control-allow-origin", r.headers)
+            r = self.client.post("/api/settings/test", headers={"Origin": origin})
+            self.assertEqual(r.status_code, 403, origin)
+        self.assertNotEqual(llm_settings()["claude_cli"]["command"], "touch x")
+
+    def test_preflight_is_not_granted(self):
+        r = self.client.options("/api/settings", headers={
+            "Origin": "https://evil.example", "Access-Control-Request-Method": "PUT"})
+        self.assertEqual(r.status_code, 403)
+        self.assertNotIn("access-control-allow-origin", r.headers)
+
+    def test_unknown_host_rejected(self):
+        for host in ("evil.example:8000", "192.168.1.20:8000", "localhost.evil.example", ""):
+            r = self.client.get("/api/settings", headers={"Host": host})
+            self.assertEqual(r.status_code, 403, host)
+
+    def test_cross_site_fetch_without_origin_rejected(self):
+        r = self.client.get("/api/settings", headers={"Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(r.status_code, 403)
+
+    def test_local_app_keeps_working(self):
+        for host in ("127.0.0.1:8000", "localhost:8000", "localhost:5173", "[::1]:8000"):
+            r = self.client.put("/api/settings", json={"author": "yo"}, headers={
+                "Host": host, "Origin": f"http://{host}", "Sec-Fetch-Site": "same-origin"})
+            self.assertEqual(r.status_code, 200, host)
+        self.assertEqual(self.client.get("/api/health").status_code, 200)
+
+    def test_api_keys_are_never_returned(self):
+        secret = "sk-prueba-1234567890"
+        r = self.client.put("/api/settings", json={"provider": "openai", "openai": {"api_key": secret}})
+        self.assertNotIn(secret, r.text)
+        shown = self.client.get("/api/settings")
+        self.assertNotIn(secret, shown.text)
+        self.assertTrue(shown.json()["openai"]["api_key"])   # the UI can tell a key is saved
+        self.assertEqual(shown.json()["anthropic"]["api_key"], "")
+        # Saving the masked form keeps the key; a new value or "" replaces it.
+        self.client.put("/api/settings", json=shown.json())
+        self.assertEqual(llm_settings()["openai"]["api_key"], secret)
+        self.client.put("/api/settings", json={"openai": {"api_key": "sk-nueva"}})
+        self.assertEqual(llm_settings()["openai"]["api_key"], "sk-nueva")
+        self.client.put("/api/settings", json={"openai": {"api_key": ""}})
+        self.assertEqual(llm_settings()["openai"]["api_key"], "")
+
+
+def llm_settings():
+    from app import llm
+    return llm.get_settings()
+
+
 class ResourcesEndpointTests(unittest.TestCase):
     def test_resources_catalog_served(self):
         from fastapi.testclient import TestClient
         from app.main import app
-        res = TestClient(app).get("/api/resources").json()
+        res = TestClient(app, base_url="http://127.0.0.1:8000").get("/api/resources").json()
         self.assertGreater(res["arsenal"]["tool_count"], 100)
         self.assertGreater(res["bughunter"]["skill_count"], 10)
         self.assertTrue(res["arsenal"]["categories"])

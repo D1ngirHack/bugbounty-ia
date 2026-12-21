@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react'
 import { api, PLATFORMS } from '../api'
 import { Badge, useToast } from '../components/ui'
 
+// Marcador que envía el backend en lugar de una API key ya guardada (llm.API_KEY_MASK).
+const KEY_MASK = '••••••••'
+
 const RULE_PLATFORMS = PLATFORMS.filter((p) => p !== 'otro')
 
 const PROVIDERS_API = [
@@ -151,7 +154,9 @@ export default function Settings() {
               <>
                 <label>API Key</label>
                 <input type="password" value={s[s.provider].api_key} placeholder={s.provider === 'openai' ? 'sk-…' : 'sk-ant-…'}
-                  onChange={(e) => setProvider({ api_key: e.target.value })} />
+                  onChange={(e) => setProvider({
+                    api_key: s[s.provider].api_key === KEY_MASK ? e.target.value.replaceAll('•', '') : e.target.value,
+                  })} />
               </>
             )}
             <div className="row" style={{ gap: 12 }}>
