@@ -245,6 +245,15 @@ def check_target(target: str, in_scope: list, out_scope: list, ports: list = Non
     return res
 
 
+def not_excluded(url: str, out_scope: list) -> bool:
+    """True when the URL is valid and no exclusion covers it, whether or not it is in scope."""
+    t = parse_target(url)
+    if t is None:
+        return False
+    entry = {"type": "ip" if t["net"] is not None else "domain", "value": t["host"]}
+    return check_target(url, [entry], out_scope)["allowed"]
+
+
 def is_in_scope(target: str, project: dict) -> bool:
     return check_target(target, project.get("in_scope", []), project.get("out_scope", []))["allowed"]
 

@@ -3,7 +3,7 @@ import json
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import agent, db, llm, runner
+from .. import agent, browser, db, llm, runner
 
 router = APIRouter(prefix="/api", tags=["scans"])
 
@@ -89,6 +89,7 @@ async def delete_scan(sid: str):
     _scan(sid)
     await runner.stop(sid)
     db.execute("DELETE FROM steps WHERE scan_id = ?", (sid,))
+    browser.delete_scan_data(sid)
     db.delete("scans", sid)
     return {"ok": True}
 

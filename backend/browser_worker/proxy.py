@@ -3,7 +3,6 @@ import asyncio
 import base64
 import hashlib
 import hmac
-import ipaddress
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -18,16 +17,6 @@ from app import scope
 MAX_BODY = 20000
 STREAM_OVER = 2_000_000
 PAGES = ("document", "iframe", "frame", "object", "embed")
-
-
-def _not_excluded(url: str, host: str, out_scope: list) -> bool:
-    """True when nothing in the exclusions covers this URL, wherever it is."""
-    try:
-        ipaddress.ip_address(host)
-        entry = {"type": "ip", "value": host}
-    except ValueError:
-        entry = {"type": "domain", "value": host}
-    return scope.check_target(url, [entry], out_scope)["allowed"]
 
 
 class Gate:
@@ -76,7 +65,7 @@ class Gate:
             return "scope", ""
         parts = urlsplit(req.url)
         if (parts.netloc in cfg["external"] or parts.hostname in cfg["external"]) \
-                and _not_excluded(req.url, parts.hostname, cfg["out_scope"]):
+                and scope.not_excluded(req.url, cfg["out_scope"]):
             if req.method == "GET" and "upgrade" not in req.headers \
                     and req.headers.get("Sec-Fetch-Dest", "document") not in PAGES:
                 return "external", ""
@@ -110,7 +99,9 @@ class Gate:
             flow.metadata["id"], flow.metadata["account"] = self._count, account
             allowed = self.config["manual"] or await self.ask({
                 "id": self._count, "account": account, "method": req.method, "url": req.url,
-                "websocket": "upgrade" in req.headers, "content_type": req.headers.get("Content-Type", ""),
+                "websocket": "upgrade" in req.headers,
+                "override": req.headers.get("X-HTTP-Method-Override", "") or req.headers.get("X-Method-Override", ""),
+                "content_type": req.headers.get("Content-Type", ""),
                 "size": len(req.raw_content or b""),
                 "body": (req.get_text(strict=False) or "")[:MAX_BODY]})
             if not allowed:

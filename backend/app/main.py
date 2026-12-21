@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import agent, db, runner
+from . import agent, browser, db, runner
 from .routers import findings, methodology, projects, reports, resources, scans, settings_api
 
 
@@ -18,6 +18,7 @@ from .routers import findings, methodology, projects, reports, resources, scans,
 async def lifespan(app: FastAPI):
     db.init_db()
     agent.mark_interrupted()
+    browser.mark_interrupted()
     # Backfill tidy per-project workspaces for projects created before this feature.
     try:
         for row in db.query("SELECT name FROM projects"):
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI):
         pass
     yield
     await runner.stop_all()
+    await browser.close_all()
 
 
 app = FastAPI(title="BugBounty AI", version="1.2.1", lifespan=lifespan)
