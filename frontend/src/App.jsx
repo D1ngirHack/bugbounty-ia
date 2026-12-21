@@ -29,7 +29,7 @@ export default function App() {
           <span>📘</span> Guía de uso (PDF)
         </a>
         <div className="sidebar-foot">
-          Solo para programas autorizados.<br />Respeta siempre el scope.
+          Solo para programas autorizados. <br />Respeta siempre el scope.
         </div>
       </aside>
       <main className="main">

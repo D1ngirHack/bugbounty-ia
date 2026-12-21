@@ -53,6 +53,30 @@ class AccountTests(unittest.TestCase):
         for name in ("A", "a", "", "x}}", "anon", "con espacio", "Z" * 21):
             self.assertEqual(self.api.post(self.url, json={"name": name}).status_code, 400, name)
 
+    def test_direct_creation_rejects_invalid_and_duplicate_names(self):
+        browser.new_account(self.project, "A")
+        for name in ("a", "", "AnOn", "con espacio", "Z" * 21):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                browser.new_account(self.project, name)
+        self.assertEqual(db.query("SELECT name FROM accounts"), [{"name": "A"}])
+
+    def test_name_check_is_scoped_to_project_and_excludes_edited_account(self):
+        first = self.add(name="A")
+        self.add(name="B")
+        url = f"/api/accounts/{first['id']}"
+        self.assertEqual(self.api.put(url, json={"name": "a"}).status_code, 200)
+        self.assertEqual(self.api.put(url, json={"name": " b "}).status_code, 400)
+        self.assertEqual(db.get("accounts", first["id"])["name"], "a")
+        other = db.insert("projects", {"name": "Otra tienda", "platform": "otro"})
+        self.assertEqual(browser.new_account(other, "A")["name"], "A")
+
+    def test_create_checks_name_once_without_loading_account_records(self):
+        with mock.patch.object(browser, "name_problem", wraps=browser.name_problem) as check, \
+                mock.patch.object(browser, "accounts", wraps=browser.accounts) as records:
+            self.add(name=" A ")
+        check.assert_called_once()
+        records.assert_not_called()
+
     def test_password_can_be_generated(self):
         account = self.add(password="")
         self.assertEqual(len(db.get("accounts", account["id"])["password"]), 20)

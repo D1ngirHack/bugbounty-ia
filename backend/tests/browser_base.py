@@ -28,6 +28,13 @@ def alive(marker: str) -> list:
     return [line for line in out.splitlines() if marker in line and " Z" not in line[:14]]
 
 
+async def close_test_session(session):
+    # A previous close may already be running when unittest starts cleanup.
+    await session.close("Fin de la prueba")
+    while session.tasks:
+        await asyncio.wait_for(asyncio.gather(*session.tasks), timeout=15)
+
+
 @unittest.skipUnless(READY, "el entorno del navegador no está instalado")
 class BrowserCase(unittest.IsolatedAsyncioTestCase):
     PASSWORD = "Contr4seña-de-A!"
@@ -74,7 +81,7 @@ class BrowserCase(unittest.IsolatedAsyncioTestCase):
     async def open(self, *sites, **data):
         self.proj = self.project(*sites, **data)
         self.session = await browser.Session.open(self.scan["id"])
-        self.addAsyncCleanup(self.session.close, "Fin de la prueba")
+        self.addAsyncCleanup(close_test_session, self.session)
         return self.session
 
     async def until(self, check, seconds=10):

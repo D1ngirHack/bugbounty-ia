@@ -209,8 +209,6 @@ class Agent:
         self._account = page["account"]
         if action == "cambiar_cuenta":
             name = str(decision.get("cuenta", "")).strip()
-            if name and name.lower() != "anon" and not browser.name_problem(self.project["id"], name) is None:
-                pass
             if name and name.lower() != "anon" and not any(a["name"].lower() == name.lower() for a in self._accounts()):
                 browser.new_account(self.project, name)
             return {"account": name or "anon"}

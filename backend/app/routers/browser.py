@@ -36,11 +36,8 @@ def _public(account: dict) -> dict:
     return {**account, "password": llm.API_KEY_MASK if account["password"] else ""}
 
 
-def _checked(project_id: str, body: AccountIn, account_id: str = "") -> dict:
-    data = {k: v.strip() if k != "password" else v for k, v in body.model_dump().items()}
-    if problem := browser.name_problem(project_id, data["name"], account_id):
-        raise HTTPException(400, problem)
-    return data
+def _normalized(body: AccountIn) -> dict:
+    return {k: v.strip() if k != "password" else v for k, v in body.model_dump().items()}
 
 
 @router.get("/projects/{pid}/accounts")
@@ -53,9 +50,13 @@ def add_account(pid: str, body: AccountIn):
     project = db.get("projects", pid)
     if not project:
         raise HTTPException(404, "Proyecto no encontrado")
-    data = _checked(pid, body)
+    data = _normalized(body)
     generated = not data["password"]
-    account = browser.new_account(project, data.pop("name"), **{k: v for k, v in data.items() if v})
+    name = data.pop("name")
+    try:
+        account = browser.new_account(project, name, **{k: v for k, v in data.items() if v})
+    except browser.InvalidAccountName as exc:
+        raise HTTPException(400, str(exc)) from exc
     return {**_public(account), "generated": generated}
 
 
@@ -64,7 +65,9 @@ def edit_account(aid: str, body: AccountIn):
     account = db.get("accounts", aid)
     if not account:
         raise HTTPException(404, "Cuenta no encontrada")
-    data = _checked(account["project_id"], body, aid)
+    data = _normalized(body)
+    if problem := browser.name_problem(account["project_id"], data["name"], aid):
+        raise HTTPException(400, problem)
     if data["password"] in ("", llm.API_KEY_MASK):
         data.pop("password")
     return _public(db.update("accounts", aid, data))

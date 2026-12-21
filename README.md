@@ -12,15 +12,20 @@
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-blue">
   <img alt="Node" src="https://img.shields.io/badge/node-18%2B-green">
   <img alt="Licencia" src="https://img.shields.io/badge/licencia-MIT-purple">
-  <img alt="Estado" src="https://img.shields.io/badge/privacidad-100%25%20local-success">
+  <img alt="Aplicación autoalojada" src="https://img.shields.io/badge/aplicación-autoalojada-blue">
 </p>
 
 <p align="center"><img src="docs/guia-assets/01-dashboard.png" alt="Panel de BugBounty AI" width="820"></p>
 
 Un agente de IA (OpenAI, Anthropic, Ollama local **o tu propia suscripción de Claude/Codex/Gemini**)
 convierte un scope en un flujo completo: **recon → análisis → hipótesis de ataque → vulnerabilidades
-→ reporte**. Todo corre en tu máquina (FastAPI + React + SQLite); las claves y los datos **nunca
-salen de tu equipo** salvo hacia el proveedor de IA que elijas. Interfaz en español.
+→ reporte**. La aplicación se ejecuta en tu equipo (FastAPI + React + SQLite) y tiene interfaz en español.
+
+> **Privacidad.** Si eliges una IA en la nube, el proveedor recibe los datos que la aplicación
+> envía para el análisis, incluido el contenido de páginas consultadas por el navegador.
+> Por defecto se guardan las claves de API y las contraseñas de prueba **sin cifrar**.
+> Puedes [cifrar los ajustes y las claves de API](SECURITY.md#cifrado-opcional-de-ajustes).
+> Las contraseñas de prueba quedan fuera de ese cifrado.
 
 > ⚠️ **Uso responsable**: esta herramienta es exclusivamente para programas de bug bounty y tests
 > autorizados. El motor de scope bloquea cualquier objetivo fuera de lo permitido, pero tú eres
@@ -39,6 +44,7 @@ salen de tu equipo** salvo hacia el proveedor de IA que elijas. Interfaz en espa
 - [Barreras de seguridad](#-barreras-de-seguridad-integradas)
 - [Créditos](#-créditos-y-recursos-de-la-comunidad)
 - [Licencia](#-licencia)
+- [Historial de cambios](CHANGELOG.md)
 
 ## ✨ Funcionalidades
 
@@ -134,8 +140,8 @@ salen de tu equipo** salvo hacia el proveedor de IA que elijas. Interfaz en espa
   trazabilidad de escaneos y herramientas), índice, detalle por hallazgo con cálculo CVSS,
   pasos con recuadro «Captura requerida», evidencia, capturas incrustadas con pie de figura,
   remediación, referencias y anexos (escala CVSS, alcance, checklist de evidencias).
-- **Guía de uso paso a paso en PDF**: `docs/Guia-Uso-BugBounty-AI.pdf` (54 páginas, capturas
-  reales de la UI), descargable desde el menú lateral o en `GET /api/user-guide.pdf`. Incluye un
+- **[Guía de uso paso a paso en PDF](docs/Guia-Uso-BugBounty-AI.pdf)** con capturas
+  reales de la UI, descargable desde el menú lateral o en `GET /api/user-guide.pdf`. Incluye un
   caso práctico real: *The Hackers Labs — VDP (Secur0)*, cuyo proyecto ya viene preconfigurado en
   la base de datos. Se regenera con `backend/.venv/bin/python backend/scripts/build_user_guide.py`.
 - **📚 Recursos (catálogo de la comunidad)**: sección propia en el menú lateral con un **arsenal de
@@ -158,7 +164,7 @@ salen de tu equipo** salvo hacia el proveedor de IA que elijas. Interfaz en espa
 | **Vulnerabilidad con guía y pago P1–P5** | **Ajustes: proveedor de IA y reglas** |
 | ![Hallazgo](docs/guia-assets/07-finding-detail-top.png) | ![Ajustes](docs/guia-assets/19-settings-rules.png) |
 
-> Más capturas y un recorrido completo en la **guía de uso en PDF** (`docs/Guia-Uso-BugBounty-AI.pdf`, 54 páginas).
+> Más capturas y un recorrido completo en la [guía de uso en PDF](docs/Guia-Uso-BugBounty-AI.pdf).
 
 ## 🧭 Metodología profesional (v1.1)
 
@@ -220,7 +226,7 @@ bugbounty-ai/
 
 ### Guía de uso y ejemplo de reporte
 
-- **Guía de uso (PDF, 54 páginas en español)**: `docs/Guia-Uso-BugBounty-AI.pdf`. También se
+- **[Guía de uso](docs/Guia-Uso-BugBounty-AI.pdf) (PDF, 56 páginas en español)**. También se
   descarga desde el enlace **📘 Guía de uso (PDF)** del menú lateral o en
   `http://localhost:8000/api/user-guide.pdf`. Si cambias la interfaz, vuelve a capturar las
   pantallas en `docs/guia-assets/` y ejecuta
@@ -281,11 +287,28 @@ cd backend
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
+### Test de la interfaz
+
+Comprueba en Chromium que Ajustes oculta las claves de API y avisa si los ajustes están bloqueados.
+Sirve la compilación de `frontend/dist` con una API simulada y datos ficticios, así que no necesita
+la app arrancada ni toca tu base de datos:
+
+```bash
+cd frontend
+npm run build
+python -m pip install playwright && python -m playwright install chromium
+python tests/test_settings_privacy.py -v
+```
+
 ## 🔑 Configuración de la IA
 
 En **Ajustes** elige proveedor y pega tu API key (o configura Ollama). Pulsa «Probar conexión».
-Las claves se guardan solo en local (`backend/data/app.db`), nunca salen de tu máquina salvo hacia
-la API del proveedor que elijas.
+Por defecto, las claves se guardan en `backend/data/app.db`. La aplicación usa la clave para
+autenticarse ante el proveedor elegido. Evita compartir la base de datos o sus copias.
+
+Para cifrarlas, define `BUGBOUNTY_KEY_FILE` con la ruta de un archivo de clave privado fuera del
+repositorio: los ajustes se cifran al guardarlos. Los pasos están en
+[`SECURITY.md`](SECURITY.md#cifrado-opcional-de-ajustes) y en la sección 4.7 de la guía de uso.
 
 ### 🦙 Ollama local con Qwen o cualquier modelo gratuito
 
@@ -365,6 +388,8 @@ PDF (sección 4.2) explica el proceso paso a paso.
 - La app solo escucha en `127.0.0.1` y rechaza las peticiones de otras webs o equipos. No tiene
   contraseña: no la expongas a la red (ver [`SECURITY.md`](SECURITY.md)).
 - Las API keys guardadas no se devuelven nunca a la interfaz: solo se muestra un marcador.
+- **Cifrado opcional de los ajustes** (`BUGBOUNTY_KEY_FILE`): si falta la clave o sus permisos no son
+  seguros, la app bloquea los ajustes en vez de borrarlos o sobrescribirlos.
 - Solo se ejecutan binarios del registro de herramientas (nada de comandos arbitrarios).
 - **Lista cerrada de opciones** por herramienta: si un comando lleva una opción que la app no conoce,
   no se ejecuta solo. Quedan fuera las que leen listas de objetivos, escriben ficheros, usan proxies,

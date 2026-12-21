@@ -6,6 +6,7 @@ import ipaddress
 import ssl
 import tempfile
 import threading
+from contextlib import closing
 from pathlib import Path
 
 _cert = None
@@ -69,7 +70,9 @@ class _Server(http.server.ThreadingHTTPServer):
 
     def finish_request(self, request, client):
         if self.tls:
-            request = self.tls.wrap_socket(request, server_side=True)
+            # The server closes the original socket, but TLS takes ownership of its fd.
+            with closing(self.tls.wrap_socket(request, server_side=True)) as wrapped:
+                return super().finish_request(wrapped, client)
         super().finish_request(request, client)
 
     def handle_error(self, *args):

@@ -21,6 +21,7 @@ const GRID_PROVIDERS = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill
 
 export default function Settings() {
   const [s, setS] = useState(null)
+  const [loadError, setLoadError] = useState('')
   const [tools, setTools] = useState([])
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState(null)
@@ -31,10 +32,17 @@ export default function Settings() {
   const [toast, showToast] = useToast()
 
   useEffect(() => {
-    api.get('/api/settings').then(setS)
+    api.get('/api/settings').then(setS).catch((e) => setLoadError(e.message))
     api.get('/api/tools').then(setTools)
   }, [])
 
+  if (loadError) return (
+    <div className="settings-page">
+      <h1>Ajustes</h1>
+      <div role="alert" className="alert err">{loadError}</div>
+      <button className="btn" onClick={() => window.location.reload()}>Volver a intentar</button>
+    </div>
+  )
   if (!s) return <div><span className="spinner" /> Cargando ajustes…</div>
 
   const set = (patch) => setS({ ...s, ...patch })
@@ -88,7 +96,7 @@ export default function Settings() {
   const installed = tools.filter((t) => t.installed).length
 
   return (
-    <div>
+    <div className="settings-page">
       {toast}
       <h1>Ajustes</h1>
       <div className="page-sub">Proveedor de IA, ejecución de herramientas y datos del investigador.</div>
@@ -152,8 +160,8 @@ export default function Settings() {
           <>
             {s.provider !== 'ollama' && (
               <>
-                <label>API Key</label>
-                <input type="password" value={s[s.provider].api_key} placeholder={s.provider === 'openai' ? 'sk-…' : 'sk-ant-…'}
+                <label htmlFor="provider-key">API Key</label>
+                <input id="provider-key" type="password" autoComplete="new-password" value={s[s.provider].api_key} placeholder={s.provider === 'openai' ? 'sk-…' : 'sk-ant-…'}
                   onChange={(e) => setProvider({
                     api_key: s[s.provider].api_key === KEY_MASK ? e.target.value.replaceAll('•', '') : e.target.value,
                   })} />

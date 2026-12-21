@@ -44,8 +44,11 @@ puede ejecutar programas en tu equipo.
 - La app solo escucha en `127.0.0.1` y rechaza las peticiones de otras webs. No cambies `--host` ni la
   publiques con un proxy o un túnel.
 - Ciérrala cuando no la uses.
-- Las claves de API se guardan sin cifrar en `backend/data/app.db` y en sus copias
-  `app.db.copia-*`. En Linux y macOS solo las puede leer tu usuario. No las compartas. Está excluida de Git.
+- Por defecto, las claves de API se guardan sin cifrar en `backend/data/app.db` y en sus copias
+  `app.db.copia-*`. Si configuras `BUGBOUNTY_DATA`, usa una carpeta privada fuera del repositorio.
+  Los permisos de las carpetas existentes se mantienen. Revisa quién tiene acceso a ellas.
+- No compartas la base de datos, sus copias, los archivos de configuración privados ni las
+  evidencias. Las reglas de `.gitignore` no afectan a archivos que Git ya esté siguiendo.
 - Con un proveedor de IA en la nube, los datos que analices se envían a ese proveedor. Usa Ollama con
   un modelo local si no deben salir de tu equipo. Esto incluye el **navegador autónomo** (v1.3): con
   una IA en la nube, el contenido de las páginas que recorre sale de tu equipo.
@@ -55,3 +58,42 @@ puede ejecutar programas en tu equipo.
   contraseñas personales** y crea cuentas dedicadas. Pide permiso antes de enviar o modificar datos,
   pero una web puede cambiar datos con un simple enlace que no lo aparente; revisa lo que hace en la
   ventana visible y usa **⏹ Parar** si algo no te encaja.
+
+## Cifrado opcional de ajustes
+
+La variable de entorno `BUGBOUNTY_KEY_FILE` indica la ruta de un archivo privado que contiene
+una clave [Fernet](https://cryptography.io/en/latest/fernet/). Al guardar los ajustes, se cifra
+el registro completo de configuración, incluidas las claves de API. Las cuentas de prueba,
+las evidencias y el resto de la base de datos quedan fuera de este cifrado.
+
+1. Crea una clave nueva solo para la primera configuración. Guárdala fuera del repositorio y
+   de la carpeta de datos. Conserva una copia protegida por separado. Sin la clave original
+   no podrás recuperar los ajustes cifrados.
+2. Indica la ruta absoluta mediante `BUGBOUNTY_KEY_FILE` cada vez que arranques la aplicación.
+   En Linux y macOS el archivo debe tener permisos exclusivos del propietario. En Windows
+   restringe el acceso al archivo desde las propiedades de seguridad.
+3. Si ya tenías ajustes, abre **Ajustes** y pulsa **Guardar ajustes**. El cambio se aplica
+   al guardar. Las copias anteriores y los posibles restos de datos en disco siguen sin cifrar.
+4. Si aparece «Ajustes bloqueados», restaura el archivo de clave original y comprueba sus
+   permisos. Si cambias la variable de entorno, reinicia la aplicación antes de reintentar.
+
+Ejemplo para Linux y macOS desde la raíz del proyecto con las dependencias instaladas.
+El script crea el archivo una sola vez y se detiene si ya existe.
+
+```sh
+export BUGBOUNTY_KEY_FILE="$HOME/.config/bugbounty-ai/settings.fernet"
+backend/.venv/bin/python - <<'PY'
+import os
+from pathlib import Path
+from cryptography.fernet import Fernet
+
+path = Path(os.environ["BUGBOUNTY_KEY_FILE"])
+path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as file:
+    file.write(Fernet.generate_key())
+PY
+```
+
+En las siguientes sesiones basta con volver a definir la variable de entorno. Este mecanismo
+protege los ajustes al copiar el archivo de base de datos sin la clave. Un proceso que pueda
+leer ambos archivos también puede descifrar los ajustes.

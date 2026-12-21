@@ -82,16 +82,6 @@ async def _run(argv: list, **kw) -> int:
 _run.last_output = ""
 
 
-def chromium_ready() -> bool:
-    from . import chromium_check
-    if chromium_check.chromium.find():
-        return True
-    try:
-        return any((ENV_DIR / "lib").rglob("chrome-linux*/chrome")) or any(ENV_DIR.rglob("chrome.exe"))             or any(Path.home().rglob(".cache/ms-playwright/chromium*/*/chrome")) is not None and False
-    except OSError:
-        return False
-
-
 def install_status() -> dict:
     return {"installed": _marker().exists() and python_path().exists(),
             "chromium": bool(chromium.find()) or _marker().exists(),
@@ -416,10 +406,17 @@ def accounts(project_id: str) -> list:
     return db.query("SELECT * FROM accounts WHERE project_id = ? ORDER BY rowid", (project_id,))
 
 
+class InvalidAccountName(ValueError):
+    pass
+
+
 def name_problem(project_id: str, name: str, account_id: str = "") -> str:
     if not NAME_RE.fullmatch(name) or name.lower() == "anon":
         return "El nombre de la cuenta debe tener entre 1 y 20 letras, números o guiones, por ejemplo «A»."
-    if any(a["name"].lower() == name.lower() and a["id"] != account_id for a in accounts(project_id)):
+    if db.query_one(
+        "SELECT 1 FROM accounts WHERE project_id = ? AND name = ? COLLATE NOCASE AND id != ? LIMIT 1",
+        (project_id, name, account_id),
+    ):
         return f"Ya hay una cuenta «{name}» en este proyecto."
     return ""
 
@@ -448,6 +445,8 @@ def account_email(project: dict, name: str) -> str:
 
 
 def new_account(project: dict, name: str, **data) -> dict:
+    if problem := name_problem(project["id"], name):
+        raise InvalidAccountName(problem)
     return db.insert("accounts", {"password": new_password(), "email": account_email(project, name), **data,
                                   "project_id": project["id"], "name": name})
 

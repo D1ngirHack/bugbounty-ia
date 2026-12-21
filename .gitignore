@@ -1,10 +1,36 @@
 backend/.venv/
+backend/.venv-navegador/
 backend/data/
 __pycache__/
 *.pyc
 frontend/node_modules/
 frontend/dist/
 .DS_Store
+
+# Configuración privada y plantillas de ejemplo
+.env
+.env.*
+!.env.example
+!.env.sample
+*.fernet
+settings.key
+
+# Bases de datos locales, copias y archivos auxiliares de SQLite
+*.db
+*.db.copia-*
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite.copia-*
+*.sqlite3.copia-*
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 
 # Workspace por proyecto (clones, evidencias y reportes del usuario)
 Proyectos/

@@ -978,6 +978,38 @@ ollama pull qwen2.5-coder:7b  # Qwen orientado a programación
         "`~/.local/bin` (ya está en el PATH de la app) o instálala con `go install` / `pipx`. "
         "Las plantillas de Nuclei se guardan en `~/.local/nuclei-templates` y las listas de "
         "Seclists en `~/.local/share/seclists/`. Tras instalar, recarga la página de Ajustes.", "body"))
+    s.append(H2("4.7 Privacidad: cifrar los ajustes (opcional)"))
+    s.append(P(
+        "Por defecto, los ajustes (incluidas las claves de API) se guardan sin cifrar en "
+        "`backend/data/app.db` y en sus copias `app.db.copia-*`. Si quieres protegerlos, la app puede "
+        "cifrar todo el registro de ajustes con una clave **Fernet** guardada en un archivo aparte. La "
+        "variable de entorno `BUGBOUNTY_KEY_FILE` indica dónde está ese archivo.", "body"))
+    s.extend(bullets([
+        "**Crea la clave una sola vez** y guárdala **fuera** del repositorio y de la carpeta de datos, "
+        "con permisos solo para tu usuario. Si la pones dentro, o la pueden leer otros, la app la rechaza.",
+        "**Define la variable cada vez que arranques la app.** Al pulsar **Guardar ajustes** se cifran; "
+        "los ajustes antiguos se cifran en el siguiente guardado.",
+        "**Si aparece «Ajustes bloqueados»**, la app no encuentra la clave original o sus permisos no son "
+        "seguros. No borra ni sobrescribe nada: restaura el archivo de clave y reinicia la app.",
+    ]))
+    s.append(Spacer(1, 2 * mm))
+    s.append(code(
+        'export BUGBOUNTY_KEY_FILE="$HOME/.config/bugbounty-ai/settings.fernet"\n'
+        "backend/.venv/bin/python - <<'PY'\n"
+        "import os\n"
+        "from pathlib import Path\n"
+        "from cryptography.fernet import Fernet\n"
+        'path = Path(os.environ["BUGBOUNTY_KEY_FILE"])\n'
+        "path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)\n"
+        "with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), \"wb\") as f:\n"
+        "    f.write(Fernet.generate_key())\n"
+        "PY"))
+    s.append(callout(
+        "Qué no cubre el cifrado",
+        "Las **contraseñas de las cuentas de prueba**, las evidencias, el resto de la base de datos y las "
+        "**copias creadas antes** de activarlo siguen sin cifrar. Sin la clave original no se pueden "
+        "recuperar los ajustes cifrados: guarda una copia protegida. Un programa que pueda leer a la vez "
+        "la base de datos y la clave también puede descifrarlos.", "warn"))
     s.append(PageBreak())
     return s
 

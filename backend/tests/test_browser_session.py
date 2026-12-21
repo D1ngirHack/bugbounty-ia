@@ -214,7 +214,8 @@ class LifeTests(BrowserCase):
         with self.assertRaises(browser.Closed):
             await session.call("abrir", url=site.url + "/")
         self.assertEqual(site.paths("POST"), [])
-        self.assertEqual(db.get("browser_sessions", session.id)["status"], "error")
+        # close() marks the session closed first and records the final status after cleaning up.
+        await self.until(lambda: db.get("browser_sessions", session.id)["status"] == "error")
 
     @unittest.skipIf(os.name == "nt", "uses ps")
     async def test_worker_ends_when_the_app_disappears(self):

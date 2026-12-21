@@ -49,6 +49,23 @@ a:hover { text-decoration: underline; }
 .sidebar-foot { margin-top: auto; font-size: 11px; color: var(--muted); padding: 10px; }
 .main { flex: 1; padding: 28px 34px; max-width: 1200px; }
 
+@media (max-width: 680px) {
+  .layout { flex-direction: column; }
+  .sidebar {
+    position: static; width: 100%; height: auto; padding: 12px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-right: 0; border-bottom: 1px solid var(--border);
+  }
+  .logo, .sidebar-foot { grid-column: 1 / -1; padding: 4px 8px; }
+  .sidebar-foot br { display: none; }
+  .navlink { padding: 8px; }
+  .main { width: 100%; padding: 16px; }
+  .settings-page { overflow-wrap: anywhere; }
+  .settings-page .row { flex-wrap: wrap; }
+  .settings-page .grow { flex-basis: 210px; min-width: 0; }
+  .settings-page table { display: block; overflow-x: auto; }
+}
+
 h1 { font-size: 22px; margin-bottom: 4px; }
 h2 { font-size: 17px; margin-bottom: 10px; }
 h3 { font-size: 14.5px; margin-bottom: 8px; }

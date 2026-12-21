@@ -33,6 +33,13 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="BugBounty AI", version="1.3.0", lifespan=lifespan)
 
+
+@app.exception_handler(db.SettingsLocked)
+async def settings_locked(request, exc):
+    return JSONResponse(status_code=503, content={
+        "detail": "Ajustes bloqueados. Revisa BUGBOUNTY_KEY_FILE, la clave original y sus permisos."
+    })
+
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 

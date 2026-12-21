@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sqlite3
+import tempfile
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -11,9 +12,8 @@ from pathlib import Path
 DATA_DIR = Path(os.environ.get("BUGBOUNTY_DATA") or (Path(__file__).resolve().parent.parent / "data"))
 REPORTS_DIR = DATA_DIR / "reports"
 SCREENSHOTS_DIR = DATA_DIR / "screenshots"
-DATA_DIR.mkdir(parents=True, exist_ok=True)
-REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
+for directory in (DATA_DIR, REPORTS_DIR, SCREENSHOTS_DIR):
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
 
 # User-facing, tidy per-project workspace on disk (next to the app), so the
 # researcher can clone/download things and find evidence/reports organised by
@@ -273,8 +273,11 @@ def _backup():
     main = next((r["file"] for r in _conn.execute("PRAGMA database_list") if r["name"] == "main"), "")
     if not main:
         return
-    target = f"{main}.copia-{datetime.now():%Y%m%d-%H%M%S}"
-    os.close(os.open(target, os.O_CREAT | os.O_WRONLY, 0o600))
+    # Reserve a private, unique file even if two backups share a timestamp.
+    path = Path(main)
+    prefix = f"{path.name}.copia-{datetime.now():%Y%m%d-%H%M%S}-"
+    fd, target = tempfile.mkstemp(dir=path.parent, prefix=prefix)
+    os.close(fd)
     copy = sqlite3.connect(target)
     try:
         _conn.backup(copy)
@@ -392,19 +395,52 @@ def row_out(row):
     return out
 
 
+class SettingsLocked(RuntimeError):
+    """Settings must not be reset or overwritten when the key is unavailable."""
+
+
+_ENCRYPTED = "fernet:v1:"
+
+
+def _settings_cipher():
+    from cryptography.fernet import Fernet
+
+    try:
+        path = Path(os.environ["BUGBOUNTY_KEY_FILE"]).expanduser().resolve(strict=True)
+        if (not path.is_file() or path.is_relative_to(DATA_DIR.resolve())
+                or path.is_relative_to(Path(__file__).resolve().parents[2])):
+            raise SettingsLocked
+        if os.name == "posix" and path.stat().st_mode & 0o077:
+            raise SettingsLocked
+        return Fernet(path.read_bytes().strip())
+    except (OSError, KeyError, ValueError) as exc:
+        raise SettingsLocked from exc
+
+
 def get_setting(key: str, default=None):
     row = query_one("SELECT value FROM kv WHERE key = ?", (key,))
     if row is None:
         return default
+    value = row["value"]
+    if value.startswith(_ENCRYPTED):
+        from cryptography.fernet import InvalidToken
+
+        try:
+            return json.loads(_settings_cipher().decrypt(value[len(_ENCRYPTED):].encode()))
+        except (InvalidToken, ValueError) as exc:
+            raise SettingsLocked from exc
     try:
-        return json.loads(row["value"])
+        return json.loads(value)
     except (ValueError, TypeError):
         return default
 
 
 def set_setting(key: str, value):
+    stored = json.dumps(value, ensure_ascii=False)
+    if key == "settings" and "BUGBOUNTY_KEY_FILE" in os.environ:
+        stored = _ENCRYPTED + _settings_cipher().encrypt(stored.encode()).decode()
     execute(
         "INSERT INTO kv (key, value) VALUES (?, ?) "
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (key, json.dumps(value, ensure_ascii=False)),
+        (key, stored),
     )
