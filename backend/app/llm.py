@@ -40,6 +40,8 @@ DEFAULT_SETTINGS = {
     "command_timeout": 300,
     "author": "",
     "test_email": "",  # mailbox for test accounts, used as user+alias@domain
+    "browser_max_actions": 60,
+    "browser_max_minutes": 30,
     "openai": {"api_key": "", "model": "gpt-4o-mini", "base_url": "https://api.openai.com/v1"},
     "anthropic": {"api_key": "", "model": "claude-sonnet-4-5", "base_url": "https://api.anthropic.com/v1"},
     "ollama": {"model": "llama3.1", "base_url": "http://localhost:11434"},
