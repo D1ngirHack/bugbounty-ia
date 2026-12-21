@@ -23,8 +23,32 @@ jobs:
         working-directory: backend
         run: python -m unittest discover -s tests
 
+  browser-linux:
+    name: Browser tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-navegador.txt
+          python -m playwright install --with-deps chromium
+      - name: Run browser tests
+        working-directory: backend
+        env:
+          NAVEGADOR_OBLIGATORIO: "1"
+          NAVEGADOR_PYTHON: python
+        run: |
+          python -m unittest tests.test_browser_rules tests.test_accounts tests.test_browser_install \
+            tests.test_browser_proxy tests.test_browser_session tests.test_browser_actions \
+            tests.test_browser_agent tests.test_browser_scan
+
   windows:
-    name: Stop tools on Windows
+    name: Stop and browser install on Windows
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,10 +57,16 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         working-directory: backend
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt -r requirements-navegador.txt
+      - name: Install Chromium
+        working-directory: backend
+        run: python -m playwright install chromium
       - name: Run tests
         working-directory: backend
-        run: python -m unittest tests.test_runner -v
+        env:
+          NAVEGADOR_OBLIGATORIO: "1"
+          NAVEGADOR_PYTHON: python
+        run: python -m unittest tests.test_runner tests.test_browser_install tests.test_browser_session -v
 
   frontend:
     name: Frontend build

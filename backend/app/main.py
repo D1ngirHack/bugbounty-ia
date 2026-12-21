@@ -31,7 +31,7 @@ async def lifespan(app: FastAPI):
     await browser.close_all()
 
 
-app = FastAPI(title="BugBounty AI", version="1.2.1", lifespan=lifespan)
+app = FastAPI(title="BugBounty AI", version="1.3.0", lifespan=lifespan)
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 

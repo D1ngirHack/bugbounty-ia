@@ -163,7 +163,8 @@ class LimitTests(AgentCase):
         self.ai(then=lambda _u: {"accion": "abrir", "url": f"{site.url}/{next(n)}"})
         with mock.patch.dict(llm.DEFAULT_SETTINGS, {"browser_max_actions": 5}):
             self.assertIn("5 acciones", await self.play(site))
-        self.assertEqual(len(site.paths()), 5)
+        # 5 decisiones del modelo + la carga inicial automática de la URL base del scope
+        self.assertEqual(len(site.paths()), 6)
 
     async def test_stops_at_the_time_limit(self):
         site, n = shop(), iter(range(1000))
@@ -244,6 +245,20 @@ class CrawlTests(AgentCase):
         await self.play(site)
         self.assertEqual(len(site.paths()), 30)
         self.assertEqual((site.paths("POST"), "/logout" in site.paths()), ([], False))
+
+class StartTests(AgentCase):
+    async def test_opens_scope_base_before_first_decision(self):
+        """The agent lands on the scope's home by itself; the model never has to invent the first URL."""
+        site = shop()
+        self.ai({"accion": "terminar", "motivo": "fin"})
+        await self.play(site)
+        self.assertIn("Tienda", self.prompts[0])  # home title, so the page was loaded before deciding
+
+    async def test_prompt_states_the_scope_urls(self):
+        site = shop()
+        self.ai({"accion": "terminar", "motivo": "fin"})
+        await self.play(site)
+        self.assertIn(site.url, self.prompts[0])
 
 
 if __name__ == "__main__":

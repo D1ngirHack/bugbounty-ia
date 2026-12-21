@@ -93,9 +93,25 @@ class Agent:
                 f"TUS ÚLTIMAS ACCIONES:\n" + ("\n".join(self.history[-12:]) or "(ninguna)"))
 
     # ------------------------------------------------------------- the loop
+    def _scope_urls(self) -> list:
+        from . import scope
+        urls = [e["value"] for e in self.project["in_scope"]
+                if e.get("type") == "url" and e.get("value", "").startswith("http")]
+        urls = urls or [f"http://{scope.host_of(e['value'])}/" for e in self.project["in_scope"]
+                        if scope.parse_target(e.get("value", ""))]
+        return [u for u in urls if u]
+
+    async def _open_start(self):
+        """Land on the scope's home before the first AI decision, so a weak model need not invent the URL."""
+        urls = self._scope_urls()
+        if not urls:
+            return
+        await self._do("abrir", {"url": urls[0]}, {"account": self.session_account()})
+
     async def run(self) -> str:
         limits = _settings()
         deadline = time.monotonic() + limits["minutes"] * 60
+        await self._open_start()
         for step in range(limits["actions"]):
             if self.session.closed.is_set():
                 return "El navegador se cerró: " + (self.session.reason or "")
