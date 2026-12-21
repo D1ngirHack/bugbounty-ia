@@ -472,7 +472,7 @@ class NumberedCanvas(pdfcanvas.Canvas):
             self.line(18 * mm, 15.5 * mm, w - 18 * mm, 15.5 * mm)
             self.setFont(F["reg"], 7.4)
             self.setFillColor(MUTED)
-            self.drawString(18 * mm, 10.5 * mm, "BugBounty AI · v1.2.1 · Diciembre 2026")
+            self.drawString(18 * mm, 10.5 * mm, "BugBounty AI · v1.3.0 · Diciembre 2026")
             self.drawCentredString(w / 2, 10.5 * mm, "Solo para programas autorizados")
             self.setFont(F["bold"], 7.4)
             self.setFillColor(NAVY)
@@ -533,7 +533,7 @@ def cover() -> list:
     story.append(Spacer(1, 5 * mm))
     story.append(table(
         ["Documento", "Aplicación", "Ámbito"],
-        [["Guía de uso completa (v1.2.1)", "BugBounty AI — backend FastAPI + frontend React/Vite",
+        [["Guía de uso completa (v1.3.0)", "BugBounty AI — backend FastAPI + frontend React/Vite",
           "Windows y Linux · Kali recomendado"],
          ["Diciembre 2026", "Datos y capturas reales de la aplicación", "Solo programas autorizados"]],
         [48 * mm, 76 * mm, 50 * mm]))
@@ -1404,7 +1404,9 @@ def sec_9() -> list:
          ["Superficie web", "HTTP probing, crawling y URLs históricas.", "httpx, katana, gau"],
          ["JS & secretos", "Endpoints ocultos y claves en JavaScript.", "katana + jsluice, nuclei"],
          ["Escaneo", "nmap, nuclei, nikto y fuzzing de rutas.", "nmap, nuclei, nikto, ffuf"],
-         ["Verificación dirigida", "XSS, SQLi y parámetros (más ruidoso).", "dalfox, sqlmap, arjun"]],
+         ["Verificación dirigida", "XSS, SQLi y parámetros (más ruidoso).", "dalfox, sqlmap, arjun"],
+         ["Navegador autónomo", "La IA navega la web y prueba accesos entre cuentas (opcional).",
+          "navegador propio (Chromium + proxy)"]],
         [38 * mm, 58 * mm, 78 * mm]))
     s.append(Spacer(1, 2 * mm))
     s.append(P(
@@ -1432,6 +1434,41 @@ def sec_9() -> list:
         "las reglas. Si prohíben automatización: usa solo **Reconocimiento pasivo** (consultas a "
         "fuentes públicas y unas pocas peticiones normales a la web) y haz el resto a mano desde la pestaña **Metodología** (hipótesis y checklists "
         "WSTG) con tu navegador y Burp. Respeta siempre los rate limits.", "warn"))
+
+    s.append(H2("9.4 Navegador autónomo (opcional)"))
+    s.append(P(
+        "En la fase **Navegador**, la IA abre un navegador real y recorre la web del programa para "
+        "encontrar fallos de lógica y de control de acceso (IDOR/BOLA) que las herramientas no ven: "
+        "inicia sesión con tus **cuentas de prueba** y compara qué ve cada una. Es opcional y se "
+        "instala aparte desde **Ajustes**; el resto de la app funciona sin él.", "body"))
+    s.append(figure("21-navegador-ajustes.png",
+                    "Ajustes → Navegador autónomo: instalación, correo para las cuentas de prueba y "
+                    "límites de la sesión.", 150, 104))
+    s.extend(bullets([
+        "**Control de scope en cada petición:** todo su tráfico pasa por un proxy propio que valida el "
+        "scope también en HTTPS, inyecta las cabeceras del programa y limita la velocidad. Lo que se "
+        "sale (incluidas redirecciones y WebSockets) se bloquea.",
+        "**Cuentas de prueba:** se definen en el proyecto (pestaña Escaneos). La IA **nunca ve las "
+        "contraseñas**; escribe `{{cuenta.A.contraseña}}` y la app pone el valor. No uses contraseñas "
+        "personales.",
+        "**Nunca** paga ni borra. Los CAPTCHA y la verificación por SMS te los pasa a ti.",
+    ]))
+    s.append(figure("22-navegador-permiso.png",
+                    "Antes de registrarse, enviar un formulario o modificar datos, la IA te pide "
+                    "permiso mostrando exactamente qué va a enviar y a dónde.", 150, 92))
+    s.append(P(
+        "Puedes **Permitir una vez**, permitir ese tipo de petición durante la sesión, o decir **No**. "
+        "En la ventana visible ves lo que hace y puedes pulsar **⏹ Parar** o **Tomar el control** en "
+        "cualquier momento.", "body"))
+    s.append(figure("23-navegador-panel.png",
+                    "Panel del navegador durante el escaneo: acciones, página actual y recursos de "
+                    "otros dominios bloqueados (que puedes permitir uno a uno).", 150, 78))
+    s.append(callout(
+        "Con una IA en la nube, el contenido de las páginas sale de tu equipo",
+        "El navegador envía a tu proveedor de IA el texto de las páginas que recorre. Si no debe salir "
+        "de tu máquina, usa un modelo local con Ollama. Un modelo pequeño (p. ej. 4B) puede ser lento "
+        "y quedarse corto en webs complejas.", "warn"))
+
     s.append(PageBreak())
     return s
 

@@ -37,7 +37,7 @@ puede ejecutar programas en tu equipo.
 
 - El código anterior a la release v1.2 aceptaba peticiones de
   otros equipos de la red y de otras webs, que podían leer las claves y ejecutar programas.
-- Usa la release v1.2.1 o posterior. En las anteriores, algunos comandos podían saltarse el scope: por
+- Usa la release v1.3.0 o posterior. En las anteriores, algunos comandos podían saltarse el scope: por
   ejemplo, con objetivos escritos como `--target=...`, rangos mayores que el autorizado u opciones que
   leen objetivos de un fichero. Si no puedes actualizar, desactiva «Ejecutar automáticamente las
   herramientas instaladas» en Ajustes.
@@ -47,4 +47,11 @@ puede ejecutar programas en tu equipo.
 - Las claves de API se guardan sin cifrar en `backend/data/app.db` y en sus copias
   `app.db.copia-*`. En Linux y macOS solo las puede leer tu usuario. No las compartas. Está excluida de Git.
 - Con un proveedor de IA en la nube, los datos que analices se envían a ese proveedor. Usa Ollama con
-  un modelo local si no deben salir de tu equipo.
+  un modelo local si no deben salir de tu equipo. Esto incluye el **navegador autónomo** (v1.3): con
+  una IA en la nube, el contenido de las páginas que recorre sale de tu equipo.
+- El **navegador autónomo** es opcional y se instala aparte. Todo su tráfico pasa por un proxy que
+  valida el scope en cada petición (también en HTTPS); aun así, úsalo solo en programas que permitan
+  automatización. Las cuentas de prueba se guardan sin cifrar junto a las claves: **no uses
+  contraseñas personales** y crea cuentas dedicadas. Pide permiso antes de enviar o modificar datos,
+  pero una web puede cambiar datos con un simple enlace que no lo aparente; revisa lo que hace en la
+  ventana visible y usa **⏹ Parar** si algo no te encaja.

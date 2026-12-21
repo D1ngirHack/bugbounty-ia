@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { CopyBtn, Markdown, Modal, Spinner } from './ui'
+import PermissionTask from './PermissionTask'
 
 const MAX_FILE = 5_000_000
 const NOTHING_FOUND = 'Ejecutado a mano: no encontré nada relevante.'
@@ -8,11 +9,13 @@ const NOTHING_FOUND = 'Ejecutado a mano: no encontré nada relevante.'
 export const isTask = (step) => step.status === 'needs_input' || step.status === 'manual'
 
 /** One window for everything the app needs from the person, one task at a time. */
-export default function TaskWindow({ scanId, tasks, onClose, onDone, showToast }) {
+export default function TaskWindow({ scanId, tasks, permissions = [], onClose, onDone, showToast }) {
   const [current, setCurrent] = useState({ id: null, at: 0 })
   // Steps that need the same missing data are a single task: it is asked once.
   const asking = tasks.filter((t) => t.status === 'needs_input')
-  const list = [...asking.slice(0, 1), ...tasks.filter((t) => t.status === 'manual')]
+  // A browser waiting for permission comes first: a page is held until the person answers.
+  const perms = permissions.map((p) => ({ ...p, id: `perm-${p.id}`, _permission: p }))
+  const list = [...perms, ...asking.slice(0, 1), ...tasks.filter((t) => t.status === 'manual')]
   // Follow the task by id: new ones may arrive while the person is writing.
   const found = list.findIndex((t) => t.id === current.id)
   const at = found >= 0 ? found : Math.max(0, Math.min(current.at, list.length - 1))
@@ -34,9 +37,11 @@ export default function TaskWindow({ scanId, tasks, onClose, onDone, showToast }
           </div>
         )}
       </div>
-      {task.status === 'needs_input'
-        ? <MissingData key="data" scanId={scanId} task={task} count={asking.length} onDone={onDone} showToast={showToast} />
-        : <RunYourself key={task.id} task={task} onDone={onDone} showToast={showToast} />}
+      {task._permission
+        ? <PermissionTask key={task.id} permission={task._permission} onDone={onDone} showToast={showToast} />
+        : task.status === 'needs_input'
+          ? <MissingData key="data" scanId={scanId} task={task} count={asking.length} onDone={onDone} showToast={showToast} />
+          : <RunYourself key={task.id} task={task} onDone={onDone} showToast={showToast} />}
       <p className="small muted mt">
         Puedes cerrar esta ventana y seguir más tarde: tus tareas quedan guardadas en el escaneo.
       </p>

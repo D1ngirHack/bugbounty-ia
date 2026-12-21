@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DATA_DIR = Path(os.environ.get("BUGBOUNTY_DATA") or (Path(__file__).resolve().parent.parent / "data"))
 REPORTS_DIR = DATA_DIR / "reports"
 SCREENSHOTS_DIR = DATA_DIR / "screenshots"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -173,6 +173,68 @@ CREATE TABLE IF NOT EXISTS checklists (
     created_at TEXT,
     updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS accounts (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    email TEXT DEFAULT '',
+    username TEXT DEFAULT '',
+    password TEXT DEFAULT '',
+    role TEXT DEFAULT '',
+    notes TEXT DEFAULT '',
+    created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS browser_sessions (
+    id TEXT PRIMARY KEY,
+    scan_id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    status TEXT DEFAULT 'opening',
+    reason TEXT DEFAULT '',
+    url TEXT DEFAULT '',
+    capture TEXT DEFAULT '',
+    blocked TEXT DEFAULT '{}',
+    external TEXT DEFAULT '[]',
+    created_at TEXT,
+    finished_at TEXT
+);
+CREATE TABLE IF NOT EXISTS browser_actions (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    account TEXT DEFAULT '',
+    action TEXT DEFAULT '',
+    detail TEXT DEFAULT '',
+    motive TEXT DEFAULT '',
+    status TEXT DEFAULT 'done',
+    result TEXT DEFAULT '',
+    created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS browser_requests (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    num INTEGER,
+    account TEXT DEFAULT '',
+    method TEXT DEFAULT '',
+    url TEXT DEFAULT '',
+    status INTEGER,
+    content_type TEXT DEFAULT '',
+    size INTEGER DEFAULT 0,
+    location TEXT DEFAULT '',
+    body TEXT DEFAULT '',
+    created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS browser_permissions (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    account TEXT DEFAULT '',
+    pattern TEXT DEFAULT '',
+    request TEXT DEFAULT '{}',
+    count INTEGER DEFAULT 1,
+    status TEXT DEFAULT 'waiting',
+    expires_at TEXT DEFAULT '',
+    created_at TEXT,
+    answered_at TEXT
+);
+CREATE INDEX IF NOT EXISTS browser_requests_session ON browser_requests (session_id, num);
 CREATE TABLE IF NOT EXISTS kv (
     key TEXT PRIMARY KEY,
     value TEXT
@@ -224,7 +286,8 @@ def init_db():
     with _lock:
         pending = [(table, col, ddl) for table, cols in MIGRATIONS.items()
                    for col, ddl in cols if _columns(table) and col not in _columns(table)]
-        if pending:
+        # Tables added in v1.3: also a structure change for a database that already exists.
+        if pending or (_columns("projects") and not (_columns("accounts") and _columns("browser_sessions"))):
             _backup()
         _conn.executescript(SCHEMA)
         for table, col, ddl in pending:
@@ -312,7 +375,7 @@ def delete(table: str, row_id: str):
 
 
 JSON_FIELDS = {"in_scope", "out_scope", "phases", "reproduction", "checklist", "items",
-               "screenshots", "payout_table", "needs"}
+               "screenshots", "payout_table", "needs", "blocked", "external", "request"}
 
 
 def row_out(row):

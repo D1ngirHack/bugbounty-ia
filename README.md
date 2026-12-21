@@ -61,6 +61,14 @@ salen de tu equipo** salvo hacia el proveedor de IA que elijas. Interfaz en espa
      nuevos que estén in-scope (subdominios, URLs…) y lanza hasta 2 rondas adicionales (máx. 8
      pasos cada una) de httpx / nuclei / katana-js / dalfox sobre ellos. La IA planifica estas
      rondas; sin IA se usa una regla determinista.
+- **Navegador autónomo (opcional, v1.3)**: en la fase **Navegador**, la IA abre un navegador real
+  y recorre la web del programa para encontrar fallos de lógica y de control de acceso (IDOR/BOLA)
+  que las herramientas no ven, iniciando sesión con **cuentas de prueba** y comparando qué ve cada
+  una. Todo su tráfico pasa por un **proxy propio** que comprueba el scope en cada petición (también
+  en HTTPS), inyecta las cabeceras del programa y limita la velocidad. Te **pide permiso** en la
+  ventana «Te toca a ti» antes de registrarse, enviar un formulario o modificar datos, y **nunca**
+  paga ni borra; los CAPTCHA y la verificación por SMS te los pasa a ti. Se instala por separado
+  desde **Ajustes** (no es necesario para el resto de la app).
 - **IA configurable**: OpenAI (GPT), Anthropic (Claude) u Ollama local por API key, **o tu propia
   suscripción vía CLI** — Claude (`claude`), Codex/ChatGPT (`codex`) y Gemini (`gemini`): la app
   ejecuta el CLI ya instalado y con tu sesión iniciada y le pasa el prompt (sin API key ni coste
@@ -373,6 +381,12 @@ PDF (sección 4.2) explica el proceso paso a paso.
 - Los pasos fuera de scope quedan **bloqueados** y no admiten resultados manuales.
 - Los planes están acotados (16 pasos iniciales + 2 rondas de seguimiento de máx. 8 pasos) para
   evitar barridos interminables o ruidosos.
+- **Navegador autónomo**: todo su tráfico (incluido HTTPS) pasa por un proxy que valida el scope en
+  cada petición y bloquea lo que se salga, también redirecciones y WebSockets. La IA nunca ve las
+  contraseñas de las cuentas de prueba, solo ejecuta una lista cerrada de acciones (sin JavaScript
+  libre), y toda acción que envíe o modifique algo requiere tu permiso. Las capturas se guardan solo
+  para ti y los reportes, no se envían a la IA. Las sesiones están acotadas por número de acciones y
+  por tiempo (ajustables).
 
 ## 🙏 Créditos y recursos de la comunidad
 

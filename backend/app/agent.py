@@ -622,12 +622,42 @@ async def run_scan(scan_id: str, resume: bool = False):
             db.update("scans", scan_id, {"status": "running"})
             await _run_pending(scan_id)
             await analyze_scan(scan_id)
+        if "browser" in phases:
+            await _run_browser_phase(scan_id)
     except asyncio.CancelledError:
+        await _cancel_browser(scan_id)
         _close_unfinished(scan_id, "cancelled", "Escaneo parado antes de llegar a este paso.")
         raise
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
         db.update("scans", scan_id, {"status": "error", "error": str(e)[:500], "finished_at": db.now()})
+
+
+async def _run_browser_phase(scan_id: str):
+    """Drive the browser if it is installed and the program data is complete; never breaks the scan."""
+    from . import browser, browser_agent
+    scan = db.get("scans", scan_id)
+    if not browser.python_path().exists():
+        db.insert("browser_sessions", {"scan_id": scan_id, "project_id": scan["project_id"], "status": "skipped",
+                  "reason": "El navegador no está instalado. Instálalo en Ajustes para usar esta fase.",
+                  "finished_at": db.now()})
+        return
+    try:
+        db.update("scans", scan_id, {"status": "browsing"})
+        message = await browser_agent.run(scan_id)
+        db.update("scans", scan_id, {"status": "completed", "summary": (scan["summary"] + "\n" + message).strip(),
+                  "finished_at": db.now()})
+    except browser.MissingData as e:
+        db.insert("browser_sessions", {"scan_id": scan_id, "project_id": scan["project_id"], "status": "needs_input",
+                  "reason": str(e), "finished_at": db.now()})
+        db.update("scans", scan_id, {"status": "awaiting_manual"})
+
+
+async def _cancel_browser(scan_id: str):
+    from . import browser
+    session = browser.of_scan(scan_id)
+    if session:
+        await asyncio.shield(asyncio.ensure_future(session.close("Escaneo parado.")))
 
 
 def _close_unfinished(scan_id: str, status: str, reason: str):

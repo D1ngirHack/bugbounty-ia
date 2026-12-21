@@ -3,7 +3,7 @@ import json
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import agent, db, llm, runner
+from .. import agent, browser, db, llm, runner
 
 router = APIRouter(prefix="/api", tags=["scans"])
 
@@ -46,7 +46,7 @@ async def start_scan(pid: str, body: ScanIn):
         raise HTTPException(404, "Proyecto no encontrado")
     if not project["in_scope"]:
         raise HTTPException(400, "Define primero el scope in-scope del programa.")
-    phases = [p for p in body.phases if p in ("recon", "discovery", "js", "scan", "vuln")]
+    phases = [p for p in body.phases if p in ("recon", "discovery", "js", "scan", "vuln", "browser")]
     if not phases:
         raise HTTPException(400, "Selecciona al menos una fase.")
     if runner.active_scan(pid):
@@ -79,7 +79,11 @@ def get_scan(sid: str):
 @router.post("/scans/{sid}/stop")
 async def stop_scan(sid: str):
     _scan(sid)
-    if not await runner.stop(sid):
+    session = browser.of_scan(sid)
+    stopped = await runner.stop(sid)
+    if session:
+        await session.close("Escaneo parado.")
+    elif not stopped:
         raise HTTPException(409, "El escaneo ya había terminado.")
     return get_scan(sid)
 
@@ -89,6 +93,7 @@ async def delete_scan(sid: str):
     _scan(sid)
     await runner.stop(sid)
     db.execute("DELETE FROM steps WHERE scan_id = ?", (sid,))
+    browser.delete_scan_data(sid)
     db.delete("scans", sid)
     return {"ok": True}
 

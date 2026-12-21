@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api, PLATFORMS } from '../api'
-import { Badge, useToast } from '../components/ui'
+import { Badge, Spinner, useToast } from '../components/ui'
 
 // Marcador que envía el backend en lugar de una API key ya guardada (llm.API_KEY_MASK).
 const KEY_MASK = '••••••••'
@@ -280,6 +280,8 @@ ollama ps                     # ver modelos cargados en memoria`}</pre>
         </div>
       </div>
 
+      <BrowserInstall s={s} set={set} showToast={showToast} />
+
       <div className="card mt">
         <h2>📋 Reglas del programa por plataforma</h2>
         <div className="page-sub" style={{ marginTop: -4 }}>
@@ -354,6 +356,60 @@ ollama ps                     # ver modelos cargados en memoria`}</pre>
       <div className="mt2">
         <button className="btn primary" onClick={save}>💾 Guardar ajustes</button>
       </div>
+    </div>
+  )
+}
+
+
+function BrowserInstall({ s, set, showToast }) {
+  const [status, setStatus] = React.useState(null)
+  const [busy, setBusy] = React.useState(false)
+  const load = React.useCallback(() => api.get('/api/browser/status').then(setStatus).catch(() => {}), [])
+  React.useEffect(() => { load() }, [load])
+
+  const install = async () => {
+    if (!confirm('Se descargará el entorno del navegador (unos 230 MB, más Chromium si no lo tienes). ¿Continuar?')) return
+    setBusy(true)
+    try { setStatus(await api.post('/api/browser/install')); showToast('Navegador instalado ✓') }
+    catch (e) { showToast(e.message, true) }
+    setBusy(false)
+  }
+
+  return (
+    <div className="card mt">
+      <h2>🌐 Navegador autónomo (opcional)</h2>
+      <div className="page-sub" style={{ marginTop: -4 }}>
+        Deja que la IA navegue la web del programa y pruebe accesos entre cuentas, con control de scope en
+        cada petición y pidiéndote permiso antes de enviar nada. Si no lo instalas, el resto de la app
+        funciona igual.
+      </div>
+      {status && (status.installed
+        ? <div className="alert ok">Instalado ✓ {status.size_mb ? `(${status.size_mb} MB)` : ''} ·
+            {status.chromium ? ' Chromium disponible' : ' falta Chromium'} ·
+            {status.can_show_window ? ' con ventana' : ' sin pantalla (solo capturas)'}</div>
+        : <div className="alert info">Aún no está instalado.</div>)}
+      <div className="row" style={{ gap: 12 }}>
+        <div className="grow">
+          <label>Correo para las cuentas de prueba (se usa como tú+alias@dominio)</label>
+          <input value={s.test_email || ''} placeholder="pruebas@tucorreo.com"
+            onChange={(e) => set({ test_email: e.target.value })} />
+        </div>
+      </div>
+      <div className="row" style={{ gap: 12 }}>
+        <div className="grow">
+          <label>Máximo de acciones por sesión</label>
+          <input type="number" value={s.browser_max_actions ?? 60}
+            onChange={(e) => set({ browser_max_actions: parseInt(e.target.value) || 60 })} />
+        </div>
+        <div className="grow">
+          <label>Máximo de minutos por sesión</label>
+          <input type="number" value={s.browser_max_minutes ?? 30}
+            onChange={(e) => set({ browser_max_minutes: parseInt(e.target.value) || 30 })} />
+        </div>
+      </div>
+      <button className="btn primary mt" onClick={install} disabled={busy}>
+        {busy ? <Spinner /> : status?.installed ? 'Reinstalar / reparar' : 'Instalar navegador'}
+      </button>
     </div>
   )
 }
