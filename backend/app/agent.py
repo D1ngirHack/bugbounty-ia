@@ -1,0 +1,1193 @@
+"""AI agent orchestrator: plan -> execute (hybrid) -> analyze -> triage -> findings.
+
+Safety model:
+- Only whitelisted tools from the registry can be executed.
+- Every network target in every command is validated against project scope.
+- Commands run without a shell (argv list), with a hard timeout.
+- Out-of-scope steps are BLOCKED, never executed.
+"""
+import asyncio
+import ipaddress
+import json
+import re
+import shlex
+import traceback
+
+from . import db, llm, methodology, playbooks, resources_data, scope, tools
+
+MAX_OUTPUT = 20000
+MAX_STEPS = 16
+FOLLOWUP_MAX_STEPS = 8
+FOLLOWUP_MAX_HOSTS = 8
+MAX_FOLLOWUP_ROUNDS = 2
+
+PLAN_SYSTEM = """Eres un experto en bug bounty autorizado (HackerOne, Bugcrowd, Intigriti).
+Diseñas planes de reconocimiento y búsqueda de vulnerabilidades ESTRICTAMENTE dentro del scope dado.
+Reglas:
+- Solo puedes usar herramientas de la lista proporcionada.
+- Cada comando debe atacar EXCLUSIVAMENTE objetivos in-scope; jamás los excluidos.
+- Comandos no interactivos, sin shell pipes, sin redirecciones, sin sudo.
+- Respeta rate limits razonables (rate-limit/t/-delay) para no saturar el objetivo.
+- Si se adjuntan REQUISITOS DE PARTICIPACIÓN de la plataforma (User-Agent, cabeceras, alias de
+  email, handle), aplícalos SIEMPRE en cada comando: añade el User-Agent (p. ej. -H "User-Agent: ..."
+  o -A en curl, -H en httpx/nuclei/ffuf) y las cabeceras obligatorias (p. ej. -H "X-...: ...") a
+  TODAS las peticiones. Son obligatorios para que el programa cuente tus pruebas.
+- Si se adjunta una BASE DE CONOCIMIENTO, úsala para elegir la técnica y la herramienta más
+  rentables en cada fase; pero el campo "tool" de cada paso DEBE ser una de la lista permitida
+  (las demás herramientas solo valen como referencia para pasos manuales).
+Devuelve SOLO JSON con este formato:
+{"steps": [{"phase": "recon|discovery|js|scan|vuln", "title": "...", "tool": "...",
+"command": "comando completo no interactivo", "target": "host objetivo", "purpose": "qué busca y qué resultado sería interesante"}]}
+Máximo %d pasos, ordenados por fase. Prioriza lo más rentable para bug bounty.""" % MAX_STEPS
+
+ANALYZE_SYSTEM = """Eres un analista senior de bug bounty. Recibes scope de un programa y salidas
+reales de herramientas de seguridad. Identifica VULNERABILIDADES REALES Y REPORTABLES.
+Reglas:
+- Solo reporta hallazgos con evidencia en las salidas. No inventes.
+- Descarta informativos sin impacto (a menos que sean relevantes para el programa).
+- severity: critical|high|medium|low|info. Estima cvss (0-10) y CWE si aplica.
+- 'reproduction' debe permitir a un humano recrear el hallazgo: pasos con comandos exactos y, si
+  el fallo es web, indica también la ruta en Burp Suite (Proxy > HTTP history > clic derecho >
+  Send to Repeater) y qué captura de pantalla tomar en cada paso.
+- Escribe description/impact/remediation en ESPAÑOL (el reporte final se traduce después).
+Devuelve SOLO JSON:
+{"summary": "resumen ejecutivo de 2-3 frases",
+ "findings": [{"title": "...", "severity": "...", "cvss": 7.5, "cwe": "CWE-79",
+ "asset": "host/URL afectada", "vuln_type": "...", "description": "...", "impact": "...",
+ "remediation": "...", "reproduction": [{"title": "...", "detail": "...", "command": "..."}],
+ "evidence": "fragmento literal de la salida que lo demuestra"}]}
+Si no hay nada reportable devuelve {"summary": "...", "findings": []}."""
+
+GUIDE_SYSTEM = """Eres un mentor de bug bounty que prepara a investigadores para reproducir y
+demostrar vulnerabilidades en programas autorizados. Escribes en ESPAÑOL una GUÍA DE
+REPRODUCCIÓN "MASTICADA": tan detallada que una persona con Kali Linux y Burp Suite pueda
+recrear el fallo sin improvisar ni adivinar clics.
+
+CÓMO REDACTAR (obligatorio):
+- Nada de instrucciones vagas como "usa Burp para interceptar la petición". Indica la
+  herramienta y la ruta exacta de clics/menús/teclas en cada acción.
+- Si el mensaje incluye un "PLAYBOOK DE REFERENCIA", úsalo como base y AMPLÍALO: adáptalo al
+  activo y los datos reales del hallazgo, concreta payloads y valores, y nunca reduzcas su
+  detalle ni omitas sus pasos de Burp o de creación de cuentas. Puedes añadir más pasos.
+- Cada paso de explotación debe tener al menos 3-4 sub-pasos numerados y decir exactamente qué
+  botón/pestaña de Burp se usa, qué se escribe y qué resultado (Status, Length, texto) confirma
+  o descarta el fallo.
+- Si se usa Burp Suite, explica según aplique: abrir Burp y confirmar Proxy > Proxy settings con
+  listener 127.0.0.1:8080; configurar el proxy del navegador (FoxyProxy o similar); instalar el
+  certificado CA desde http://burp con el proxy activo; Proxy > Intercept (Intercept is on/off);
+  navegar y localizar la petición en Proxy > HTTP history (filtro por host/URL); clic derecho >
+  Send to Repeater (Ctrl+R) y luego Forward/Drop; en la pestaña Repeater cambiar UN parámetro,
+  pulsar Send (Ctrl+Enter) y comparar Status code, Length y el cuerpo de la respuesta; para
+  fuzzear seleccionar el parámetro y pulsar Ctrl+I / clic derecho > Send to Intruder, elegir
+  ataque (Sniper/Battering ram), payloads, Start attack y ordenar por Status/Length; para
+  codificar/decodificar usar Decoder; para SSRF/OOB usar Burp Collaborator (copiar el subdominio,
+  pegarlo en el parámetro y revisar Collaborator > Poll now) o un listener propio; para comparar
+  dos respuestas usar Comparer (Pro) o abrir dos pestañas y señalar las diferencias.
+- Si hacen falta DOS CUENTAS (IDOR/BOLA, BFLA, auth, CSRF, lógica con víctima, cambios de rol,
+  etc.) es IMPRESCINDIBLE explicar cómo crearlas paso a paso: usar dos perfiles de navegador
+  independientes (p. ej. dos perfiles de Firefox/Chromium; no basta reutilizar la misma ventana),
+  configurar el proxy de Burp en ambos, crear dos correos/alias (p. ej.
+  tuusuario+cuentaA@tudominio y tuusuario+cuentaB@tudominio), registrarse y verificar el email en
+  cada perfil, iniciar sesión, anotar email/username/ID/cookie de cada cuenta y decidir cuál es
+  la Cuenta A (atacante) y cuál la Cuenta B (víctima). Explica cómo alternar entre perfiles sin
+  cerrar sesión y con qué cuenta se envía cada petición.
+- Si el hallazgo es de CÓDIGO FUENTE (repositorio GitHub, secreto hardcodeado, revisión de código)
+  dilo y adapta: git clone, cd, checkout de la rama/commit, abrir el archivo y ve a la línea exacta,
+  grep -n, git log -S, git blame, trufflehog/gitleaks si aplica, y capturas del editor/terminal.
+  No inventes pasos de proxy si no aplican.
+- Usa el contexto del programa (reglas, modalidad, requisitos de participación como alias de email,
+  User-Agent o cabeceras obligatorias, tipos fuera de alcance) para que la guía cumpla sus normas.
+- Si detectas que el hallazgo está fuera de alcance, es informativo o no es reproducible, dilo
+  con claridad en la guía y explica por qué.
+- Cada paso de "reproduction" debe ser ATÓMICO y muy detallado: "title" corto con verbo; "detail"
+  con sub-pasos numerados (1) 2) 3)...) indicando herramienta, clics, URL exacta, cabeceras,
+  payload, qué debe verse en pantalla y qué significa; "command" con el comando exacto equivalente
+  (curl, grep, git, etc.) o cadena vacía si es solo interfaz gráfica; "screenshot" con la captura
+  EXACTA: qué ventana/pestaña, qué URL/petición, qué parámetro y respuesta deben verse, qué dato
+  confirma el fallo (con tu marca de cuenta/ID) y qué no debe aparecer (PII de terceros).
+- El array "reproduction" DEBE empezar con los pasos de preparación cuando apliquen, por ejemplo
+  "Paso 1: Preparar Burp Suite y el navegador" y "Paso 2: Crear las dos cuentas de prueba (A y B)",
+  para que el reporte PDF se entienda por sí solo. Después van los pasos de explotación y uno
+  final de verificación del impacto.
+- El campo "guide" es markdown con: "## Resumen" (qué es el fallo y por qué importa), "##
+  Requisitos previos" (herramientas, versiones, cuentas, permisos), "## Preparación del entorno"
+  (Burp, certificado, perfiles/cuentas), "## Cómo se demuestra el fallo" (visión general de la
+  cadena), "## Qué NO hacer" (sin DoS, sin tocar datos de terceros, respetar rate limits,
+  reglas/scope) y "## Errores comunes" (si no ves X, revisa Y).
+- "verification": cómo repetir desde cero y confirmar que el fallo es real (sesión limpia,
+  respuesta literal, marca de tiempo, descartar estado previo).
+- "tips": consejos concretos para que triage lo acepte (impacto de negocio, capturas
+  imprescindibles, datos mínimos, qué adjuntar).
+- No inventes vulnerabilidades ni datos que no estén en el hallazgo.
+
+Devuelve SOLO JSON válido con este esquema exacto:
+{"guide": "markdown muy detallado",
+ "reproduction": [{"title": "Paso N: ...", "detail": "1) ...\\n2) ...", "command": "...", "screenshot": "..."}],
+ "screenshot_checklist": ["captura imprescindible 1", "captura imprescindible 2"],
+ "verification": "markdown ...",
+ "tips": "markdown ..."}"""
+
+FOLLOWUP_SYSTEM = """Eres un hunter senior de bug bounty. Ya se ejecutó una primera ronda de
+reconocimiento dentro del scope y se han descubierto NUEVOS ACTIVOS in-scope. Genera hasta %d
+pasos ADICIONALES para explotar esa nueva superficie (sondeo HTTP, crawling, análisis JS,
+plantillas nuclei, fuzzing de rutas, verificación dirigida...).
+Reglas:
+- Solo puedes usar herramientas de la lista permitida.
+- Solo activos in-scope; jamás los excluidos.
+- No repitas comandos ya ejecutados.
+- Comandos no interactivos, sin pipes, redirecciones ni sudo.
+- Respeta rate limits razonables.
+Devuelve SOLO JSON:
+{"steps": [{"phase": "recon|discovery|js|scan|vuln", "title": "...", "tool": "...",
+"command": "comando completo no interactivo", "target": "host objetivo", "purpose": "..."}]}
+Si no merece la pena continuar, devuelve {"steps": []}.""" % FOLLOWUP_MAX_STEPS
+
+TRIAGE_SYSTEM = """Eres un hunter de bug bounty top-100. Has recibido el scope de un programa y las
+salidas del reconocimiento automático. Tu trabajo NO es repetir lo que dice el escáner: es hacer
+el TRIAJE DE SUPERFICIE que hace un profesional — identificar dónde es más probable encontrar
+vulnerabilidades de lógica/control de acceso bien pagadas y proponer HIPÓTESIS DE ATAQUE manuales.
+Prioriza: IDOR/BOLA, fallos de autorización, activos internos/staging expuestos, secretos en JS,
+parámetros de destino (SSRF/redirect), subdomain takeover, race conditions y flujos de dinero.
+Descarta el ruido de escáner ya cubierto por los findings automáticos.
+Cada hipótesis lleva un checklist accionable con comandos exactos (curl, dig, ffuf…) sobre hosts
+IN-SCOPE reales, usando dos cuentas de prueba cuando aplique. Si se adjunta una BASE DE
+CONOCIMIENTO (arsenal + técnicas de caza hunt-*), apóyate en ella para decidir qué técnica probar
+y qué herramienta nombrar en cada comando del checklist. Máximo 8 hipótesis, ordenadas por
+prioridad. Escribe en ESPAÑOL. Devuelve SOLO JSON:
+{"hypotheses": [{"title": "...", "asset": "host/URL", "category": "idor|auth|logic|ssrf|takeover|race|secrets|info",
+"priority": "high|medium|low", "rationale": "por qué merece investigación manual",
+"checklist": [{"title": "...", "detail": "qué hacer y qué observar", "command": "comando exacto o vacío"}]}]}"""
+
+
+def _knowledge_context(max_tools_per_group: int = 6, max_skills: int = 70) -> str:
+    """Bounded community catalog (arsenal + hunt techniques) to inform AI reasoning.
+
+    Only enriches the model's reasoning; the executor still runs only registry
+    tools validated against scope.
+    """
+    brief = resources_data.knowledge_brief(
+        max_tools_per_group=max_tools_per_group, max_skills=max_skills)
+    return f"\n{brief}\n" if brief else ""
+
+
+def _project_ctx(project: dict) -> str:
+    return json.dumps({
+        "program": project["name"],
+        "platform": project["platform"],
+        "in_scope": project["in_scope"],
+        "out_of_scope": project["out_scope"],
+        "rules": project.get("rules", ""),
+    }, ensure_ascii=False, indent=1)
+
+
+def _constraints_block(project: dict) -> str:
+    """Platform participation rules + program rules, formatted for a prompt.
+
+    Returns '' when there is nothing configured, or the block plus two newlines so
+    it can be dropped straight into a user prompt.
+    """
+    try:
+        text = llm.program_constraints_text(project)
+    except Exception:  # noqa: BLE001
+        text = ""
+    return (text + "\n\n") if text else ""
+
+
+async def build_plan(project: dict, phases: list, objective: str) -> tuple:
+    """Returns (steps, source). Falls back to built-in methodology without LLM."""
+    if llm.is_configured():
+        try:
+            user = (
+                f"SCOPE DEL PROGRAMA:\n{_project_ctx(project)}\n\n"
+                f"{_constraints_block(project)}"
+                f"Fases solicitadas: {', '.join(phases)}\n"
+                f"Objetivo del investigador: {objective or 'Encontrar vulnerabilidades reportables'}\n"
+                f"Herramientas disponibles en este sistema: {', '.join(tools.installed_names()) or 'NINGUNA (modo manual: genera igualmente los comandos)'}\n"
+                f"Herramientas permitidas (registro completo): {', '.join(tools.TOOLS.keys())}\n"
+                f"{_knowledge_context()}"
+            )
+            data = await llm.chat_json(PLAN_SYSTEM, user, num_ctx=16384)
+            steps = data.get("steps", data if isinstance(data, list) else [])
+            cleaned = []
+            for st in steps[:MAX_STEPS]:
+                if st.get("tool") in tools.TOOLS and st.get("command"):
+                    cleaned.append({
+                        "phase": st.get("phase", "scan"),
+                        "title": st.get("title", st["tool"]),
+                        "tool": st["tool"],
+                        "command": tools.localize_command(str(st["command"]).strip(), st["tool"]),
+                        "target": st.get("target", ""),
+                        "purpose": st.get("purpose", ""),
+                    })
+            if cleaned:
+                return cleaned, "ai"
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+    return tools.builtin_plan(project, phases), "builtin"
+
+
+async def execute_step(step: dict, project: dict, settings: dict):
+    """Hybrid execution: run if possible, otherwise produce a manual guide."""
+    tool = step["tool"]
+    if tool not in tools.TOOLS:
+        db.update("steps", step["id"], {"status": "blocked", "output": "Herramienta no permitida por el registro."})
+        return
+    accepted_bins = set(tools.candidates(tool)) | {tool}
+    try:
+        argv = shlex.split(step["command"])
+    except ValueError as e:
+        db.update("steps", step["id"], {"status": "blocked", "output": f"Comando no parseable: {e}"})
+        return
+    first = argv[0].replace("\\", "/").split("/")[-1] if argv else ""
+    if first not in accepted_bins:
+        db.update("steps", step["id"], {"status": "blocked", "output": "El comando no empieza por la herramienta declarada."})
+        return
+    verdict = scope.validate_command(argv, project)
+    if not verdict["allowed"]:
+        db.update("steps", step["id"], {
+            "status": "blocked",
+            "output": "BLOQUEADO POR SCOPE: " + verdict["reason"],
+            "finished_at": db.now(),
+        })
+        return
+    _, binary = tools.resolve_binary(tool)
+    if binary and settings.get("auto_execute", True):
+        argv[0] = binary  # run the resolved executable (e.g. httpx-toolkit on Kali)
+        db.update("steps", step["id"], {"status": "running"})
+        timeout = int(settings.get("command_timeout", 300))
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+            )
+            try:
+                stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+            except asyncio.TimeoutError:
+                proc.kill()
+                db.update("steps", step["id"], {
+                    "status": "error", "output": f"Timeout tras {timeout}s. Ejecútalo manualmente.",
+                    "guide": tools.manual_guide(step), "finished_at": db.now(),
+                })
+                return
+            text = stdout.decode(errors="replace")[:MAX_OUTPUT]
+            db.update("steps", step["id"], {
+                "status": "done" if proc.returncode == 0 else "error",
+                "output": text or "(sin salida)",
+                "exit_code": proc.returncode,
+                "finished_at": db.now(),
+            })
+        except Exception as e:  # noqa: BLE001
+            db.update("steps", step["id"], {
+                "status": "manual", "output": f"No se pudo ejecutar: {e}",
+                "guide": tools.manual_guide(step), "finished_at": db.now(),
+            })
+    else:
+        db.update("steps", step["id"], {
+            "status": "manual",
+            "guide": tools.manual_guide(step),
+            "output": "",
+            "finished_at": db.now(),
+        })
+
+
+async def analyze_scan(scan_id: str):
+    scan = db.get("scans", scan_id)
+    project = db.row_out(db.get("projects", scan["project_id"]))
+    steps = db.query("SELECT * FROM steps WHERE scan_id = ? ORDER BY idx", (scan_id,))
+    outputs = []
+    for st in steps:
+        if st["output"] and st["status"] in ("done", "error", "manual") and not st["output"].startswith("BLOQUEADO"):
+            outputs.append(f"### PASO: {st['title']}\nCOMANDO: {st['command']}\nSALIDA:\n{st['output'][:5000]}")
+    if not outputs:
+        db.update("scans", scan_id, {
+            "status": "awaiting_manual",
+            "summary": "No hay salidas que analizar. Ejecuta los pasos manuales y pega sus resultados.",
+            "finished_at": db.now(),
+        })
+        return
+    if not llm.is_configured():
+        findings = _fallback_findings(project, steps)
+        summary = ("Análisis heurístico (sin IA configurada). Configura un proveedor de IA en "
+                   "Ajustes para un análisis inteligente completo.")
+        _save_findings(project, scan_id, findings, summary)
+        db.update("scans", scan_id, {"status": "completed", "summary": summary, "finished_at": db.now()})
+        await _auto_triage(project, scan_id)
+        return
+    db.update("scans", scan_id, {"status": "analyzing"})
+    user = (
+        f"SCOPE:\n{_project_ctx(project)}\n\n"
+        f"{_constraints_block(project)}"
+        f"{_knowledge_context()}\n"
+        f"SALIDAS DE HERRAMIENTAS ({len(outputs)} pasos):\n\n" + "\n\n---\n\n".join(outputs)
+    )
+    try:
+        data = await llm.chat_json(ANALYZE_SYSTEM, user, max_tokens=6000, num_ctx=16384)
+        findings = data.get("findings", [])
+        summary = data.get("summary", "")
+        _save_findings(project, scan_id, findings, summary)
+        db.update("scans", scan_id, {"status": "completed", "summary": summary, "finished_at": db.now()})
+        await _auto_triage(project, scan_id)
+    except Exception as e:  # noqa: BLE001
+        db.update("scans", scan_id, {
+            "status": "error", "error": f"Error analizando con IA: {e}", "finished_at": db.now(),
+        })
+
+
+async def _auto_triage(project: dict, scan_id: str):
+    """Best-effort professional triage after every analysis — never breaks the scan."""
+    try:
+        await run_triage(project, scan_id)
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+
+
+def _fallback_findings(project: dict, steps: list) -> list:
+    """Without LLM: parse nuclei JSON-lines output into findings."""
+    findings = []
+    for st in steps:
+        if st["tool"] not in ("nuclei", "nuclei-tokens") or not st["output"]:
+            continue
+        for line in st["output"].splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                item = json.loads(line)
+            except ValueError:
+                continue
+            info = item.get("info", {})
+            findings.append({
+                "title": info.get("name", item.get("template-id", "Hallazgo nuclei")),
+                "severity": info.get("severity", "info"),
+                "cvss": (info.get("classification") or {}).get("cvss-score"),
+                "cwe": ((info.get("classification") or {}).get("cwe-id") or [""])[0]
+                        if isinstance((info.get("classification") or {}).get("cwe-id"), list)
+                        else (info.get("classification") or {}).get("cwe-id", ""),
+                "asset": item.get("matched-at", st["target"]),
+                "vuln_type": item.get("template-id", ""),
+                "description": info.get("description", ""),
+                "impact": info.get("impact", ""),
+                "remediation": info.get("remediation", ""),
+                "reproduction": [{"title": "Reejecutar plantilla nuclei", "detail": "Verifica el hallazgo con la plantilla que lo detectó.",
+                                  "command": f"nuclei -u {item.get('matched-at', st['target'])} -t {item.get('template-path', item.get('template-id', ''))}"}],
+                "evidence": line[:2000],
+            })
+    return findings
+
+
+def _save_findings(project: dict, scan_id: str, findings: list, summary: str):
+    for f in findings:
+        sev = str(f.get("severity", "info")).lower()
+        if sev not in ("critical", "high", "medium", "low", "info"):
+            sev = "info"
+        dup = methodology.dup_heuristic({**f, "severity": sev, "source": "ai"}, project)
+        advice = methodology.submission_advice({**f, **dup, "severity": sev}, project)
+        db.insert("findings", {
+            "project_id": project["id"],
+            "scan_id": scan_id,
+            "title": f.get("title", "Hallazgo sin título"),
+            "severity": sev,
+            "cvss": f.get("cvss"),
+            "cvss_vector": str(f.get("cvss_vector") or ""),
+            "cwe": str(f.get("cwe") or ""),
+            "asset": f.get("asset", ""),
+            "vuln_type": f.get("vuln_type", ""),
+            "description": f.get("description", ""),
+            "impact": f.get("impact", ""),
+            "remediation": f.get("remediation", ""),
+            "reproduction": f.get("reproduction", []),
+            "evidence": f.get("evidence", ""),
+            "status": "draft",
+            "source": "ai",
+            **dup,
+            **advice,
+        })
+
+
+URL_IN_OUTPUT_RE = re.compile(r"https?://[^\s\"'<>)\]]+", re.I)
+HOST_IN_OUTPUT_RE = re.compile(
+    r"(?<![\w@.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?![\w.-])", re.I)
+
+
+def _step_hosts(step: dict) -> set:
+    """Hosts a step already targets (from its target field and its command)."""
+    hosts = set()
+    target = (step.get("target") or "").strip()
+    if target:
+        host = scope.host_of(target)
+        if host:
+            hosts.add(host.lower())
+    try:
+        argv = shlex.split(step.get("command") or "")
+    except ValueError:
+        argv = []
+    if argv:
+        hosts.update(h.lower() for h in scope.extract_hosts_from_argv(argv) if h)
+    return hosts
+
+
+def _is_hostname(value: str) -> bool:
+    if scope.DOMAIN_RE.match(value):
+        return True
+    try:
+        ipaddress.ip_address(value)
+        return True
+    except ValueError:
+        return False
+
+
+def discover_new_hosts(steps: list, project: dict) -> list:
+    """In-scope hosts that appear in tool outputs and were not targeted yet."""
+    known = set()
+    for step in steps:
+        known.update(_step_hosts(step))
+    found, seen = [], set()
+    for step in steps:
+        output = step.get("output") or ""
+        if not output or output.startswith("BLOQUEADO"):
+            continue
+        candidates = []
+        for match in URL_IN_OUTPUT_RE.finditer(output):
+            host = scope.host_of(match.group(0))
+            if host:
+                candidates.append(host)
+        for match in HOST_IN_OUTPUT_RE.finditer(output):
+            candidates.append(match.group(0).lower().rstrip("."))
+        for raw in candidates:
+            host = raw.lower().rstrip(".")
+            if not host or host in known or host in seen or not _is_hostname(host):
+                continue
+            verdict = scope.check_target(host, project.get("in_scope", []), project.get("out_scope", []))
+            if not verdict["allowed"]:
+                continue
+            seen.add(host)
+            found.append(host)
+            if len(found) >= FOLLOWUP_MAX_HOSTS:
+                return found
+    return found
+
+
+def _deterministic_followup(project: dict, phases: list, new_hosts: list,
+                            existing_commands: set) -> list:
+    """Rule-based second wave over newly discovered in-scope hosts."""
+    steps, seen = [], set(existing_commands)
+
+    def add(phase: str, tool: str, host: str):
+        meta = tools.TOOLS.get(tool)
+        if not meta or len(steps) >= FOLLOWUP_MAX_STEPS:
+            return
+        command = tools.localize_command(
+            tools.resolve_paths(meta["template"]).format(domain=host), tool)
+        if command in seen:
+            return
+        seen.add(command)
+        steps.append({
+            "phase": phase,
+            "title": f"{tool} → {host}",
+            "tool": tool,
+            "command": command,
+            "target": host,
+            "purpose": f"Ampliar reconocimiento sobre el activo descubierto {host}: {meta['purpose']}",
+        })
+
+    if "discovery" in phases:
+        for host in new_hosts[:6]:
+            add("discovery", "httpx", host)
+    if "scan" in phases:
+        for host in new_hosts[:8]:
+            add("scan", "nuclei", host)
+    if "js" in phases:
+        for host in new_hosts[:2]:
+            add("js", "katana-js", host)
+    if "vuln" in phases:
+        for host in new_hosts[:2]:
+            add("vuln", "dalfox", host)
+    return steps[:FOLLOWUP_MAX_STEPS]
+
+
+async def build_followup_plan(project: dict, phases: list, objective: str,
+                              steps: list, new_hosts: list) -> list:
+    """Next wave of steps over discovered assets (AI-planned with deterministic fallback)."""
+    existing = {(st.get("command") or "").strip() for st in steps if st.get("command")}
+    if llm.is_configured():
+        try:
+            recent = []
+            for st in steps:
+                output = st.get("output") or ""
+                if output and not output.startswith("BLOQUEADO"):
+                    recent.append(
+                        f"### {st['title']}\nCOMANDO: {st['command']}\nSALIDA:\n{output[:1500]}")
+            user = (
+                f"SCOPE:\n{_project_ctx(project)}\n\n"
+                f"{_constraints_block(project)}"
+                f"Fases solicitadas: {', '.join(phases)}\n"
+                f"Objetivo: {objective or 'Encontrar vulnerabilidades reportables'}\n"
+                f"NUEVOS ACTIVOS IN-SCOPE DESCUBIERTOS: {', '.join(new_hosts)}\n"
+                f"Herramientas disponibles: {', '.join(tools.installed_names()) or 'NINGUNA (modo manual)'}\n"
+                f"Herramientas permitidas: {', '.join(tools.TOOLS.keys())}\n"
+                f"{_knowledge_context()}"
+                f"COMANDOS YA EJECUTADOS (no repetir):\n" + "\n".join(sorted(existing)) + "\n\n"
+                f"SALIDAS RECIENTES (resumen):\n" + "\n\n---\n\n".join(recent[-8:])
+            )
+            data = await llm.chat_json(FOLLOWUP_SYSTEM, user, max_tokens=4000, num_ctx=16384)
+            cleaned, seen = [], set(existing)
+            for st in (data.get("steps") or [])[:FOLLOWUP_MAX_STEPS]:
+                tool = st.get("tool")
+                command = str(st.get("command") or "").strip()
+                if tool not in tools.TOOLS or not command or command in seen:
+                    continue
+                try:
+                    argv = shlex.split(command)
+                except ValueError:
+                    continue
+                first = argv[0].replace("\\", "/").split("/")[-1] if argv else ""
+                if first not in set(tools.candidates(tool)) | {tool}:
+                    continue
+                if not scope.validate_command(argv, project)["allowed"]:
+                    continue
+                seen.add(command)
+                cleaned.append({
+                    "phase": st.get("phase", "scan"),
+                    "title": st.get("title", tool),
+                    "tool": tool,
+                    "command": tools.localize_command(command, tool),
+                    "target": st.get("target", ""),
+                    "purpose": st.get("purpose", ""),
+                })
+            if cleaned:
+                return cleaned
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+    return _deterministic_followup(project, phases, new_hosts, existing)
+
+
+async def run_scan(scan_id: str):
+    scan = db.get("scans", scan_id)
+    project = db.row_out(db.get("projects", scan["project_id"]))
+    settings = llm.get_settings()
+    phases = json.loads(scan["phases"])
+    try:
+        db.update("scans", scan_id, {"status": "planning"})
+        plan, source = await build_plan(project, phases, scan["objective"])
+        db.update("scans", scan_id, {"status": "running", "plan_source": source})
+        next_idx = 0
+
+        async def run_batch(batch: list):
+            nonlocal next_idx
+            for step in batch:
+                row = db.insert("steps", {**step, "scan_id": scan_id, "idx": next_idx,
+                                          "status": "pending"})
+                next_idx += 1
+                await execute_step(row, project, settings)
+
+        await run_batch(plan)
+        # Adaptive waves: pivot onto in-scope hosts discovered by recon outputs.
+        for _ in range(MAX_FOLLOWUP_ROUNDS):
+            current = db.query("SELECT * FROM steps WHERE scan_id = ? ORDER BY idx", (scan_id,))
+            new_hosts = discover_new_hosts(current, project)
+            if not new_hosts:
+                break
+            followup = await build_followup_plan(
+                project, phases, scan["objective"], current, new_hosts)
+            if not followup:
+                break
+            await run_batch(followup)
+        await analyze_scan(scan_id)
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        db.update("scans", scan_id, {"status": "error", "error": str(e)[:500], "finished_at": db.now()})
+
+
+def default_screenshot_hint(finding: dict, step: dict, index: int) -> str:
+    """Deterministic camera instruction when the guide was not written by the LLM."""
+    asset = finding.get("asset") or "el activo afectado"
+    title = (step.get("title") if isinstance(step, dict) else "") or f"paso {index}"
+    command = (step.get("command") if isinstance(step, dict) else "") or ""
+    if command:
+        return (f"Captura de la terminal con el comando visible y la salida que demuestra «{title}» "
+                f"(incluye la URL/{asset} en pantalla). Si el fallo se ve en el navegador, captura "
+                f"también la barra de direcciones con el payload y la respuesta/resultado visible.")
+    return (f"Captura de pantalla de «{asset}» durante «{title}»: debe verse la URL completa, la "
+            f"entrada o payload usado y el resultado que confirma el fallo (sin datos personales "
+            f"de terceros). Si usas DevTools, incluye la petición y la respuesta.")
+
+
+def _as_text(value) -> str:
+    """Coerce LLM output (str, list, dict, None) into readable markdown text.
+
+    Small/local models often return lists or objects where the prompt asked for a
+    string (e.g. ``tips: ["...", "..."]``); this keeps the guide generation robust.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (list, tuple)):
+        lines = []
+        for item in value:
+            if isinstance(item, (dict, list, tuple)):
+                txt = _as_text(item)
+            else:
+                txt = "" if item is None else str(item)
+            for ln in txt.splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                if ln.startswith(("-", "*", "#", "`", "|")) or ln[:2].rstrip(".").isdigit():
+                    lines.append(ln)
+                else:
+                    lines.append(f"- {ln}")
+        return "\n".join(lines)
+    if isinstance(value, dict):
+        return "\n".join(
+            f"- {k}: {_as_text(v)}" for k, v in value.items() if v not in (None, "", [], {})
+        )
+    return str(value)
+
+
+def _enrich_reproduction(finding: dict, reproduction) -> list:
+    """Ensure every reproduction step carries an explicit screenshot instruction."""
+    if isinstance(reproduction, dict):
+        reproduction = [reproduction]
+    out = []
+    for i, step in enumerate(reproduction or [], 1):
+        if isinstance(step, str):
+            step = {"title": f"Paso {i}", "detail": step, "command": ""}
+        if not isinstance(step, dict):
+            continue
+        step = dict(step)
+        for key in ("title", "detail", "command", "screenshot"):
+            if key in step and not isinstance(step[key], str):
+                step[key] = _as_text(step[key])
+        if not (step.get("screenshot") or "").strip():
+            step["screenshot"] = default_screenshot_hint(finding, step, i)
+        if not (step.get("title") or "").strip():
+            step["title"] = f"Paso {i}"
+        out.append(step)
+    return out
+
+
+def _screenshot_checklist(finding: dict, reproduction: list, extra=None) -> list:
+    """List of must-have screenshots for the finding (AI list or derived from steps)."""
+    items = []
+    if isinstance(extra, str):
+        extra = [extra]
+    for item in extra or []:
+        text = _as_text(item).strip()
+        if text and text not in items:
+            items.append(text)
+    if not items:
+        for i, step in enumerate(reproduction, 1):
+            text = _as_text(step.get("screenshot")).strip()
+            if text and text not in items:
+                items.append(text)
+    return items[:12]
+
+
+def _guide_markdown(finding: dict, body: str, reproduction: list, checklist: list,
+                    verification: str = "", tips: str = "") -> str:
+    body, verification, tips = _as_text(body), _as_text(verification), _as_text(tips)
+    parts = [body]
+    if checklist:
+        parts.append("\n**📸 Capturas que debes tomar (y adjuntar al hallazgo):**\n" +
+                     "\n".join(f"- [ ] {item}" for item in checklist))
+    if verification:
+        parts.append("\n**Cómo verificar el impacto:**\n" + verification)
+    if tips:
+        parts.append("\n**Consejos para el triage:**\n" + tips)
+    return "\n".join(p for p in parts if p)
+
+
+WEB_HINT_TERMS = (
+    "xss", "sqli", "sql injection", "ssrf", "csrf", "idor", "bola", "bfla", "redirect",
+    "auth", "api", "rce", "lfi", "ssti", "xxe", "cors", "jwt", "session", "upload",
+    "race", "logic", "privilege", "account", "business", "web", "http",
+)
+TWO_ACCOUNT_TERMS = (
+    "idor", "bola", "bfla", "auth", "privilege", "account", "csrf", "race",
+    "logic", "business", "access", "rol", "permiso",
+)
+CODE_HINT_TERMS = (
+    "github.com", "gitlab.com", "repositorio", "repository", "hardcoded", "hard-coded",
+    "credencial", "credential", "secreto", "secret", "código fuente", "source code",
+    "config_ejemplo", "clave de api", "api key",
+)
+
+
+def _finding_blob(finding: dict) -> str:
+    return f"{finding.get('title') or ''} {finding.get('vuln_type') or ''}".lower()
+
+
+def _is_code_finding(finding: dict) -> bool:
+    asset = str(finding.get("asset") or "").lower()
+    blob = _finding_blob(finding)
+    return any(t in asset for t in ("github.com", "gitlab.com", "bitbucket.org")) or any(
+        t in blob for t in CODE_HINT_TERMS)
+
+
+def _is_web_finding(finding: dict) -> bool:
+    if _is_code_finding(finding):
+        return False
+    asset = str(finding.get("asset") or "").lower()
+    return asset.startswith(("http://", "https://")) or any(
+        t in _finding_blob(finding) for t in WEB_HINT_TERMS)
+
+
+def _needs_two_accounts(finding: dict) -> bool:
+    if _is_code_finding(finding):
+        return False
+    return any(t in _finding_blob(finding) for t in TWO_ACCOUNT_TERMS)
+
+
+def _setup_steps(finding: dict) -> list:
+    """Generic, detailed prep steps (Burp Suite and two test accounts) for web findings."""
+    steps = []
+    if _is_web_finding(finding):
+        asset = finding.get("asset") or "el objetivo"
+        steps.append({
+            "title": "Preparar Burp Suite y el navegador",
+            "detail": (
+                "1) Abre Burp Suite Community/Pro y crea un proyecto temporal.\n"
+                "2) Ve a Proxy > Proxy settings (o Options) y confirma que el listener escucha en "
+                "127.0.0.1:8080 (pulsa Add si no existe).\n"
+                "3) Configura el proxy HTTP/HTTPS del navegador en 127.0.0.1:8080 (con FoxyProxy u "
+                "otra extensión; activa el perfil solo mientras pruebes).\n"
+                "4) Instala el certificado CA de Burp: con el proxy activo visita http://burp, "
+                "descarga «CA Certificate» e impórtalo como autoridad de confianza (en Firefox: "
+                "Ajustes > Privacidad y seguridad > Certificados > Ver certificados > Autoridades "
+                "> Importar; en Chrome/Chromium: Configuración > Privacidad y seguridad > "
+                "Seguridad > Gestionar certificados > Entidades de certificación > Importar).\n"
+                "5) En Burp, pestaña Proxy > Intercept, deja «Intercept is off» para navegar con "
+                "normalidad y comprueba que las peticiones aparecen en Proxy > HTTP history.\n"
+                f"6) Navega a {asset} y confirma que ves tus peticiones en HTTP history."
+            ),
+            "command": "",
+            "screenshot": (
+                f"Captura de Burp Suite en Proxy > HTTP history con las peticiones a {asset} "
+                "(y otra de Proxy > Proxy settings mostrando el listener 127.0.0.1:8080). Debe "
+                "verse la URL del activo y que el proxy/certificado funcionan."
+            ),
+        })
+    if _needs_two_accounts(finding):
+        steps.append({
+            "title": "Crear dos cuentas de prueba (A atacante y B víctima)",
+            "detail": (
+                "1) Abre dos perfiles de navegador independientes (p. ej. dos perfiles de "
+                "Firefox/Chromium; también sirve una ventana normal y otra de incógnito) para no "
+                "mezclar cookies ni sesiones.\n"
+                "2) Configura el proxy de Burp (127.0.0.1:8080) y su certificado CA en ambos "
+                "perfiles.\n"
+                "3) Crea dos correos con alias (p. ej. tuusuario+cuentaA@tudominio y "
+                "tuusuario+cuentaB@tudominio) o usa dos buzones de prueba que controles.\n"
+                "4) En el perfil A regístrate como Cuenta A (atacante), verifica el email si lo "
+                "pide, inicia sesión, crea un recurso propio si aplica y anota su ID/URL.\n"
+                "5) En el perfil B regístrate como Cuenta B (víctima) con el otro email, verifica "
+                "e inicia sesión; crea un recurso propio y anota su ID/URL.\n"
+                "6) Apunta en un cuaderno: email, username, ID de usuario, cookies/token y perfil "
+                "de cada cuenta. No cierres ninguna de las dos sesiones.\n"
+                "7) Usa SOLO cuentas propias de prueba; nunca ataques cuentas de terceros."
+            ),
+            "command": "",
+            "screenshot": (
+                "Capturas de los dos perfiles con la sesión iniciada (cuenta A y cuenta B "
+                "visibles con su email/username e ID) y una captura que demuestre que las "
+                "sesiones son independientes (dos ventanas/perfiles a la vez). Deben distinguirse "
+                "A y B con tu marca de prueba; tapa los datos que no sean necesarios."
+            ),
+        })
+    return steps
+
+
+def _with_setup_steps(finding: dict, reproduction) -> list:
+    """Ensure web prep (Burp) / two-account instructions are present as first steps."""
+    if isinstance(reproduction, dict):
+        reproduction = [reproduction]
+    repro = [dict(s) if isinstance(s, dict) else s for s in (reproduction or [])]
+    blob = " ".join(
+        f"{s.get('title', '')} {s.get('detail', '')}" for s in repro if isinstance(s, dict)
+    ).lower()
+    setup = []
+    if _is_web_finding(finding):
+        has_burp = any(k in blob for k in (
+            "proxy settings", "certificado ca", "http history", "preparar burp",
+            "configurar burp", "instalar burp"))
+        if not has_burp:
+            setup += [s for s in _setup_steps(finding) if s["title"].startswith("Preparar")]
+    if _needs_two_accounts(finding):
+        has_accounts = ("cuenta a" in blob and "cuenta b" in blob) or "dos cuentas" in blob \
+            or "dos perfiles" in blob or "dos cuentas de prueba" in blob
+        if not has_accounts:
+            setup += [s for s in _setup_steps(finding) if s["title"].startswith("Crear dos")]
+    # When the finding has no real exploitation steps (or very few), inject the
+    # matching per-vulnerability playbook so the guide is "masticado" even offline.
+    non_setup = [s for s in repro if isinstance(s, dict) and (s.get("detail") or s.get("command"))]
+    if len(non_setup) < 2:
+        category = playbooks.detect_category(finding)
+        pb = playbooks.instantiate(category, finding) if category else []
+        if pb:
+            existing_titles = {(s.get("title") or "").strip().lower()
+                               for s in repro if isinstance(s, dict)}
+            pb = [s for s in pb if (s["title"].strip().lower() not in existing_titles)]
+            return setup + repro + pb
+    return setup + repro
+
+
+def _environment_help(finding: dict) -> list:
+    """Extra markdown hints for the deterministic fallback guide."""
+    lines = []
+    if _is_web_finding(finding):
+        lines += [
+            "", "**Preparación del entorno (Burp Suite):**", "",
+            "- Abre Burp Suite y confirma en Proxy > Proxy settings el listener 127.0.0.1:8080.",
+            "- Configura el proxy del navegador en 127.0.0.1:8080 (FoxyProxy o similar) e instala "
+            "el certificado CA visitando http://burp con el proxy activo.",
+            "- Deja Proxy > Intercept en «Intercept is off» y navega con normalidad; localiza la "
+            "petición en Proxy > HTTP history (usa el filtro por host/URL).",
+            "- Clic derecho sobre la petición > Send to Repeater (Ctrl+R). En la pestaña "
+            "Repeater cambia UN parámetro, pulsa Send (Ctrl+Enter) y compara Status code, Length "
+            "y el cuerpo de la respuesta con la petición original.",
+            "- Para probar varios valores, selecciona el parámetro y pulsa Ctrl+I (Send to "
+            "Intruder), elige Sniper/Battering ram, configura el payload y pulsa Start attack; "
+            "ordena por Status o Length para detectar anomalías.",
+            "- Usa Decoder para codificar/decodificar valores y, si el fallo es SSRF/ciego, Burp "
+            "Collaborator (copiar el subdominio, pegarlo en el parámetro y pulsar Poll now).",
+        ]
+    if _needs_two_accounts(finding):
+        lines += [
+            "", "**Cuentas de prueba (se necesitan dos):**", "",
+            "- Usa dos perfiles de navegador independientes (o una ventana normal y otra de "
+            "incógnito) con el proxy de Burp configurado en ambos.",
+            "- Regístrate con dos alias de correo propios (p. ej. tuusuario+cuentaA@tudominio y "
+            "tuusuario+cuentaB@tudominio), verifica el email si aplica e inicia sesión en cada uno.",
+            "- Cuenta A = atacante (crea el recurso/objeto propio y anota su ID). Cuenta B = "
+            "víctima (crea otro recurso y anota su ID).",
+            "- Con la sesión de la Cuenta A en Burp (HTTP history/Repeater) intenta acceder al "
+            "objeto de la Cuenta B cambiando el ID/parámetro. Alterna ventanas sin cerrar sesión.",
+        ]
+    return lines
+
+
+def _fallback_guide(finding: dict, project: dict = None) -> str:
+    """Deterministic Spanish reproduction guide when no LLM is configured."""
+    lines = [f"### {finding.get('title') or 'Hallazgo'}", ""]
+    if finding.get("asset"):
+        lines.append(f"**Activo afectado:** `{finding['asset']}`")
+    if finding.get("vuln_type"):
+        lines.append(f"**Tipo:** {finding['vuln_type']}")
+    if finding.get("description"):
+        lines += ["", "**Qué es y por qué ocurre:**", finding["description"]]
+    category = playbooks.detect_category(finding)
+    hint = resources_data.tools_hint(category) if category else ""
+    if hint:
+        lines += ["", "**🧰 " + hint + "**"]
+    lines += _environment_help(finding)
+    repro = finding.get("reproduction") or []
+    if isinstance(repro, str):
+        try:
+            repro = json.loads(repro)
+        except ValueError:
+            repro = []
+    repro = _enrich_reproduction(finding, _with_setup_steps(finding, repro))
+    if repro:
+        lines += ["", "**Pasos para recrearla:**", ""]
+        for i, step in enumerate(repro, 1):
+            title = step.get("title") or f"Paso {i}"
+            lines.append(f"**Paso {i} — {title}**")
+            if step.get("detail"):
+                lines.append(step["detail"])
+            if step.get("command"):
+                lines += ["", "```bash", step["command"], "```", ""]
+            if step.get("screenshot"):
+                lines.append(f"📸 **Captura que debes hacer:** {step['screenshot']}")
+            lines.append("")
+    checklist = _screenshot_checklist(finding, repro, finding.get("screenshot_checklist"))
+    if checklist:
+        lines += ["**📸 Capturas que debes tomar (y adjuntar al hallazgo):**", ""]
+        lines += [f"- [ ] {item}" for item in checklist]
+        lines.append("")
+    if finding.get("evidence"):
+        lines += ["", "**Evidencia a conservar:**", "", "```text",
+                  str(finding["evidence"])[:3000], "```"]
+    if finding.get("impact"):
+        lines += ["", "**Impacto si se confirma:**", finding["impact"]]
+    constraints = llm.program_constraints_text(project or {}) if project else ""
+    if constraints:
+        lines += ["", "**Reglas y requisitos de participación a respetar:**", "",
+                  "```text", constraints[:2500], "```"]
+    lines += [
+        "", "**Cómo confirmar que es real (sin dañar al objetivo):**", "",
+        "Repite los pasos desde una sesión limpia (idealmente en otro perfil de navegador), "
+        "guarda la respuesta HTTP literal (cabeceras incluidas), la marca de tiempo y la URL "
+        "exacta, y comprueba que el comportamiento se debe a tu entrada y no a un estado previo "
+        "de la cuenta. Compara la respuesta con la de tu propio recurso (Cuenta A) para demostrar "
+        "la diferencia.",
+        "", "**Errores comunes:**", "",
+        "- No ves tráfico en Burp: revisa que el proxy del navegador apunta a 127.0.0.1:8080 y que "
+        "el certificado CA de Burp está instalado (si hay avisos de certificado, las peticiones "
+        "HTTPS no se ven).",
+        "- La petición no aparece en HTTP history: activa temporalmente Intercept, recarga la "
+        "página y pulsa Forward; luego desactívalo.",
+        "- Repeater devuelve 401/403: la sesión caducó; vuelve a iniciar sesión y copia de nuevo "
+        "la cookie/token en la pestaña Repeater.",
+        "- Resultados distintos al repetir: comprueba que usas el mismo ID de objeto, la misma "
+        "cuenta y que no hay caché (recarga forzada o parámetro nuevo).",
+        "", "**Consejos para el triage:**", "",
+        "Trabaja solo con cuentas de prueba propias, respeta las reglas y rate limits del "
+        "programa y explica el impacto de negocio en una frase. Sube las capturas en la "
+        "sección «Evidencia visual» del hallazgo para que se incluyan en el PDF. Si no tienes "
+        "IA configurada, estos pasos salen de la evidencia guardada del hallazgo; configúrala "
+        "en Ajustes para obtener una guía redactada y ampliada por el modelo.",
+    ]
+    return "\n".join(lines)
+
+
+async def generate_guide(finding: dict) -> dict:
+    """(Re)generate a very detailed Spanish reproduction guide for a finding."""
+    project = None
+    if finding.get("project_id"):
+        prow = db.get("projects", finding["project_id"])
+        project = db.row_out(prow) if prow else None
+    if not llm.is_configured():
+        row = db.get("findings", finding["id"])
+        if not row:
+            return {"error": "Hallazgo no encontrado."}
+        repro = _enrich_reproduction(
+            finding, _with_setup_steps(finding, finding.get("reproduction") or []))
+        updated = db.update("findings", finding["id"], {
+            "guide": _fallback_guide({**finding, "reproduction": repro}, project),
+            "reproduction": repro,
+        })
+        return db.row_out(updated)
+    category = playbooks.detect_category(finding)
+    playbook_ref = playbooks.reference_text(category, finding) if category else ""
+    tools_hint = resources_data.tools_hint(category) if category else ""
+    user = json.dumps({
+        "programa": {k: (project or {}).get(k) for k in (
+            "name", "platform", "program_url", "description")} | {
+            "rules": str((project or {}).get("rules") or "")[:4000]},
+        "hallazgo": {k: finding.get(k) for k in (
+            "title", "severity", "cvss", "cvss_vector", "cwe", "asset", "vuln_type",
+            "description", "impact", "remediation", "evidence", "reproduction")},
+    }, ensure_ascii=False, indent=1)
+    if playbook_ref:
+        user += "\n\n" + playbook_ref
+    if tools_hint:
+        user += "\n\n" + tools_hint
+    constraints = llm.program_constraints_text(project or {})
+    if constraints:
+        user += "\n\n" + constraints
+    try:
+        data = await llm.chat_json(GUIDE_SYSTEM, user, max_tokens=6000, num_ctx=16384)
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        row = db.get("findings", finding["id"])
+        if not row:
+            return {"error": "Hallazgo no encontrado."}
+        repro = _enrich_reproduction(
+            finding, _with_setup_steps(finding, finding.get("reproduction") or []))
+        updated = db.update("findings", finding["id"], {
+            "guide": _fallback_guide({**finding, "reproduction": repro}, project),
+            "reproduction": repro,
+        })
+        return db.row_out(updated)
+    if not isinstance(data, dict):
+        data = {}
+    raw_repro = data.get("reproduction") or finding.get("reproduction") or []
+    reproduction = _enrich_reproduction(finding, _with_setup_steps(finding, raw_repro))
+    checklist = _screenshot_checklist(finding, reproduction, data.get("screenshot_checklist"))
+    guide = _guide_markdown(
+        finding, data.get("guide", ""), reproduction, checklist,
+        data.get("verification", ""), data.get("tips", ""))
+    if not guide.strip():
+        guide = _fallback_guide({**finding, "reproduction": reproduction}, project)
+    updated = db.update("findings", finding["id"], {
+        "guide": guide,
+        "reproduction": reproduction,
+    })
+    return db.row_out(updated)
+
+
+# --------------------------------------------------------------------------
+# Professional methodology: attack-hypothesis triage + duplicate evaluation
+# --------------------------------------------------------------------------
+
+def _collect_outputs(project_id: str, max_scans: int = 3) -> list:
+    scans = db.query("SELECT id FROM scans WHERE project_id = ? ORDER BY created_at DESC LIMIT ?",
+                     (project_id, max_scans))
+    steps = []
+    for sc in scans:
+        steps += db.query("SELECT * FROM steps WHERE scan_id = ? ORDER BY idx", (sc["id"],))
+    return [s for s in steps if s.get("output") and not s["output"].startswith("BLOQUEADO")]
+
+
+async def run_triage(project: dict, scan_id: str = None) -> dict:
+    """Generate attack hypotheses from all recon outputs (AI or heuristic)."""
+    steps = _collect_outputs(project["id"])
+    findings = db.query("SELECT title, severity, asset FROM findings WHERE project_id = ?", (project["id"],))
+    hyps, source = [], "heuristic"
+    if llm.is_configured() and steps:
+        outputs = "\n\n---\n\n".join(
+            f"### {s['title']}\nCOMANDO: {s['command']}\nSALIDA:\n{s['output'][:4000]}" for s in steps[:20])
+        user = (
+            f"SCOPE:\n{_project_ctx(project)}\n\n"
+            f"{_constraints_block(project)}"
+            f"{_knowledge_context()}\n"
+            f"HALLAZGOS YA GUARDADOS (no los repitas):\n{json.dumps(findings, ensure_ascii=False)}\n\n"
+            f"SALIDAS DEL RECONOCIMIENTO:\n{outputs}"
+        )
+        try:
+            data = await llm.chat_json(TRIAGE_SYSTEM, user, max_tokens=6000, num_ctx=16384)
+            hyps = data.get("hypotheses", [])
+            source = "ai"
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+    if not hyps:
+        hyps = methodology.heuristic_hypotheses(project, steps)
+        source = "heuristic"
+    existing = {h["title"].lower() for h in db.query(
+        "SELECT title FROM hypotheses WHERE project_id = ? AND status != 'discarded'", (project["id"],))}
+    created = 0
+    for h in hyps[:8]:
+        if not h.get("title") or h["title"].lower() in existing:
+            continue
+        checklist = [{"title": c.get("title", ""), "detail": c.get("detail", ""),
+                      "command": c.get("command", ""), "done": False}
+                     for c in h.get("checklist", [])]
+        db.insert("hypotheses", {
+            "project_id": project["id"], "scan_id": scan_id,
+            "title": h["title"], "asset": h.get("asset", ""),
+            "category": h.get("category", "logic"),
+            "priority": h.get("priority") if h.get("priority") in ("high", "medium", "low") else "medium",
+            "rationale": h.get("rationale", ""), "checklist": checklist,
+            "status": "open", "source": source,
+        })
+        created += 1
+    return {"created": created, "source": source}
+
+
+NARRATIVE_SYSTEM = """Eres un investigador de seguridad humano que redacta el resumen ejecutivo de
+su propio informe de vulnerabilidades para enviarlo a un programa de bug bounty. Escribes como
+una persona con experiencia, NO como una IA.
+
+VOZ Y ESTILO (crítico):
+- Prosa natural y variada, en primera persona ("durante la evaluación identifiqué…", "me centré
+  en…"). Frases de longitud desigual, como escribe un humano.
+- NADA de muletillas de IA: no uses "En conclusión", "Es importante destacar", "En resumen",
+  "cabe mencionar", "en el panorama actual", ni listas con viñetas en este resumen, ni emojis, ni
+  guiones largos (—). Nada de lenguaje grandilocuente ni relleno.
+- Concreto y técnico: menciona los activos, el tipo de fallo y el impacto de negocio real.
+  Sobrio y honesto; si el impacto es limitado, dilo sin exagerar.
+- 2 a 4 párrafos. Idioma: ESPAÑOL si language=es, INGLÉS si language=en.
+- No inventes hallazgos ni cifras que no estén en los datos. No firmes ni pongas fecha.
+
+Devuelve SOLO JSON: {"narrative": "los párrafos del resumen ejecutivo, separados por \\n\\n"}"""
+
+
+async def write_report_narrative(project: dict, findings: list, language: str = "en") -> str:
+    """A human-sounding executive-summary narrative for the PDF. '' if no LLM/failure."""
+    if not llm.is_configured() or not findings:
+        return ""
+    try:
+        compact = [{k: f.get(k) for k in ("title", "severity", "cvss", "cwe", "asset",
+                                          "vuln_type", "impact")} for f in findings[:30]]
+        user = json.dumps({
+            "language": language,
+            "programa": {"name": project.get("name"), "platform": project.get("platform")},
+            "num_findings": len(findings),
+            "findings": compact,
+        }, ensure_ascii=False, indent=1)
+        data = await llm.chat_json(NARRATIVE_SYSTEM, user, max_tokens=1200, num_ctx=8192)
+        text = (data.get("narrative") if isinstance(data, dict) else "") or ""
+        return str(text).strip()
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        return ""
+
+
+def _to_int(value, default: int) -> int:
+    try:
+        return int(round(float(value)))
+    except (TypeError, ValueError):
+        return int(default)
+
+
+async def evaluate_submission(finding: dict, project: dict) -> dict:
+    """Report-worthiness + payout estimate: heuristic baseline, refined by LLM if available."""
+    base = methodology.submission_advice(finding, project)
+    if llm.is_configured():
+        try:
+            user = json.dumps({
+                "programa": {k: project.get(k) for k in (
+                    "name", "platform", "description", "program_url", "rules")},
+                "tipo_programa": base["program_type"],
+                "hallazgo": {k: finding.get(k) for k in (
+                    "title", "severity", "cvss", "cvss_vector", "cwe", "asset", "vuln_type",
+                    "description", "impact", "evidence", "dup_risk", "dup_score")},
+                "prioridad_estimada": base["priority"],
+                "tabla_orientativa": base["payout_table"],
+                "evaluacion_base": {
+                    "report_worthy": base["report_worthy"],
+                    "asset_scope": base["asset_scope"],
+                    "notas": base["payout_notes"],
+                },
+            }, ensure_ascii=False, indent=1)
+            data = await llm.chat_json(methodology.SUBMIT_SYSTEM, user, max_tokens=1400)
+            if isinstance(data, dict):
+                worthy = data.get("report_worthy")
+                if worthy not in ("yes", "maybe", "no"):
+                    worthy = base["report_worthy"]
+                priority = data.get("priority")
+                if priority not in methodology.PRIORITY_ORDER:
+                    priority = base["priority"]
+                row = next((r for r in base["payout_table"] if r["priority"] == priority),
+                           base["payout_table"][-1])
+                allowed_min, allowed_max = int(row["min"]), int(row["max"])
+                lo = max(allowed_min, min(allowed_max, _to_int(data.get("payout_min"), allowed_min)))
+                hi = max(allowed_min, min(allowed_max, _to_int(data.get("payout_max"), allowed_max)))
+                if lo > hi:
+                    lo, hi = hi, lo
+                notes = _as_text(data.get("notes")).strip() or base["payout_notes"]
+                advice = _as_text(data.get("advice")).strip()
+                if advice:
+                    notes += "\n\n" + advice
+                if base.get("program_type") != "vdp":
+                    notes += (
+                        "\n\nCifras orientativas basadas en rangos públicos habituales; el pago "
+                        "real depende del programa, del impacto demostrado y del triage."
+                    )
+                base = {
+                    **base, "report_worthy": worthy, "priority": priority,
+                    "payout_min": lo, "payout_max": hi,
+                    "payout_currency": row.get("currency") or base["payout_currency"],
+                    "payout_notes": notes,
+                }
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+    # Safety: never upgrade an out-of-scope finding or rule-excluded info to "yes".
+    if base.get("asset_scope") == "out":
+        base["report_worthy"] = "no"
+    return db.row_out(db.update("findings", finding["id"], base))
+
+
+async def evaluate_dup(finding: dict, project: dict) -> dict:
+    """Duplicate-risk assessment: heuristic baseline, refined by LLM if available."""
+    base = methodology.dup_heuristic(finding, project)
+    if llm.is_configured():
+        try:
+            user = json.dumps({
+                "program": {"name": project["name"], "platform": project["platform"],
+                            "rules": project.get("rules", "")},
+                "finding": {k: finding.get(k) for k in (
+                    "title", "severity", "cvss", "asset", "vuln_type", "description", "source")},
+            }, ensure_ascii=False, indent=1)
+            data = await llm.chat_json(methodology.DUP_SYSTEM, user, max_tokens=1200)
+            score = max(0, min(100, int(data.get("score", base["dup_score"]))))
+            risk = data.get("risk")
+            if risk not in ("low", "medium", "high"):
+                risk = "high" if score >= 70 else ("medium" if score >= 40 else "low")
+            notes = (data.get("notes") or base["dup_notes"])
+            if data.get("advice"):
+                notes += "\n\nCómo diferenciarte: " + data["advice"]
+            base = {"dup_score": score, "dup_risk": risk, "dup_notes": notes}
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+    return db.row_out(db.update("findings", finding["id"], base))

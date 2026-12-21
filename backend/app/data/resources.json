@@ -1,0 +1,2846 @@
+{
+ "arsenal": {
+  "title": "Arsenal de herramientas (awesome-bugbounty-tools)",
+  "repo": "https://github.com/vavkamil/awesome-bugbounty-tools",
+  "author": "vavkamil y colaboradores",
+  "license": "CC0-1.0",
+  "tool_count": 415,
+  "categories": [
+   {
+    "category": "Recon",
+    "groups": [
+     {
+      "group": "Subdomain Enumeration",
+      "tools": [
+       {
+        "name": "Sublist3r",
+        "url": "https://github.com/aboul3la/Sublist3r",
+        "desc": "Fast subdomains enumeration tool for penetration testers"
+       },
+       {
+        "name": "Amass",
+        "url": "https://github.com/OWASP/Amass",
+        "desc": "In-depth Attack Surface Mapping and Asset Discovery"
+       },
+       {
+        "name": "massdns",
+        "url": "https://github.com/blechschmidt/massdns",
+        "desc": "A high-performance DNS stub resolver for bulk lookups and reconnaissance (subdomain enumeration)"
+       },
+       {
+        "name": "Findomain",
+        "url": "https://github.com/Findomain/Findomain",
+        "desc": "The fastest and cross-platform subdomain enumerator, do not waste your time."
+       },
+       {
+        "name": "Sudomy",
+        "url": "https://github.com/Screetsec/Sudomy",
+        "desc": "Sudomy is a subdomain enumeration tool to collect subdomains and analyzing domains performing automated reconnaissance (recon) for bug hunting / pentesting"
+       },
+       {
+        "name": "chaos-client",
+        "url": "https://github.com/projectdiscovery/chaos-client",
+        "desc": "Go client to communicate with Chaos DNS API."
+       },
+       {
+        "name": "domained",
+        "url": "https://github.com/TypeError/domained",
+        "desc": "Multi Tool Subdomain Enumeration"
+       },
+       {
+        "name": "bugcrowd-levelup-subdomain-enumeration",
+        "url": "https://github.com/appsecco/bugcrowd-levelup-subdomain-enumeration",
+        "desc": "This repository contains all the material from the talk \"Esoteric sub-domain enumeration techniques\" given at Bugcrowd LevelUp 2017 virtual conference"
+       },
+       {
+        "name": "shuffledns",
+        "url": "https://github.com/projectdiscovery/shuffledns",
+        "desc": "shuffleDNS is a wrapper around massdns written in go that allows you to enumerate valid subdomains using active bruteforce as well as resolve subdomains with wildcard handling and easy input-output…"
+       },
+       {
+        "name": "puredns",
+        "url": "https://github.com/d3mondev/puredns",
+        "desc": "Fast domain resolver and subdomain bruteforcing with accurate wildcard filtering with wildcard(*)"
+       },
+       {
+        "name": "censys-subdomain-finder",
+        "url": "https://github.com/christophetd/censys-subdomain-finder",
+        "desc": "Perform subdomain enumeration using the certificate transparency logs from Censys."
+       },
+       {
+        "name": "Turbolist3r",
+        "url": "https://github.com/fleetcaptain/Turbolist3r",
+        "desc": "Subdomain enumeration tool with analysis features for discovered domains"
+       },
+       {
+        "name": "censys-enumeration",
+        "url": "https://github.com/0xbharath/censys-enumeration",
+        "desc": "A script to extract subdomains/emails for a given domain using SSL/TLS certificate dataset on Censys"
+       },
+       {
+        "name": "tugarecon",
+        "url": "https://github.com/LordNeoStark/tugarecon",
+        "desc": "Fast subdomains enumeration tool for penetration testers."
+       },
+       {
+        "name": "Subra",
+        "url": "https://github.com/si9int/Subra",
+        "desc": "A Web-UI for subdomain enumeration (subfinder)"
+       },
+       {
+        "name": "Substr3am",
+        "url": "https://github.com/nexxai/Substr3am",
+        "desc": "Passive reconnaissance/enumeration of interesting targets by watching for SSL certificates being issued"
+       },
+       {
+        "name": "domain",
+        "url": "https://github.com/jhaddix/domain/",
+        "desc": "enumall.py Setup script for Regon-ng"
+       },
+       {
+        "name": "altdns",
+        "url": "https://github.com/infosec-au/altdns",
+        "desc": "Generates permutations, alterations and mutations of subdomains and then resolves them"
+       },
+       {
+        "name": "brutesubs",
+        "url": "https://github.com/anshumanbh/brutesubs",
+        "desc": "An automation framework for running multiple open sourced subdomain bruteforcing tools (in parallel) using your own wordlists via Docker Compose"
+       },
+       {
+        "name": "dns-parallel-prober",
+        "url": "https://github.com/lorenzog/dns-parallel-prober",
+        "desc": "his is a parallelised domain name prober to find as many subdomains of a given domain as fast as possible."
+       },
+       {
+        "name": "dnscan",
+        "url": "https://github.com/rbsec/dnscan",
+        "desc": "dnscan is a python wordlist-based DNS subdomain scanner."
+       },
+       {
+        "name": "knock",
+        "url": "https://github.com/guelfoweb/knock",
+        "desc": "Knockpy is a python tool designed to enumerate subdomains on a target domain through a wordlist."
+       },
+       {
+        "name": "hakrevdns",
+        "url": "https://github.com/hakluke/hakrevdns",
+        "desc": "Small, fast tool for performing reverse DNS lookups en masse."
+       },
+       {
+        "name": "dnsx",
+        "url": "https://github.com/projectdiscovery/dnsx",
+        "desc": "Dnsx is a fast and multi-purpose DNS toolkit allow to run multiple DNS queries of your choice with a list of user-supplied resolvers."
+       },
+       {
+        "name": "subfinder",
+        "url": "https://github.com/projectdiscovery/subfinder",
+        "desc": "Subfinder is a subdomain discovery tool that discovers valid subdomains for websites."
+       },
+       {
+        "name": "assetfinder",
+        "url": "https://github.com/tomnomnom/assetfinder",
+        "desc": "Find domains and subdomains related to a given domain"
+       },
+       {
+        "name": "crtndstry",
+        "url": "https://github.com/nahamsec/crtndstry",
+        "desc": "Yet another subdomain finder"
+       },
+       {
+        "name": "VHostScan",
+        "url": "https://github.com/codingo/VHostScan",
+        "desc": "A virtual host scanner that performs reverse lookups"
+       },
+       {
+        "name": "scilla",
+        "url": "https://github.com/edoardottt/scilla",
+        "desc": "Information Gathering tool - DNS / Subdomains / Ports / Directories enumeration"
+       },
+       {
+        "name": "sub3suite",
+        "url": "https://github.com/3nock/sub3suite",
+        "desc": "A research-grade suite of tools for subdomain enumeration, intelligence gathering and attack surface mapping."
+       },
+       {
+        "name": "cero",
+        "url": "https://github.com/glebarez/cero",
+        "desc": "Scrape domain names from SSL certificates of arbitrary hosts"
+       },
+       {
+        "name": "shosubgo",
+        "url": "https://github.com/incogbyte/shosubgo",
+        "desc": "Small tool to Grab subdomains using Shodan api"
+       },
+       {
+        "name": "haktrails",
+        "url": "https://github.com/hakluke/haktrails",
+        "desc": "Golang client for querying SecurityTrails API data"
+       },
+       {
+        "name": "bbot",
+        "url": "https://github.com/blacklanternsecurity/bbot",
+        "desc": "A recursive internet scanner for hackers"
+       },
+       {
+        "name": "crt.go",
+        "url": "https://github.com/TaurusOmar/crt.sh",
+        "desc": "This Go script simplifies the process of efficiently saving and analyzing subdomain output from the crt.sh website."
+       },
+       {
+        "name": "github-subdomains",
+        "url": "https://github.com/gwen001/github-subdomains",
+        "desc": "This Go tool performs searches on GitHub and parses the results to find subdomains of a given domain."
+       },
+       {
+        "name": "gitlab-subdomains",
+        "url": "https://github.com/gwen001/gitlab-subdomains",
+        "desc": "This Go tool performs searches on GitLab and parses the results to find subdomains of a given domain."
+       },
+       {
+        "name": "subdominator",
+        "url": "https://github.com/RevoltSecurities/Subdominator",
+        "desc": "Fast and powerfull to enumerate subdomains (50+ passive results )."
+       },
+       {
+        "name": "csprecon",
+        "url": "https://github.com/edoardottt/csprecon",
+        "desc": "Discover new target domains using Content Security Policy"
+       },
+       {
+        "name": "related-domains",
+        "url": "https://github.com/gwen001/related-domains",
+        "desc": "Find related domains of a given domain. this tool search for domains that have been registered by the same peoples/companies."
+       },
+       {
+        "name": "hakip2host",
+        "url": "https://github.com/hakluke/hakip2host",
+        "desc": "hakip2host takes a list of IP addresses via stdin, then does a series of checks to return associated domain names."
+       }
+      ]
+     },
+     {
+      "group": "Port Scanning",
+      "tools": [
+       {
+        "name": "masscan",
+        "url": "https://github.com/robertdavidgraham/masscan",
+        "desc": "TCP port scanner, spews SYN packets asynchronously, scanning entire Internet in under 5 minutes."
+       },
+       {
+        "name": "RustScan",
+        "url": "https://github.com/RustScan/RustScan",
+        "desc": "The Modern Port Scanner"
+       },
+       {
+        "name": "naabu",
+        "url": "https://github.com/projectdiscovery/naabu",
+        "desc": "A fast port scanner written in go with focus on reliability and simplicity."
+       },
+       {
+        "name": "nmap",
+        "url": "https://github.com/nmap/nmap",
+        "desc": "Nmap - the Network Mapper. Github mirror of official SVN repository."
+       },
+       {
+        "name": "sandmap",
+        "url": "https://github.com/trimstray/sandmap",
+        "desc": "Nmap on steroids. Simple CLI with the ability to run pure Nmap engine, 31 modules with 459 scan profiles."
+       },
+       {
+        "name": "ScanCannon",
+        "url": "https://github.com/johnnyxmas/ScanCannon",
+        "desc": "Combines the speed of masscan with the reliability and detailed enumeration of nmap"
+       },
+       {
+        "name": "nrich",
+        "url": "https://gitlab.com/shodan-public/nrich",
+        "desc": "A command-line tool to quickly analyze all IPs in a file and see which ones have open ports/ vulnerabilities."
+       },
+       {
+        "name": "NimScan",
+        "url": "https://github.com/elddy/NimScan/",
+        "desc": "Fast Port Scanner 🚀"
+       }
+      ]
+     },
+     {
+      "group": "Screenshots",
+      "tools": [
+       {
+        "name": "EyeWitness",
+        "url": "https://github.com/FortyNorthSecurity/EyeWitness",
+        "desc": "EyeWitness is designed to take screenshots of websites, provide some server header info, and identify default credentials if possible."
+       },
+       {
+        "name": "aquatone",
+        "url": "https://github.com/michenriksen/aquatone",
+        "desc": "Aquatone is a tool for visual inspection of websites across a large amount of hosts and is convenient for quickly gaining an overview of HTTP-based attack surface."
+       },
+       {
+        "name": "screenshoteer",
+        "url": "https://github.com/vladocar/screenshoteer",
+        "desc": "Make website screenshots and mobile emulations from the command line."
+       },
+       {
+        "name": "gowitness",
+        "url": "https://github.com/sensepost/gowitness",
+        "desc": "gowitness - a golang, web screenshot utility using Chrome Headless"
+       },
+       {
+        "name": "WitnessMe",
+        "url": "https://github.com/byt3bl33d3r/WitnessMe",
+        "desc": "Web Inventory tool, takes screenshots of webpages using Pyppeteer (headless Chrome/Chromium) and provides some extra bells & whistles to make life easier."
+       },
+       {
+        "name": "eyeballer",
+        "url": "https://github.com/BishopFox/eyeballer",
+        "desc": "Convolutional neural network for analyzing pentest screenshots"
+       },
+       {
+        "name": "scrying",
+        "url": "https://github.com/nccgroup/scrying",
+        "desc": "A tool for collecting RDP, web and VNC screenshots all in one place"
+       },
+       {
+        "name": "Depix",
+        "url": "https://github.com/beurtschipper/Depix",
+        "desc": "Recovers passwords from pixelized screenshots"
+       },
+       {
+        "name": "httpscreenshot",
+        "url": "https://github.com/breenmachine/httpscreenshot/",
+        "desc": "HTTPScreenshot is a tool for grabbing screenshots and HTML of large numbers of websites."
+       },
+       {
+        "name": "invisible-playwright",
+        "url": "https://github.com/feder-cr/invisible_playwright",
+        "desc": "Playwright wrapper for a stealth-patched Firefox 150 binary, useful for screenshotting and recon against targets with anti-bot detection (reCAPTCHA v3, FingerprintPro, Cloudflare)."
+       }
+      ]
+     },
+     {
+      "group": "Technologies",
+      "tools": [
+       {
+        "name": "webanalyze",
+        "url": "https://github.com/rverton/webanalyze",
+        "desc": "Port of Wappalyzer (uncovers technologies used on websites) to automate mass scanning."
+       },
+       {
+        "name": "python-builtwith",
+        "url": "https://github.com/claymation/python-builtwith",
+        "desc": "BuiltWith API client"
+       },
+       {
+        "name": "whatweb",
+        "url": "https://github.com/urbanadventurer/whatweb",
+        "desc": "Next generation web scanner"
+       },
+       {
+        "name": "retire.js",
+        "url": "https://github.com/RetireJS/retire.js",
+        "desc": "scanner detecting the use of JavaScript libraries with known vulnerabilities"
+       },
+       {
+        "name": "httpx",
+        "url": "https://github.com/projectdiscovery/httpx",
+        "desc": "httpx is a fast and multi-purpose HTTP toolkit allows to run multiple probers using retryablehttp library, it is designed to maintain the result reliability with increased threads."
+       },
+       {
+        "name": "fingerprintx",
+        "url": "https://github.com/praetorian-inc/fingerprintx",
+        "desc": "fingerprintx is a standalone utility for service discovery on open ports that works well with other popular bug bounty command line tools."
+       },
+       {
+        "name": "graphw00f",
+        "url": "https://github.com/dolevf/graphw00f",
+        "desc": "graphw00f is GraphQL Server Engine Fingerprinting utility for software security professionals looking to learn more about what technology is behind a given GraphQL endpoint."
+       },
+       {
+        "name": "wafw00f",
+        "url": "https://github.com/EnableSecurity/wafw00f",
+        "desc": "wafw00f allows one to identify and fingerprint Web Application Firewall (WAF) products protecting a website."
+       },
+       {
+        "name": "cdncheck",
+        "url": "https://github.com/projectdiscovery/cdncheck",
+        "desc": "cdncheck is a tool for identifying the technology associated with dns / ip network addresses."
+       },
+       {
+        "name": "tlsx",
+        "url": "https://github.com/projectdiscovery/tlsx",
+        "desc": "A fast and configurable TLS grabber focused on TLS based data collection and analysis."
+       },
+       {
+        "name": "MurMurHash",
+        "url": "https://github.com/Viralmaniar/MurMurHash",
+        "desc": "This little tool is to calculate a MurmurHash value of a favicon. This favicon hash can be used to look for similar websites on various search engines."
+       }
+      ]
+     },
+     {
+      "group": "Content Discovery",
+      "tools": [
+       {
+        "name": "gobuster",
+        "url": "https://github.com/OJ/gobuster",
+        "desc": "Directory/File, DNS and VHost busting tool written in Go"
+       },
+       {
+        "name": "recursebuster",
+        "url": "https://github.com/C-Sto/recursebuster",
+        "desc": "rapid content discovery tool for recursively querying webservers, handy in pentesting and web application assessments"
+       },
+       {
+        "name": "feroxbuster",
+        "url": "https://github.com/epi052/feroxbuster",
+        "desc": "A fast, simple, recursive content discovery tool written in Rust."
+       },
+       {
+        "name": "dirsearch",
+        "url": "https://github.com/maurosoria/dirsearch",
+        "desc": "Web path scanner"
+       },
+       {
+        "name": "dirsearch",
+        "url": "https://github.com/evilsocket/dirsearch",
+        "desc": "A Go implementation of dirsearch."
+       },
+       {
+        "name": "filebuster",
+        "url": "https://github.com/henshin/filebuster",
+        "desc": "An extremely fast and flexible web fuzzer"
+       },
+       {
+        "name": "dirstalk",
+        "url": "https://github.com/stefanoj3/dirstalk",
+        "desc": "Modern alternative to dirbuster/dirb"
+       },
+       {
+        "name": "dirbuster-ng",
+        "url": "https://github.com/digination/dirbuster-ng",
+        "desc": "dirbuster-ng is C CLI implementation of the Java dirbuster tool"
+       },
+       {
+        "name": "gospider",
+        "url": "https://github.com/jaeles-project/gospider",
+        "desc": "Gospider - Fast web spider written in Go"
+       },
+       {
+        "name": "hakrawler",
+        "url": "https://github.com/hakluke/hakrawler",
+        "desc": "Simple, fast web crawler designed for easy, quick discovery of endpoints and assets within a web application"
+       },
+       {
+        "name": "crawley",
+        "url": "https://github.com/s0rg/crawley",
+        "desc": "fast, feature-rich unix-way web scraper/crawler written in Golang."
+       },
+       {
+        "name": "katana",
+        "url": "https://github.com/projectdiscovery/katana",
+        "desc": "A next-generation crawling and spidering framework"
+       },
+       {
+        "name": "kiterunner",
+        "url": "https://github.com/assetnote/kiterunner",
+        "desc": "Fast API endpoint bruteforcer and content discovery tool for modern web applications."
+       },
+       {
+        "name": "vaf",
+        "url": "https://github.com/andreiverse/vaf",
+        "desc": "Vaf is a cross-platform very advanced and fast web fuzzer written in nim ."
+       },
+       {
+        "name": "uncover",
+        "url": "https://github.com/projectdiscovery/uncover",
+        "desc": "uncover is a go wrapper using APIs of well known search engines to quickly discover exposed hosts on the internet."
+       }
+      ]
+     },
+     {
+      "group": "Content Filtering",
+      "tools": [
+       {
+        "name": "Hacker-Scoper",
+        "url": "https://github.com/ItsIgnacioPortal/Hacker-Scoper",
+        "desc": "CLI tool for filtering a mixed list of targets (URLs/IPs) according to the bug-bounty program's scope. The scope can be supplied manually, or it can also be detected automatically by just giving hacker-scoper the name of the targeted company. Hacker-Scoper supports IPs, URLs, wildcards, CIDR ranges, Nmap octet ranges, and even full Regex scopes."
+       }
+      ]
+     },
+     {
+      "group": "Links",
+      "tools": [
+       {
+        "name": "LinkFinder",
+        "url": "https://github.com/GerbenJavado/LinkFinder",
+        "desc": "A python script that finds endpoints in JavaScript files"
+       },
+       {
+        "name": "JS-Scan",
+        "url": "https://github.com/zseano/JS-Scan",
+        "desc": "a .js scanner, built in php. designed to scrape urls and other info"
+       },
+       {
+        "name": "LinksDumper",
+        "url": "https://github.com/arbazkiraak/LinksDumper",
+        "desc": "Extract (links/possible endpoints) from responses & filter them via decoding/sorting"
+       },
+       {
+        "name": "GoLinkFinder",
+        "url": "https://github.com/0xsha/GoLinkFinder",
+        "desc": "A fast and minimal JS endpoint extractor"
+       },
+       {
+        "name": "BurpJSLinkFinder",
+        "url": "https://github.com/InitRoot/BurpJSLinkFinder",
+        "desc": "Burp Extension for a passive scanning JS files for endpoint links."
+       },
+       {
+        "name": "urlgrab",
+        "url": "https://github.com/IAmStoxe/urlgrab",
+        "desc": "A golang utility to spider through a website searching for additional links."
+       },
+       {
+        "name": "waybackurls",
+        "url": "https://github.com/tomnomnom/waybackurls",
+        "desc": "Fetch all the URLs that the Wayback Machine knows about for a domain"
+       },
+       {
+        "name": "gau",
+        "url": "https://github.com/lc/gau",
+        "desc": "Fetch known URLs from AlienVault's Open Threat Exchange, the Wayback Machine, and Common Crawl."
+       },
+       {
+        "name": "getJS",
+        "url": "https://github.com/003random/getJS",
+        "desc": "A tool to fastly get all javascript sources/files"
+       },
+       {
+        "name": "linx",
+        "url": "https://github.com/riza/linx",
+        "desc": "Reveals invisible links within JavaScript files"
+       },
+       {
+        "name": "waymore",
+        "url": "https://github.com/xnl-h4ck3r/waymore",
+        "desc": "Find way more from the Wayback Machine!"
+       },
+       {
+        "name": "xnLinkFinder",
+        "url": "https://github.com/xnl-h4ck3r/xnLinkFinder",
+        "desc": "A python tool used to discover endpoints, potential parameters, and a target specific wordlist for a given target"
+       },
+       {
+        "name": "URLFinder",
+        "url": "https://github.com/projectdiscovery/urlfinder",
+        "desc": "A high-speed tool for passively gathering URLs, optimized for efficient web asset discovery without active scanning."
+       },
+       {
+        "name": "github-endpoints",
+        "url": "https://github.com/gwen001/github-endpoints",
+        "desc": "This Go tool performs searches on GitHub and parses the results to find endpoints of a given domain."
+       },
+       {
+        "name": "jsleak",
+        "url": "https://github.com/byt3hx/jsleak",
+        "desc": "jsleak is a tool to find secret , paths or links in JavaScript files or source code."
+       },
+       {
+        "name": "jsfinder",
+        "url": "https://github.com/kacakb/jsfinder",
+        "desc": "A tool that scans web pages to find JavaScript file URLs linked in the HTML source code."
+       },
+       {
+        "name": "jsluice",
+        "url": "https://github.com/BishopFox/jsluice",
+        "desc": "This tool extracts URLs, paths, secrets, and other interesting bits from JavaScript files. Values are extracted based not just on how they look, but also based on how they are used."
+       }
+      ]
+     },
+     {
+      "group": "Parameters",
+      "tools": [
+       {
+        "name": "parameth",
+        "url": "https://github.com/maK-/parameth",
+        "desc": "This tool can be used to brute discover GET and POST parameters"
+       },
+       {
+        "name": "param-miner",
+        "url": "https://github.com/PortSwigger/param-miner",
+        "desc": "This extension identifies hidden, unlinked parameters. It's particularly useful for finding web alterx poisoning vulnerabilities."
+       },
+       {
+        "name": "ParamPamPam",
+        "url": "https://github.com/Bo0oM/ParamPamPam",
+        "desc": "This tool for brute discover GET and POST parameters."
+       },
+       {
+        "name": "Arjun",
+        "url": "https://github.com/s0md3v/Arjun",
+        "desc": "HTTP parameter discovery suite."
+       },
+       {
+        "name": "ParamSpider",
+        "url": "https://github.com/devanshbatham/ParamSpider",
+        "desc": "Mining parameters from dark corners of Web Archives."
+       },
+       {
+        "name": "x8",
+        "url": "https://github.com/Sh1Yo/x8",
+        "desc": "Hidden parameters discovery suite written in Rust."
+       }
+      ]
+     },
+     {
+      "group": "Fuzzing",
+      "tools": [
+       {
+        "name": "wfuzz",
+        "url": "https://github.com/xmendez/wfuzz",
+        "desc": "Web application fuzzer"
+       },
+       {
+        "name": "ffuf",
+        "url": "https://github.com/ffuf/ffuf",
+        "desc": "Fast web fuzzer written in Go"
+       },
+       {
+        "name": "fuzzdb",
+        "url": "https://github.com/fuzzdb-project/fuzzdb",
+        "desc": "Dictionary of attack patterns and primitives for black-box application fault injection and resource discovery."
+       },
+       {
+        "name": "IntruderPayloads",
+        "url": "https://github.com/1N3/IntruderPayloads",
+        "desc": "A collection of Burpsuite Intruder payloads, BurpBounty payloads, fuzz lists, malicious file uploads and web pentesting methodologies and checklists."
+       },
+       {
+        "name": "fuzz.txt",
+        "url": "https://github.com/Bo0oM/fuzz.txt",
+        "desc": "Potentially dangerous files"
+       },
+       {
+        "name": "fuzzilli",
+        "url": "https://github.com/googleprojectzero/fuzzilli",
+        "desc": "A JavaScript Engine Fuzzer"
+       },
+       {
+        "name": "fuzzapi",
+        "url": "https://github.com/Fuzzapi/fuzzapi",
+        "desc": "Fuzzapi is a tool used for REST API pentesting and uses API_Fuzzer gem"
+       },
+       {
+        "name": "qsfuzz",
+        "url": "https://github.com/ameenmaali/qsfuzz",
+        "desc": "qsfuzz (Query String Fuzz) allows you to build your own rules to fuzz query strings and easily identify vulnerabilities."
+       },
+       {
+        "name": "vaf",
+        "url": "https://github.com/d4rckh/vaf",
+        "desc": "very advanced (web) fuzzer written in Nim."
+       }
+      ]
+     },
+     {
+      "group": "Monitoring",
+      "tools": [
+       {
+        "name": "bbscope",
+        "url": "https://github.com/sw33tLie/bbscope",
+        "desc": "Scope aggregation tool for HackerOne, Bugcrowd, Intigriti, YesWeHack, Immunefi"
+       },
+       {
+        "name": "jsmon",
+        "url": "https://github.com/robre/jsmon",
+        "desc": "A Javascript change monitoring tool for Bug Bounty."
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "category": "Exploitation",
+    "groups": [
+     {
+      "group": "Command Injection",
+      "tools": [
+       {
+        "name": "commix",
+        "url": "https://github.com/commixproject/commix",
+        "desc": "Automated All-in-One OS command injection and exploitation tool."
+       }
+      ]
+     },
+     {
+      "group": "CORS Misconfiguration",
+      "tools": [
+       {
+        "name": "Corsy",
+        "url": "https://github.com/s0md3v/Corsy",
+        "desc": "CORS Misconfiguration Scanner"
+       },
+       {
+        "name": "Corser",
+        "url": "https://github.com/cyinnove/corser",
+        "desc": "Corser is a Golang CLI Application for Advanced CORS Misconfiguration Detection."
+       },
+       {
+        "name": "CORStest",
+        "url": "https://github.com/RUB-NDS/CORStest",
+        "desc": "A simple CORS misconfiguration scanner"
+       },
+       {
+        "name": "cors-scanner",
+        "url": "https://github.com/laconicwolf/cors-scanner",
+        "desc": "A multi-threaded scanner that helps identify CORS flaws/misconfigurations"
+       },
+       {
+        "name": "CorsMe",
+        "url": "https://github.com/Shivangx01b/CorsMe",
+        "desc": "Cross Origin Resource Sharing MisConfiguration Scanner"
+       }
+      ]
+     },
+     {
+      "group": "CRLF Injection",
+      "tools": [
+       {
+        "name": "CRLFsuite",
+        "url": "https://github.com/Nefcore/CRLFsuite",
+        "desc": "A fast tool specially designed to scan CRLF injection"
+       },
+       {
+        "name": "crlfuzz",
+        "url": "https://github.com/dwisiswant0/crlfuzz",
+        "desc": "A fast tool to scan CRLF vulnerability written in Go"
+       },
+       {
+        "name": "CRLF-Injection-Scanner",
+        "url": "https://github.com/MichaelStott/CRLF-Injection-Scanner",
+        "desc": "Command line tool for testing CRLF injection on a list of domains."
+       },
+       {
+        "name": "Injectus",
+        "url": "https://github.com/BountyStrike/Injectus",
+        "desc": "CRLF and open redirect fuzzer"
+       }
+      ]
+     },
+     {
+      "group": "CSRF Injection",
+      "tools": [
+       {
+        "name": "XSRFProbe",
+        "url": "https://github.com/0xInfection/XSRFProbe",
+        "desc": "The Prime Cross Site Request Forgery (CSRF) Audit and Exploitation Toolkit."
+       }
+      ]
+     },
+     {
+      "group": "Directory Traversal",
+      "tools": [
+       {
+        "name": "dotdotpwn",
+        "url": "https://github.com/wireghoul/dotdotpwn",
+        "desc": "DotDotPwn - The Directory Traversal Fuzzer"
+       },
+       {
+        "name": "FDsploit",
+        "url": "https://github.com/chrispetrou/FDsploit",
+        "desc": "File Inclusion & Directory Traversal fuzzing, enumeration & exploitation tool."
+       },
+       {
+        "name": "off-by-slash",
+        "url": "https://github.com/bayotop/off-by-slash",
+        "desc": "Burp extension to detect alias traversal via NGINX misconfiguration at scale."
+       },
+       {
+        "name": "liffier",
+        "url": "https://github.com/momenbasel/liffier",
+        "desc": "tired of manually add dot-dot-slash to your possible path traversal? this short snippet will increment ../ on the URL."
+       }
+      ]
+     },
+     {
+      "group": "File Inclusion",
+      "tools": [
+       {
+        "name": "liffy",
+        "url": "https://github.com/mzfr/liffy",
+        "desc": "Local file inclusion exploitation tool"
+       },
+       {
+        "name": "Burp-LFI-tests",
+        "url": "https://github.com/Team-Firebugs/Burp-LFI-tests",
+        "desc": "Fuzzing for LFI using Burpsuite"
+       },
+       {
+        "name": "LFI-Enum",
+        "url": "https://github.com/mthbernardes/LFI-Enum",
+        "desc": "Scripts to execute enumeration via LFI"
+       },
+       {
+        "name": "LFISuite",
+        "url": "https://github.com/D35m0nd142/LFISuite",
+        "desc": "Totally Automatic LFI Exploiter (+ Reverse Shell) and Scanner"
+       },
+       {
+        "name": "LFI-files",
+        "url": "https://github.com/hussein98d/LFI-files",
+        "desc": "Wordlist to bruteforce for LFI"
+       }
+      ]
+     },
+     {
+      "group": "GraphQL Injection",
+      "tools": [
+       {
+        "name": "inql",
+        "url": "https://github.com/doyensec/inql",
+        "desc": "InQL - A Burp Extension for GraphQL Security Testing"
+       },
+       {
+        "name": "GraphQLmap",
+        "url": "https://github.com/swisskyrepo/GraphQLmap",
+        "desc": "GraphQLmap is a scripting engine to interact with a graphql endpoint for pentesting purposes."
+       },
+       {
+        "name": "shapeshifter",
+        "url": "https://github.com/szski/shapeshifter",
+        "desc": "GraphQL security testing tool"
+       },
+       {
+        "name": "graphql_beautifier",
+        "url": "https://github.com/zidekmat/graphql_beautifier",
+        "desc": "Burp Suite extension to help make Graphql request more readable"
+       },
+       {
+        "name": "clairvoyance",
+        "url": "https://github.com/nikitastupin/clairvoyance",
+        "desc": "Obtain GraphQL API schema despite disabled introspection!"
+       },
+       {
+        "name": "graphql-cop",
+        "url": "https://github.com/dolevf/graphql-cop",
+        "desc": "A Python utility for auditing GraphQL APIs for common security issues, including DoS, CSRF, and information leaks."
+       }
+      ]
+     },
+     {
+      "group": "Header Injection",
+      "tools": [
+       {
+        "name": "headi",
+        "url": "https://github.com/mlcsec/headi",
+        "desc": "Customisable and automated HTTP header injection."
+       }
+      ]
+     },
+     {
+      "group": "Insecure Deserialization",
+      "tools": [
+       {
+        "name": "ysoserial",
+        "url": "https://github.com/frohoff/ysoserial",
+        "desc": "A proof-of-concept tool for generating payloads that exploit unsafe Java object deserialization."
+       },
+       {
+        "name": "GadgetProbe",
+        "url": "https://github.com/BishopFox/GadgetProbe",
+        "desc": "Probe endpoints consuming Java serialized objects to identify classes, libraries, and library versions on remote Java classpaths."
+       },
+       {
+        "name": "ysoserial.net",
+        "url": "https://github.com/pwntester/ysoserial.net",
+        "desc": "Deserialization payload generator for a variety of .NET formatters"
+       },
+       {
+        "name": "phpggc",
+        "url": "https://github.com/ambionics/phpggc",
+        "desc": "PHPGGC is a library of PHP unserialize() payloads along with a tool to generate them, from command line or programmatically."
+       }
+      ]
+     },
+     {
+      "group": "Insecure Direct Object References",
+      "tools": [
+       {
+        "name": "Autorize",
+        "url": "https://github.com/Quitten/Autorize",
+        "desc": "Automatic authorization enforcement detection extension for burp suite written in Jython developed by Barak Tawily"
+       }
+      ]
+     },
+     {
+      "group": "Open Redirect",
+      "tools": [
+       {
+        "name": "Oralyzer",
+        "url": "https://github.com/r0075h3ll/Oralyzer",
+        "desc": "Open Redirection Analyzer"
+       },
+       {
+        "name": "Injectus",
+        "url": "https://github.com/BountyStrike/Injectus",
+        "desc": "CRLF and open redirect fuzzer"
+       },
+       {
+        "name": "dom-red",
+        "url": "https://github.com/Naategh/dom-red",
+        "desc": "Small script to check a list of domains against open redirect vulnerability"
+       },
+       {
+        "name": "OpenRedireX",
+        "url": "https://github.com/devanshbatham/OpenRedireX",
+        "desc": "A Fuzzer for OpenRedirect issues"
+       }
+      ]
+     },
+     {
+      "group": "Race Condition",
+      "tools": [
+       {
+        "name": "razzer",
+        "url": "https://github.com/compsec-snu/razzer",
+        "desc": "A Kernel fuzzer focusing on race bugs"
+       },
+       {
+        "name": "racepwn",
+        "url": "https://github.com/racepwn/racepwn",
+        "desc": "Race Condition framework"
+       },
+       {
+        "name": "requests-racer",
+        "url": "https://github.com/nccgroup/requests-racer",
+        "desc": "Small Python library that makes it easy to exploit race conditions in web apps with Requests."
+       },
+       {
+        "name": "turbo-intruder",
+        "url": "https://github.com/PortSwigger/turbo-intruder",
+        "desc": "Turbo Intruder is a Burp Suite extension for sending large numbers of HTTP requests and analyzing the results."
+       },
+       {
+        "name": "race-the-web",
+        "url": "https://github.com/TheHackerDev/race-the-web",
+        "desc": "Tests for race conditions in web applications. Includes a RESTful API to integrate into a continuous integration pipeline."
+       }
+      ]
+     },
+     {
+      "group": "Request Smuggling",
+      "tools": [
+       {
+        "name": "HTTP Request Smuggler",
+        "url": "https://github.com/PortSwigger/http-request-smuggler",
+        "desc": "Burp Suite extension for detecting and exploiting HTTP Request Smuggling and desynchronization vulnerabilities."
+       },
+       {
+        "name": "http-request-smuggling",
+        "url": "https://github.com/anshumanpattnaik/http-request-smuggling",
+        "desc": "HTTP Request Smuggling Detection Tool"
+       },
+       {
+        "name": "smuggler",
+        "url": "https://github.com/defparam/smuggler",
+        "desc": "Smuggler - An HTTP Request Smuggling / Desync testing tool written in Python 3"
+       },
+       {
+        "name": "h2csmuggler",
+        "url": "https://github.com/BishopFox/h2csmuggler",
+        "desc": "HTTP Request Smuggling over HTTP/2 Cleartext (h2c)"
+       },
+       {
+        "name": "tiscripts",
+        "url": "https://github.com/defparam/tiscripts",
+        "desc": "These scripts I use to create Request Smuggling Desync payloads for CLTE and TECL style attacks."
+       },
+       {
+        "name": "smugglex",
+        "url": "github.com/hahwul/smugglex",
+        "desc": "Rust-powered HTTP Request Smuggling Scanner."
+       }
+      ]
+     },
+     {
+      "group": "Server Side Request Forgery",
+      "tools": [
+       {
+        "name": "SSRFmap",
+        "url": "https://github.com/swisskyrepo/SSRFmap",
+        "desc": "Automatic SSRF fuzzer and exploitation tool"
+       },
+       {
+        "name": "Gopherus",
+        "url": "https://github.com/tarunkant/Gopherus",
+        "desc": "This tool generates gopher link for exploiting SSRF and gaining RCE in various servers"
+       },
+       {
+        "name": "ground-control",
+        "url": "https://github.com/jobertabma/ground-control",
+        "desc": "A collection of scripts that run on my web server. Mainly for debugging SSRF, blind XSS, and XXE vulnerabilities."
+       },
+       {
+        "name": "SSRFire",
+        "url": "https://github.com/micha3lb3n/SSRFire",
+        "desc": "An automated SSRF finder. Just give the domain name and your server and chill! ;) Also has options to find XSS and open redirects"
+       },
+       {
+        "name": "httprebind",
+        "url": "https://github.com/daeken/httprebind",
+        "desc": "Automatic tool for DNS rebinding-based SSRF attacks"
+       },
+       {
+        "name": "ssrf-sheriff",
+        "url": "https://github.com/teknogeek/ssrf-sheriff",
+        "desc": "A simple SSRF-testing sheriff written in Go"
+       },
+       {
+        "name": "B-XSSRF",
+        "url": "https://github.com/SpiderMate/B-XSSRF",
+        "desc": "Toolkit to detect and keep track on Blind XSS, XXE & SSRF"
+       },
+       {
+        "name": "extended-ssrf-search",
+        "url": "https://github.com/Damian89/extended-ssrf-search",
+        "desc": "Smart ssrf scanner using different methods like parameter brute forcing in post and get..."
+       },
+       {
+        "name": "gaussrf",
+        "url": "https://github.com/KathanP19/gaussrf",
+        "desc": "Fetch known URLs from AlienVault's Open Threat Exchange, the Wayback Machine, and Common Crawl and Filter Urls With OpenRedirection or SSRF Parameters."
+       },
+       {
+        "name": "ssrfDetector",
+        "url": "https://github.com/JacobReynolds/ssrfDetector",
+        "desc": "Server-side request forgery detector"
+       },
+       {
+        "name": "grafana-ssrf",
+        "url": "https://github.com/RandomRobbieBF/grafana-ssrf",
+        "desc": "Authenticated SSRF in Grafana"
+       },
+       {
+        "name": "sentrySSRF",
+        "url": "https://github.com/xawdxawdx/sentrySSRF",
+        "desc": "Tool to searching sentry config on page or in javascript files and check blind SSRF"
+       },
+       {
+        "name": "lorsrf",
+        "url": "https://github.com/knassar702/lorsrf",
+        "desc": "Bruteforcing on Hidden parameters to find SSRF vulnerability using GET and POST Methods"
+       },
+       {
+        "name": "singularity",
+        "url": "https://github.com/nccgroup/singularity",
+        "desc": "A DNS rebinding attack framework."
+       },
+       {
+        "name": "whonow",
+        "url": "https://github.com/brannondorsey/whonow",
+        "desc": "A \"malicious\" DNS server for executing DNS Rebinding attacks on the fly (public instance running on rebind.network:53)"
+       },
+       {
+        "name": "dns-rebind-toolkit",
+        "url": "https://github.com/brannondorsey/dns-rebind-toolkit",
+        "desc": "A front-end JavaScript toolkit for creating DNS rebinding attacks."
+       },
+       {
+        "name": "dref",
+        "url": "https://github.com/FSecureLABS/dref",
+        "desc": "DNS Rebinding Exploitation Framework"
+       },
+       {
+        "name": "rbndr",
+        "url": "https://github.com/taviso/rbndr",
+        "desc": "Simple DNS Rebinding Service"
+       },
+       {
+        "name": "httprebind",
+        "url": "https://github.com/daeken/httprebind",
+        "desc": "Automatic tool for DNS rebinding-based SSRF attacks"
+       },
+       {
+        "name": "dnsFookup",
+        "url": "https://github.com/makuga01/dnsFookup",
+        "desc": "DNS rebinding toolkit"
+       },
+       {
+        "name": "surf",
+        "url": "https://github.com/assetnote/surf",
+        "desc": "Escalate your SSRF vulnerabilities on Modern Cloud Environments. `surf` allows you to filter a list of hosts, returning a list of viable SSRF candidates."
+       }
+      ]
+     },
+     {
+      "group": "SQL Injection",
+      "tools": [
+       {
+        "name": "sqlmap",
+        "url": "https://github.com/sqlmapproject/sqlmap",
+        "desc": "Automatic SQL injection and database takeover tool"
+       },
+       {
+        "name": "NoSQLMap",
+        "url": "https://github.com/codingo/NoSQLMap",
+        "desc": "Automated NoSQL database enumeration and web application exploitation tool."
+       },
+       {
+        "name": "SQLiScanner",
+        "url": "https://github.com/0xbug/SQLiScanner",
+        "desc": "Automatic SQL injection with Charles and sqlmap api"
+       },
+       {
+        "name": "mssqlproxy",
+        "url": "https://github.com/blackarrowsec/mssqlproxy",
+        "desc": "mssqlproxy is a toolkit aimed to perform lateral movement in restricted environments through a compromised Microsoft SQL Server via socket reuse"
+       },
+       {
+        "name": "sqli-hunter",
+        "url": "https://github.com/zt2/sqli-hunter",
+        "desc": "SQLi-Hunter is a simple HTTP / HTTPS proxy server and a SQLMAP API wrapper that makes digging SQLi easy."
+       },
+       {
+        "name": "waybackSqliScanner",
+        "url": "https://github.com/ghostlulzhacks/waybackSqliScanner",
+        "desc": "Gather urls from wayback machine then test each GET parameter for sql injection."
+       },
+       {
+        "name": "ESC",
+        "url": "https://github.com/NetSPI/ESC",
+        "desc": "Evil SQL Client (ESC) is an interactive .NET SQL console client with enhanced SQL Server discovery, access, and data exfiltration features."
+       },
+       {
+        "name": "mssqli-duet",
+        "url": "https://github.com/Keramas/mssqli-duet",
+        "desc": "SQL injection script for MSSQL that extracts domain users from an Active Directory environment based on RID bruteforcing"
+       },
+       {
+        "name": "BurpSQLTruncSanner",
+        "url": "https://github.com/InitRoot/BurpSQLTruncSanner",
+        "desc": "Messy BurpSuite plugin for SQL Truncation vulnerabilities."
+       },
+       {
+        "name": "andor",
+        "url": "https://github.com/sadicann/andor",
+        "desc": "Blind SQL Injection Tool with Golang"
+       },
+       {
+        "name": "Blinder",
+        "url": "https://github.com/mhaskar/Blinder",
+        "desc": "A python library to automate time-based blind SQL injection"
+       },
+       {
+        "name": "sqliv",
+        "url": "https://github.com/the-robot/sqliv",
+        "desc": "massive SQL injection vulnerability scanner"
+       },
+       {
+        "name": "nosqli",
+        "url": "https://github.com/Charlie-belmer/nosqli",
+        "desc": "NoSql Injection CLI tool, for finding vulnerable websites using MongoDB."
+       },
+       {
+        "name": "ghauri",
+        "url": "https://github.com/r0oth3x49/ghauri",
+        "desc": "An advanced cross-platform tool that automates the process of detecting and exploiting SQL injection security flaws"
+       }
+      ]
+     },
+     {
+      "group": "XSS Injection",
+      "tools": [
+       {
+        "name": "XSStrike",
+        "url": "https://github.com/s0md3v/XSStrike",
+        "desc": "Most advanced XSS scanner."
+       },
+       {
+        "name": "xssor2",
+        "url": "https://github.com/evilcos/xssor2",
+        "desc": "XSS'OR - Hack with JavaScript."
+       },
+       {
+        "name": "xsscrapy",
+        "url": "https://github.com/DanMcInerney/xsscrapy",
+        "desc": "XSS spider - 66/66 wavsep XSS detected"
+       },
+       {
+        "name": "sleepy-puppy",
+        "url": "https://github.com/Netflix-Skunkworks/sleepy-puppy",
+        "desc": "Sleepy Puppy XSS Payload Management Framework"
+       },
+       {
+        "name": "ezXSS",
+        "url": "https://github.com/ssl/ezXSS",
+        "desc": "ezXSS is an easy way for penetration testers and bug bounty hunters to test (blind) Cross Site Scripting."
+       },
+       {
+        "name": "xsshunter",
+        "url": "https://github.com/mandatoryprogrammer/xsshunter",
+        "desc": "The XSS Hunter service - a portable version of XSSHunter.com"
+       },
+       {
+        "name": "dalfox",
+        "url": "https://github.com/hahwul/dalfox",
+        "desc": "DalFox(Finder Of XSS) / Parameter Analysis and XSS Scanning tool based on golang"
+       },
+       {
+        "name": "xsser",
+        "url": "https://github.com/epsylon/xsser",
+        "desc": "Cross Site \"Scripter\" (aka XSSer) is an automatic -framework- to detect, exploit and report XSS vulnerabilities in web-based applications."
+       },
+       {
+        "name": "XSpear",
+        "url": "https://github.com/hahwul/XSpear",
+        "desc": "Powerful XSS Scanning and Parameter analysis tool&gem"
+       },
+       {
+        "name": "weaponised-XSS-payloads",
+        "url": "https://github.com/hakluke/weaponised-XSS-payloads",
+        "desc": "XSS payloads designed to turn alert(1) into P1"
+       },
+       {
+        "name": "tracy",
+        "url": "https://github.com/nccgroup/tracy",
+        "desc": "A tool designed to assist with finding all sinks and sources of a web application and display these results in a digestible manner."
+       },
+       {
+        "name": "ground-control",
+        "url": "https://github.com/jobertabma/ground-control",
+        "desc": "A collection of scripts that run on my web server. Mainly for debugging SSRF, blind XSS, and XXE vulnerabilities."
+       },
+       {
+        "name": "xssValidator",
+        "url": "https://github.com/nVisium/xssValidator",
+        "desc": "This is a burp intruder extender that is designed for automation and validation of XSS vulnerabilities."
+       },
+       {
+        "name": "JSShell",
+        "url": "https://github.com/Den1al/JSShell",
+        "desc": "An interactive multi-user web JS shell"
+       },
+       {
+        "name": "bXSS",
+        "url": "https://github.com/LewisArdern/bXSS",
+        "desc": "bXSS is a utility which can be used by bug hunters and organizations to identify Blind Cross-Site Scripting."
+       },
+       {
+        "name": "docem",
+        "url": "https://github.com/whitel1st/docem",
+        "desc": "Uility to embed XXE and XSS payloads in docx,odt,pptx,etc (OXML_XEE on steroids)"
+       },
+       {
+        "name": "XSS-Radar",
+        "url": "https://github.com/bugbountyforum/XSS-Radar",
+        "desc": "XSS Radar is a tool that detects parameters and fuzzes them for cross-site scripting vulnerabilities."
+       },
+       {
+        "name": "BruteXSS",
+        "url": "https://github.com/rajeshmajumdar/BruteXSS",
+        "desc": "BruteXSS is a tool written in python simply to find XSS vulnerabilities in web application."
+       },
+       {
+        "name": "findom-xss",
+        "url": "https://github.com/dwisiswant0/findom-xss",
+        "desc": "A fast DOM based XSS vulnerability scanner with simplicity."
+       },
+       {
+        "name": "domdig",
+        "url": "https://github.com/fcavallarin/domdig",
+        "desc": "DOM XSS scanner for Single Page Applications"
+       },
+       {
+        "name": "femida",
+        "url": "https://github.com/wish-i-was/femida",
+        "desc": "Automated blind-xss search for Burp Suite"
+       },
+       {
+        "name": "B-XSSRF",
+        "url": "https://github.com/SpiderMate/B-XSSRF",
+        "desc": "Toolkit to detect and keep track on Blind XSS, XXE & SSRF"
+       },
+       {
+        "name": "domxssscanner",
+        "url": "https://github.com/yaph/domxssscanner",
+        "desc": "DOMXSS Scanner is an online tool to scan source code for DOM based XSS vulnerabilities"
+       },
+       {
+        "name": "xsshunter_client",
+        "url": "https://github.com/mandatoryprogrammer/xsshunter_client",
+        "desc": "Correlated injection proxy tool for XSS Hunter"
+       },
+       {
+        "name": "extended-xss-search",
+        "url": "https://github.com/Damian89/extended-xss-search",
+        "desc": "A better version of my xssfinder tool - scans for different types of xss on a list of urls."
+       },
+       {
+        "name": "xssmap",
+        "url": "https://github.com/Jewel591/xssmap",
+        "desc": "XSSMap 是一款基于 Python3 开发用于检测 XSS 漏洞的工具"
+       },
+       {
+        "name": "XSSCon",
+        "url": "https://github.com/menkrep1337/XSSCon",
+        "desc": "XSSCon: Simple XSS Scanner tool"
+       },
+       {
+        "name": "BitBlinder",
+        "url": "https://github.com/BitTheByte/BitBlinder",
+        "desc": "BurpSuite extension to inject custom cross-site scripting payloads on every form/request submitted to detect blind XSS vulnerabilities"
+       },
+       {
+        "name": "XSSOauthPersistence",
+        "url": "https://github.com/dxa4481/XSSOauthPersistence",
+        "desc": "Maintaining account persistence via XSS and Oauth"
+       },
+       {
+        "name": "shadow-workers",
+        "url": "https://github.com/shadow-workers/shadow-workers",
+        "desc": "Shadow Workers is a free and open source C2 and proxy designed for penetration testers to help in the exploitation of XSS and malicious Service Workers (SW)"
+       },
+       {
+        "name": "rexsser",
+        "url": "https://github.com/profmoriarity/rexsser",
+        "desc": "This is a burp plugin that extracts keywords from response using regexes and test for reflected XSS on the target scope."
+       },
+       {
+        "name": "Xss-Sql-Fuzz",
+        "url": "https://github.com/jiangsir404/Xss-Sql-Fuzz",
+        "desc": "burpsuite 插件对GP所有参数(过滤特殊参数)一键自动添加xss sql payload 进行fuzz"
+       },
+       {
+        "name": "vaya-ciego-nen",
+        "url": "https://github.com/hipotermia/vaya-ciego-nen",
+        "desc": "Detect, manage and exploit Blind Cross-site scripting (XSS) vulnerabilities."
+       },
+       {
+        "name": "dom-based-xss-finder",
+        "url": "https://github.com/AsaiKen/dom-based-xss-finder",
+        "desc": "Chrome extension that finds DOM based XSS vulnerabilities"
+       },
+       {
+        "name": "xss2png",
+        "url": "https://github.com/vavkamil/xss2png",
+        "desc": "PNG IDAT chunks XSS payload generator"
+       },
+       {
+        "name": "XSSwagger",
+        "url": "https://github.com/vavkamil/XSSwagger",
+        "desc": "A simple Swagger-ui scanner that can detect old versions vulnerable to various XSS attacks"
+       },
+       {
+        "name": "JSONBee",
+        "url": "https://github.com/zigoo0/JSONBee",
+        "desc": "A ready to use JSONP endpoints/payloads to help bypass content security policy (CSP) of different websites."
+       },
+       {
+        "name": "CSPBypass",
+        "url": "https://github.com/renniepak/CSPBypass",
+        "desc": "a tool designed to help bypass restrictive Content Security Policies (CSP) and exploit XSS (Cross-Site Scripting) vulnerabilities on sites where injections are blocked by CSPs that only allow certain whitelisted domains."
+       }
+      ]
+     },
+     {
+      "group": "XXE Injection",
+      "tools": [
+       {
+        "name": "ground-control",
+        "url": "https://github.com/jobertabma/ground-control",
+        "desc": "A collection of scripts that run on my web server. Mainly for debugging SSRF, blind XSS, and XXE vulnerabilities."
+       },
+       {
+        "name": "dtd-finder",
+        "url": "https://github.com/GoSecure/dtd-finder",
+        "desc": "List DTDs and generate XXE payloads using those local DTDs."
+       },
+       {
+        "name": "docem",
+        "url": "https://github.com/whitel1st/docem",
+        "desc": "Uility to embed XXE and XSS payloads in docx,odt,pptx,etc (OXML_XEE on steroids)"
+       },
+       {
+        "name": "xxeserv",
+        "url": "https://github.com/staaldraad/xxeserv",
+        "desc": "A mini webserver with FTP support for XXE payloads"
+       },
+       {
+        "name": "xxexploiter",
+        "url": "https://github.com/luisfontes19/xxexploiter",
+        "desc": "Tool to help exploit XXE vulnerabilities"
+       },
+       {
+        "name": "B-XSSRF",
+        "url": "https://github.com/SpiderMate/B-XSSRF",
+        "desc": "Toolkit to detect and keep track on Blind XSS, XXE & SSRF"
+       },
+       {
+        "name": "XXEinjector",
+        "url": "https://github.com/enjoiz/XXEinjector",
+        "desc": "Tool for automatic exploitation of XXE vulnerability using direct and different out of band methods."
+       },
+       {
+        "name": "oxml_xxe",
+        "url": "https://github.com/BuffaloWill/oxml_xxe",
+        "desc": "A tool for embedding XXE/XML exploits into different filetypes"
+       },
+       {
+        "name": "metahttp",
+        "url": "https://github.com/vp777/metahttp",
+        "desc": "A bash script that automates the scanning of a target network for HTTP resources through XXE"
+       }
+      ]
+     },
+     {
+      "group": "SSTI Injection",
+      "tools": [
+       {
+        "name": "tplmap",
+        "url": "https://github.com/epinna/tplmap",
+        "desc": "Server-Side Template Injection and Code Injection Detection and Exploitation Tool"
+       },
+       {
+        "name": "SSTImap",
+        "url": "https://github.com/vladko312/SSTImap",
+        "desc": "Automatic SSTI detection tool with interactive interface"
+       }
+      ]
+     },
+     {
+      "group": "Web-Cache-Poisoning",
+      "tools": [
+       {
+        "name": "toxicache",
+        "url": "https://github.com/xhzeem/toxicache",
+        "desc": "Go scanner to find web cache poisoning vulnerabilities in a list of URLs ."
+       }
+      ]
+     },
+     {
+      "group": "Waf Evasion",
+      "tools": [
+       {
+        "name": "nomore403",
+        "url": "https://github.com/devploit/nomore403",
+        "desc": "Advanced tool for security researchers to bypass 403/40X restrictions ."
+       },
+       {
+        "name": "XFFenum",
+        "url": "https://github.com/vavkamil/XFFenum",
+        "desc": "A simple tool to bypass 403 forbidden end-points behind load balancers (Cloudflare) based on X-Forwarded-For header."
+       },
+       {
+        "name": "Forbidden Buster",
+        "url": "https://github.com/Sn1r/Forbidden-Buster",
+        "desc": "A tool designed to automate various techniques in order to bypass HTTP 401 and 403 response codes and gain access to unauthorized areas in the system."
+       },
+       {
+        "name": "nowafpls",
+        "url": "https://github.com/assetnote/nowafpls/",
+        "desc": "Burp Plugin to Bypass WAFs through the insertion of Junk Data."
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "category": "Miscellaneous",
+    "groups": [
+     {
+      "group": "Passwords",
+      "tools": [
+       {
+        "name": "thc-hydra",
+        "url": "https://github.com/vanhauser-thc/thc-hydra",
+        "desc": "Hydra is a parallelized login cracker which supports numerous protocols to attack."
+       },
+       {
+        "name": "DefaultCreds-cheat-sheet",
+        "url": "https://github.com/ihebski/DefaultCreds-cheat-sheet",
+        "desc": "One place for all the default credentials to assist the Blue/Red teamers activities on finding devices with default password"
+       },
+       {
+        "name": "changeme",
+        "url": "https://github.com/ztgrace/changeme",
+        "desc": "A default credential scanner."
+       },
+       {
+        "name": "BruteX",
+        "url": "https://github.com/1N3/BruteX",
+        "desc": "Automatically brute force all services running on a target."
+       },
+       {
+        "name": "patator",
+        "url": "https://github.com/lanjelot/patator",
+        "desc": "Patator is a multi-purpose brute-forcer, with a modular design and a flexible usage."
+       }
+      ]
+     },
+     {
+      "group": "Secrets",
+      "tools": [
+       {
+        "name": "git-secrets",
+        "url": "https://github.com/awslabs/git-secrets",
+        "desc": "Prevents you from committing secrets and credentials into git repositories"
+       },
+       {
+        "name": "gitleaks",
+        "url": "https://github.com/zricethezav/gitleaks",
+        "desc": "Scan git repos (or files) for secrets using regex and entropy"
+       },
+       {
+        "name": "truffleHog",
+        "url": "https://github.com/dxa4481/truffleHog",
+        "desc": "Searches through git repositories for high entropy strings and secrets, digging deep into commit history"
+       },
+       {
+        "name": "gitGraber",
+        "url": "https://github.com/hisxo/gitGraber",
+        "desc": "gitGraber: monitor GitHub to search and find sensitive data in real time for different online services"
+       },
+       {
+        "name": "talisman",
+        "url": "https://github.com/thoughtworks/talisman",
+        "desc": "By hooking into the pre-push hook provided by Git, Talisman validates the outgoing changeset for things that look suspicious - such as authorization tokens and private keys."
+       },
+       {
+        "name": "GitGot",
+        "url": "https://github.com/BishopFox/GitGot",
+        "desc": "Semi-automated, feedback-driven tool to rapidly search through troves of public data on GitHub for sensitive secrets."
+       },
+       {
+        "name": "git-all-secrets",
+        "url": "https://github.com/anshumanbh/git-all-secrets",
+        "desc": "A tool to capture all the git secrets by leveraging multiple open source git searching tools"
+       },
+       {
+        "name": "github-search",
+        "url": "https://github.com/gwen001/github-search",
+        "desc": "Tools to perform basic search on GitHub."
+       },
+       {
+        "name": "git-vuln-finder",
+        "url": "https://github.com/cve-search/git-vuln-finder",
+        "desc": "Finding potential software vulnerabilities from git commit messages"
+       },
+       {
+        "name": "gitrob",
+        "url": "https://github.com/michenriksen/gitrob",
+        "desc": "Reconnaissance tool for GitHub organizations"
+       },
+       {
+        "name": "GitMiner",
+        "url": "https://github.com/UnkL4b/GitMiner",
+        "desc": "Tool for advanced mining for content on Github"
+       },
+       {
+        "name": "shhgit",
+        "url": "https://github.com/eth0izzle/shhgit",
+        "desc": "Ah shhgit! Find GitHub secrets in real time"
+       },
+       {
+        "name": "detect-secrets",
+        "url": "https://github.com/Yelp/detect-secrets",
+        "desc": "An enterprise friendly way of detecting and preventing secrets in code."
+       },
+       {
+        "name": "rusty-hog",
+        "url": "https://github.com/newrelic/rusty-hog",
+        "desc": "A suite of secret scanners built in Rust for performance. Based on TruffleHog"
+       },
+       {
+        "name": "whispers",
+        "url": "https://github.com/Skyscanner/whispers",
+        "desc": "Identify hardcoded secrets and dangerous behaviours"
+       },
+       {
+        "name": "yar",
+        "url": "https://github.com/nielsing/yar",
+        "desc": "Yar is a tool for plunderin' organizations, users and/or repositories."
+       },
+       {
+        "name": "dufflebag",
+        "url": "https://github.com/BishopFox/dufflebag",
+        "desc": "Search exposed EBS volumes for secrets"
+       },
+       {
+        "name": "secret-bridge",
+        "url": "https://github.com/duo-labs/secret-bridge",
+        "desc": "Monitors Github for leaked secrets"
+       },
+       {
+        "name": "earlybird",
+        "url": "https://github.com/americanexpress/earlybird",
+        "desc": "EarlyBird is a sensitive data detection tool capable of scanning source code repositories for clear text password violations, PII, outdated cryptography methods, key files and more."
+       },
+       {
+        "name": "Trufflehog-Chrome-Extension",
+        "url": "https://github.com/trufflesecurity/Trufflehog-Chrome-Extension",
+        "desc": "Trufflehog-Chrome-Extension"
+       },
+       {
+        "name": "noseyparker",
+        "url": "https://github.com/praetorian-inc/noseyparker",
+        "desc": "Nosey Parker is a command-line program that finds secrets and sensitive information in textual data and Git history."
+       },
+       {
+        "name": "GitHound",
+        "url": "https://github.com/tillson/git-hound",
+        "desc": "Recon tool leveraging Code Search API. Scans for exposed API keys across all of GitHub, not just known repos and orgs. Support for GitHub dorks."
+       },
+       {
+        "name": "cariddi",
+        "url": "https://github.com/edoardottt/cariddi",
+        "desc": "Take a list of domains, crawl urls and scan for endpoints, secrets, api keys, file extensions, tokens and more..."
+       },
+       {
+        "name": "SecretFinder",
+        "url": "https://github.com/m4ll0k/SecretFinder",
+        "desc": "A python script for finding sensitive data (apikeys, accesstoken,jwt,..) and search anything on javascript files."
+       },
+       {
+        "name": "js-snitch",
+        "url": "https://github.com/vavkamil/js-snitch",
+        "desc": "Scans remote JavaScript files with Trufflehog + Semgrep to detect leaked secrets."
+       },
+       {
+        "name": "keyhacks",
+        "url": "https://github.com/streaak/keyhacks",
+        "desc": "KeyHacks shows methods to validate different API keys found on a Bug Bounty Program or a pentest."
+       },
+       {
+        "name": "Kingfisher",
+        "url": "https://github.com/mongodb/kingfisher",
+        "desc": "Secret scanner that detects secrets, validates them live and maps blast radius."
+       },
+       {
+        "name": "keyFinder",
+        "url": "https://github.com/momenbasel/keyFinder",
+        "desc": "A Chrome extension that passively scans web pages for API keys, tokens, and secrets using 80+ regex patterns and Shannon entropy analysis across 10 attack surfaces."
+       }
+      ]
+     },
+     {
+      "group": "Git",
+      "tools": [
+       {
+        "name": "GitTools",
+        "url": "https://github.com/internetwache/GitTools",
+        "desc": "A repository with 3 tools for pwn'ing websites with .git repositories available"
+       },
+       {
+        "name": "gitjacker",
+        "url": "https://github.com/liamg/gitjacker",
+        "desc": "Leak git repositories from misconfigured websites"
+       },
+       {
+        "name": "git-dumper",
+        "url": "https://github.com/arthaud/git-dumper",
+        "desc": "A tool to dump a git repository from a website"
+       },
+       {
+        "name": "GitHunter",
+        "url": "https://github.com/digininja/GitHunter",
+        "desc": "A tool for searching a Git repository for interesting content"
+       },
+       {
+        "name": "dvcs-ripper",
+        "url": "https://github.com/kost/dvcs-ripper",
+        "desc": "Rip web accessible (distributed) version control systems: SVN/GIT/HG..."
+       },
+       {
+        "name": "Gato (Github Attack TOolkit)",
+        "url": "https://github.com/praetorian-inc/gato",
+        "desc": "GitHub Self-Hosted Runner Enumeration and Attack Tool"
+       },
+       {
+        "name": "zizmor",
+        "url": "https://github.com/zizmorcore/zizmor",
+        "desc": "Static analysis tool for GitHub Actions"
+       },
+       {
+        "name": "node9 scan-repo",
+        "url": "https://github.com/node9-ai/node9-proxy",
+        "desc": "Finds GitHub Actions workflows where an issue or pull request from anyone reaches an AI agent with a shell or a write token"
+       }
+      ]
+     },
+     {
+      "group": "Buckets",
+      "tools": [
+       {
+        "name": "S3Scanner",
+        "url": "https://github.com/sa7mon/S3Scanner",
+        "desc": "Scan for open AWS S3 buckets and dump the contents"
+       },
+       {
+        "name": "AWSBucketDump",
+        "url": "https://github.com/jordanpotti/AWSBucketDump",
+        "desc": "Security Tool to Look For Interesting Files in S3 Buckets"
+       },
+       {
+        "name": "CloudScraper",
+        "url": "https://github.com/jordanpotti/CloudScraper",
+        "desc": "CloudScraper: Tool to enumerate targets in search of cloud resources. S3 Buckets, Azure Blobs, Digital Ocean Storage Space."
+       },
+       {
+        "name": "s3viewer",
+        "url": "https://github.com/SharonBrizinov/s3viewer",
+        "desc": "Publicly Open Amazon AWS S3 Bucket Viewer"
+       },
+       {
+        "name": "festin",
+        "url": "https://github.com/cr0hn/festin",
+        "desc": "FestIn - S3 Bucket Weakness Discovery"
+       },
+       {
+        "name": "s3reverse",
+        "url": "https://github.com/hahwul/s3reverse",
+        "desc": "The format of various s3 buckets is convert in one format. for bugbounty and security testing."
+       },
+       {
+        "name": "mass-s3-bucket-tester",
+        "url": "https://github.com/random-robbie/mass-s3-bucket-tester",
+        "desc": "This tests a list of s3 buckets to see if they have dir listings enabled or if they are uploadable"
+       },
+       {
+        "name": "S3BucketList",
+        "url": "https://github.com/AlecBlance/S3BucketList",
+        "desc": "Firefox plugin that lists Amazon S3 Buckets found in requests"
+       },
+       {
+        "name": "dirlstr",
+        "url": "https://github.com/cybercdh/dirlstr",
+        "desc": "Finds Directory Listings or open S3 buckets from a list of URLs"
+       },
+       {
+        "name": "Burp-AnonymousCloud",
+        "url": "https://github.com/codewatchorg/Burp-AnonymousCloud",
+        "desc": "Burp extension that performs a passive scan to identify cloud buckets and then test them for publicly accessible vulnerabilities"
+       },
+       {
+        "name": "kicks3",
+        "url": "https://github.com/abuvanth/kicks3",
+        "desc": "S3 bucket finder from html,js and bucket misconfiguration testing tool"
+       },
+       {
+        "name": "2tearsinabucket",
+        "url": "https://github.com/Revenant40/2tearsinabucket",
+        "desc": "Enumerate s3 buckets for a specific target."
+       },
+       {
+        "name": "s3_objects_check",
+        "url": "https://github.com/nccgroup/s3_objects_check",
+        "desc": "Whitebox evaluation of effective S3 object permissions, to identify publicly accessible files."
+       },
+       {
+        "name": "s3tk",
+        "url": "https://github.com/ankane/s3tk",
+        "desc": "A security toolkit for Amazon S3"
+       },
+       {
+        "name": "CloudBrute",
+        "url": "https://github.com/0xsha/CloudBrute",
+        "desc": "Awesome cloud enumerator"
+       },
+       {
+        "name": "s3cario",
+        "url": "https://github.com/0xspade/s3cario",
+        "desc": "This tool will get the CNAME first if it's a valid Amazon s3 bucket and if it's not, it will try to check if the domain is a bucket name."
+       },
+       {
+        "name": "S3Cruze",
+        "url": "https://github.com/JR0ch17/S3Cruze",
+        "desc": "All-in-one AWS S3 bucket tool for pentesters."
+       },
+       {
+        "name": "s3dns",
+        "url": "https://github.com/olizimmermann/s3dns",
+        "desc": "Passive DNS-based discovery of S3 (and other cloud) buckets by resolving CNAMEs and IPs during recon—ideal for stealthy and early identification of cloud storage exposures"
+       }
+      ]
+     },
+     {
+      "group": "CMS",
+      "tools": [
+       {
+        "name": "wpscan",
+        "url": "https://github.com/wpscanteam/wpscan",
+        "desc": "WPScan is a free, for non-commercial use, black box WordPress security scanner"
+       },
+       {
+        "name": "WPSpider",
+        "url": "https://github.com/cyc10n3/WPSpider",
+        "desc": "A centralized dashboard for running and scheduling WordPress scans powered by wpscan utility."
+       },
+       {
+        "name": "wprecon",
+        "url": "https://github.com/blackcrw/wprecon",
+        "desc": "Wordpress Recon"
+       },
+       {
+        "name": "Temodar Agent",
+        "url": "https://github.com/xeloxa/temodar-agent",
+        "desc": "AI-powered WordPress plugin/theme security analysis platform with Semgrep-based static analysis and agent-assisted investigation workflows"
+       },
+       {
+        "name": "CMSmap",
+        "url": "https://github.com/Dionach/CMSmap",
+        "desc": "CMSmap is a python open source CMS scanner that automates the process of detecting security flaws of the most popular CMSs."
+       },
+       {
+        "name": "joomscan",
+        "url": "https://github.com/OWASP/joomscan",
+        "desc": "OWASP Joomla Vulnerability Scanner Project"
+       },
+       {
+        "name": "pyfiscan",
+        "url": "https://github.com/fgeek/pyfiscan",
+        "desc": "Free web-application vulnerability and version scanner"
+       },
+       {
+        "name": "aemhacker",
+        "url": "https://github.com/0ang3el/aem-hacker",
+        "desc": "Tools to identify vulnerable Adobe Experience Manager (AEM) webapps."
+       },
+       {
+        "name": "aemscan",
+        "url": "https://github.com/Raz0r/aemscan",
+        "desc": "Adobe Experience Manager Vulnerability Scanner"
+       }
+      ]
+     },
+     {
+      "group": "JSON Web Token",
+      "tools": [
+       {
+        "name": "jwt_tool",
+        "url": "https://github.com/ticarpi/jwt_tool",
+        "desc": "A toolkit for testing, tweaking and cracking JSON Web Tokens"
+       },
+       {
+        "name": "c-jwt-cracker",
+        "url": "https://github.com/brendan-rius/c-jwt-cracker",
+        "desc": "JWT brute force cracker written in C"
+       },
+       {
+        "name": "jwt-heartbreaker",
+        "url": "https://github.com/wallarm/jwt-heartbreaker",
+        "desc": "The Burp extension to check JWT (JSON Web Tokens) for using keys from known from public sources"
+       },
+       {
+        "name": "jwtear",
+        "url": "https://github.com/KINGSABRI/jwtear",
+        "desc": "Modular command-line tool to parse, create and manipulate JWT tokens for hackers"
+       },
+       {
+        "name": "jwt-key-id-injector",
+        "url": "https://github.com/dariusztytko/jwt-key-id-injector",
+        "desc": "Simple python script to check against hypothetical JWT vulnerability."
+       },
+       {
+        "name": "jwt-hack",
+        "url": "https://github.com/hahwul/jwt-hack",
+        "desc": "jwt-hack is tool for hacking / security testing to JWT."
+       },
+       {
+        "name": "jwt-cracker",
+        "url": "https://github.com/lmammino/jwt-cracker",
+        "desc": "Simple HS256 JWT token brute force cracker"
+       }
+      ]
+     },
+     {
+      "group": "postMessage",
+      "tools": [
+       {
+        "name": "postMessage-tracker",
+        "url": "https://github.com/fransr/postMessage-tracker",
+        "desc": "A Chrome Extension to track postMessage usage (url, domain and stack) both by logging using CORS and also visually as an extension-icon"
+       },
+       {
+        "name": "PostMessage_Fuzz_Tool",
+        "url": "https://github.com/kiranreddyrebel/PostMessage_Fuzz_Tool",
+        "desc": "#BugBounty #BugBounty Tools #WebDeveloper Tool"
+       }
+      ]
+     },
+     {
+      "group": "Subdomain Takeover",
+      "tools": [
+       {
+        "name": "subjack",
+        "url": "https://github.com/haccer/subjack",
+        "desc": "Subdomain Takeover tool written in Go"
+       },
+       {
+        "name": "SubOver",
+        "url": "https://github.com/Ice3man543/SubOver",
+        "desc": "A Powerful Subdomain Takeover Tool"
+       },
+       {
+        "name": "autoSubTakeover",
+        "url": "https://github.com/JordyZomer/autoSubTakeover",
+        "desc": "A tool used to check if a CNAME resolves to the scope address. If the CNAME resolves to a non-scope address it might be worth checking out if subdomain takeover is possible."
+       },
+       {
+        "name": "NSBrute",
+        "url": "https://github.com/shivsahni/NSBrute",
+        "desc": "Python utility to takeover domains vulnerable to AWS NS Takeover"
+       },
+       {
+        "name": "can-i-take-over-xyz",
+        "url": "https://github.com/EdOverflow/can-i-take-over-xyz",
+        "desc": "\"Can I take over XYZ?\" — a list of services and how to claim (sub)domains with dangling DNS records."
+       },
+       {
+        "name": "cnames",
+        "url": "https://github.com/cybercdh/cnames",
+        "desc": "take a list of resolved subdomains and output any corresponding CNAMES en masse."
+       },
+       {
+        "name": "subHijack",
+        "url": "https://github.com/vavkamil/old-repos-backup/tree/master/subHijack-master",
+        "desc": "Hijacking forgotten & misconfigured subdomains"
+       },
+       {
+        "name": "tko-subs",
+        "url": "https://github.com/anshumanbh/tko-subs",
+        "desc": "A tool that can help detect and takeover subdomains with dead DNS records"
+       },
+       {
+        "name": "HostileSubBruteforcer",
+        "url": "https://github.com/nahamsec/HostileSubBruteforcer",
+        "desc": "This app will bruteforce for existing subdomains and provide information if the 3rd party host has been properly setup."
+       },
+       {
+        "name": "second-order",
+        "url": "https://github.com/mhmdiaa/second-order",
+        "desc": "Second-order subdomain takeover scanner"
+       },
+       {
+        "name": "takeover",
+        "url": "https://github.com/mzfr/takeover",
+        "desc": "A tool for testing subdomain takeover possibilities at a mass scale."
+       },
+       {
+        "name": "dnsReaper",
+        "url": "https://github.com/punk-security/dnsReaper",
+        "desc": "DNS Reaper is yet another sub-domain takeover tool, but with an emphasis on accuracy, speed and the number of signatures in our arsenal!"
+       },
+       {
+        "name": "subzy",
+        "url": "https://github.com/PentestPad/subzy",
+        "desc": "Subdomain takeover tool which works based on matching response fingerprints from `can-i-take-over-xyz`."
+       }
+      ]
+     },
+     {
+      "group": "Vulnerability Scanners",
+      "tools": [
+       {
+        "name": "nuclei",
+        "url": "https://github.com/projectdiscovery/nuclei",
+        "desc": "Nuclei is a fast tool for configurable targeted scanning based on templates offering massive extensibility and ease of use."
+       },
+       {
+        "name": "nuclei-templates",
+        "url": "https://github.com/projectdiscovery/nuclei-templates",
+        "desc": "Community curated list of templates for the nuclei engine to find security vulnerabilities."
+       },
+       {
+        "name": "Sn1per",
+        "url": "https://github.com/1N3/Sn1per",
+        "desc": "Automated pentest framework for offensive security experts"
+       },
+       {
+        "name": "metasploit-framework",
+        "url": "https://github.com/rapid7/metasploit-framework",
+        "desc": "Metasploit Framework"
+       },
+       {
+        "name": "nikto",
+        "url": "https://github.com/sullo/nikto",
+        "desc": "Nikto web server scanner"
+       },
+       {
+        "name": "arachni",
+        "url": "https://github.com/Arachni/arachni",
+        "desc": "Web Application Security Scanner Framework"
+       },
+       {
+        "name": "jaeles",
+        "url": "https://github.com/jaeles-project/jaeles",
+        "desc": "The Swiss Army knife for automated Web Application Testing"
+       },
+       {
+        "name": "retire.js",
+        "url": "https://github.com/RetireJS/retire.js",
+        "desc": "scanner detecting the use of JavaScript libraries with known vulnerabilities"
+       },
+       {
+        "name": "Osmedeus",
+        "url": "https://github.com/j3ssie/Osmedeus",
+        "desc": "Fully automated offensive security framework for reconnaissance and vulnerability scanning"
+       },
+       {
+        "name": "Vigolium",
+        "url": "https://github.com/vigolium/vigolium",
+        "desc": "High-fidelity vulnerability scanner fusing agentic AI with native speed, modularity, and precision"
+       },
+       {
+        "name": "getsploit",
+        "url": "https://github.com/vulnersCom/getsploit",
+        "desc": "Command line utility for searching and downloading exploits"
+       },
+       {
+        "name": "flan",
+        "url": "https://github.com/cloudflare/flan",
+        "desc": "A pretty sweet vulnerability scanner"
+       },
+       {
+        "name": "Findsploit",
+        "url": "https://github.com/1N3/Findsploit",
+        "desc": "Find exploits in local and online databases instantly"
+       },
+       {
+        "name": "BlackWidow",
+        "url": "https://github.com/1N3/BlackWidow",
+        "desc": "A Python based web application scanner to gather OSINT and fuzz for OWASP vulnerabilities on a target website."
+       },
+       {
+        "name": "backslash-powered-scanner",
+        "url": "https://github.com/PortSwigger/backslash-powered-scanner",
+        "desc": "Finds unknown classes of injection vulnerabilities"
+       },
+       {
+        "name": "Eagle",
+        "url": "https://github.com/BitTheByte/Eagle",
+        "desc": "Multithreaded Plugin based vulnerability scanner for mass detection of web-based applications vulnerabilities"
+       },
+       {
+        "name": "cariddi",
+        "url": "https://github.com/edoardottt/cariddi",
+        "desc": "Take a list of domains, crawl urls and scan for endpoints, secrets, api keys, file extensions, tokens and more..."
+       },
+       {
+        "name": "OWASP ZAP",
+        "url": "https://github.com/zaproxy/zaproxy",
+        "desc": "World’s most popular free web security tools and is actively maintained by a dedicated international team of volunteers"
+       },
+       {
+        "name": "SSTImap",
+        "url": "https://github.com/vladko312/SSTImap",
+        "desc": "SSTImap is a penetration testing software that can check websites for Code Injection and Server-Side Template Injection vulnerabilities and exploit them, giving access to the operating system itself."
+       },
+       {
+        "name": "Lonkero",
+        "url": "https://github.com/bountyyfi/lonkero",
+        "desc": "Enterprise-grade web vulnerability scanner with 60+ attack modules, built in Rust for penetration testing and security assessments."
+       },
+       {
+        "name": "OWASP PTK",
+        "url": "https://github.com/DenisPodgurskii/pentestkit",
+        "desc": "Browser-based vulnerability scanner for bug bounty and pentesting workflows, combining DAST, SAST, IAST, and SCA capabilities to detect runtime, source-level, interactive, and dependency-related security issues."
+       },
+       {
+        "name": "Crossfyre Toolchain",
+        "url": "https://github.com/clickswave/crossfyre-toolchain",
+        "desc": "Rust engines for subdomains, ports, content discovery, fingerprinting and nuclei-compatible templates, with each finding confirmed before it is reported."
+       }
+      ]
+     },
+     {
+      "group": "Permutation",
+      "tools": [
+       {
+        "name": "alterx",
+        "url": "https://github.com/projectdiscovery/alterx",
+        "desc": "Fast and customizable subdomain wordlist generator using DSL. alterx takes patterns as input and generates subdomain permutation wordlist based on that pattern."
+       },
+       {
+        "name": "gotator",
+        "url": "https://github.com/Josue87/gotator",
+        "desc": "Gotator is a tool to generate DNS wordlists through permutations."
+       },
+       {
+        "name": "ripgen",
+        "url": "https://github.com/resyncgg/ripgen",
+        "desc": "Rust-based high performance domain permutation generator."
+       },
+       {
+        "name": "dnsgen",
+        "url": "https://github.com/AlephNullSK/dnsgen",
+        "desc": "DNSGen is a powerful and flexible DNS name permutation tool designed for security researchers and penetration testers. It generates intelligent domain name variations to assist in subdomain discovery and security assessments."
+       },
+       {
+        "name": "goaltdns",
+        "url": "https://github.com/subfinder/goaltdns",
+        "desc": "A permutation generation tool written in golang."
+       },
+       {
+        "name": "altdns",
+        "url": "https://github.com/infosec-au/altdns",
+        "desc": "Generates permutations, alterations and mutations of subdomains and then resolves them."
+       }
+      ]
+     },
+     {
+      "group": "Web Proxy and Traffic Interception",
+      "tools": [
+       {
+        "name": "mitmproxy",
+        "url": "https://github.com/mitmproxy/mitmproxy",
+        "desc": "An interactive TLS-capable intercepting HTTP proxy for penetration testers and software developers."
+       },
+       {
+        "name": "mitmproxy2swagger",
+        "url": "https://github.com/alufers/mitmproxy2swagger",
+        "desc": "Automatically generate OpenAPI 3.0 specifications from mitmproxy captures or HAR files to reverse-engineer REST APIs."
+       },
+       {
+        "name": "proxify",
+        "url": "https://github.com/projectdiscovery/proxify",
+        "desc": "A versatile and portable proxy for capturing, manipulating, and replaying HTTP/HTTPS traffic on the go."
+       },
+       {
+        "name": "FoxyProxy Browser Extension",
+        "url": "https://github.com/foxyproxy/browser-extension",
+        "desc": "FoxyProxy is an open-source, advanced proxy management tool that completely replaces Chrome's limited proxying capabilities."
+       },
+       {
+        "name": "zaproxy",
+        "url": "https://github.com/zaproxy/zaproxy",
+        "desc": "ZAP is what is known as a “manipulator-in-the-middle proxy.” It stands between the tester’s browser and the web application so that it can intercept and inspect messages sent between browser and web application, modify the contents if needed, and then forward those packets on to the destination."
+       },
+       {
+        "name": "hetty",
+        "url": "https://github.com/dstotijn/hetty",
+        "desc": "hetty is a free opensource alternative to Burpsuite pro"
+       }
+      ]
+     },
+     {
+      "group": "Origin IP",
+      "tools": [
+       {
+        "name": "CloudRip",
+        "url": "https://github.com/staxsum/CloudRip",
+        "desc": "A tool that helps you find the real IP addresses hiding behind Cloudflare by checking subdomains."
+       },
+       {
+        "name": "hakoriginfinder",
+        "url": "https://github.com/hakluke/hakoriginfinder",
+        "desc": "Tool for discovering the origin host behind a reverse proxy. Useful for bypassing WAFs and other reverse proxies."
+       }
+      ]
+     },
+     {
+      "group": "Useful",
+      "tools": [
+       {
+        "name": "anew",
+        "url": "https://github.com/tomnomnom/anew",
+        "desc": "A tool for adding new lines to files, skipping duplicates"
+       },
+       {
+        "name": "gf",
+        "url": "https://github.com/tomnomnom/gf",
+        "desc": "A wrapper around grep, to help you grep for things"
+       },
+       {
+        "name": "uro",
+        "url": "https://github.com/s0md3v/uro",
+        "desc": "declutters url lists for crawling/pentesting"
+       },
+       {
+        "name": "unfurl",
+        "url": "https://github.com/tomnomnom/unfurl",
+        "desc": "Pull out bits of URLs provided on stdin"
+       },
+       {
+        "name": "qsreplace",
+        "url": "https://github.com/tomnomnom/qsreplace",
+        "desc": "Accept URLs on stdin, replace all query string values with a user-supplied value"
+       },
+       {
+        "name": "interactsh",
+        "url": "https://github.com/projectdiscovery/interactsh",
+        "desc": "Interactsh is an open-source tool for detecting out-of-band interactions. It is a tool designed to detect vulnerabilities that cause external interactions."
+       },
+       {
+        "name": "CyberChef",
+        "url": "https://github.com/gchq/CyberChef",
+        "desc": "The Cyber Swiss Army Knife - a web app for encryption, encoding, compression and data analysis"
+       },
+       {
+        "name": "notify",
+        "url": "https://github.com/projectdiscovery/notify",
+        "desc": "Notify is a Go-based assistance package that enables you to stream the output of several tools (or read from a file) and publish it to a variety of supported platforms."
+       },
+       {
+        "name": "wakaru",
+        "url": "https://github.com/pionxzh/wakaru",
+        "desc": "Decompiles production JavaScript bundles (webpack, esbuild, Metro, and more) into readable modules, so JS files are easier to review and search."
+       }
+      ]
+     },
+     {
+      "group": "AI Agents",
+      "tools": [
+       {
+        "name": "shannon",
+        "url": "https://github.com/KeygraphHQ/shannon",
+        "desc": "Fully autonomous AI hacker to find actual exploits in your web apps."
+       },
+       {
+        "name": "Darkmoon",
+        "url": "https://github.com/ASCIT31/Dark-Moon",
+        "desc": "Open source (GPL-3.0) autonomous AI penetration testing platform that orchestrates 80+ tools over MCP with dedicated per-technology offensive sub-agents (GraphQL, Spring Boot, ASP.NET, Node.js, Flask, PHP, Ruby) and a per-finding evidence trail."
+       },
+       {
+        "name": "PentestGPT",
+        "url": "https://github.com/GreyDGL/PentestGPT",
+        "desc": "AI-powered penetration testing assistant that helps automate security testing workflows and vulnerability discovery."
+       },
+       {
+        "name": "Agentic Bug Bounty Hunter",
+        "url": "https://github.com/Awarexone/Agentic-Bug-Hunter",
+        "desc": "Claude Code plugin for autonomous bug bounty hunting across HackerOne, Bugcrowd, Intigriti and Immunefi — 15 skills, 33 commands and 9 agents covering recon-to-report, 21 web vuln classes, web3/meme-coin audits, LLM red-teaming, GraphQL/CORS/JWT/NoSQL scanners and persistent hunt memory. Works with or without a subscription."
+       },
+       {
+        "name": "RedAmon",
+        "url": "https://github.com/samugit83/redamon",
+        "desc": "Open source (MIT) self-hosted AI pentest framework that maps the target's attack surface into a graph, exploits from a Kali sandbox with human approval gates, and opens pull requests that fix the findings."
+       },
+       {
+        "name": "Pentest-Swarm",
+        "url": "https://github.com/Armur-Ai/Pentest-Swarm-AI",
+        "desc": "Open-source multi-agent AI pentester for web apps and APIs that confirms findings with out-of-band, differential-response and timing checks before reporting them."
+       },
+       {
+        "name": "CybeDefend",
+        "url": "https://github.com/CybeDefend/cybedefend",
+        "desc": "Open source (AGPL-3.0) security audit run by your own coding agent: open source scanners first, then the agent hunts access control and business logic flaws and proves each one with an exploit written as a test in the repo's own suite."
+       },
+       {
+        "name": "Violin",
+        "url": "https://github.com/Strategic-Automation/violin",
+        "desc": "Open-source (MIT) supervised pentest profile for Hermes Agent with 48 routed playbooks, a fail-closed scope guard at the tool and browser boundary, disk-persistent engagement state, and findings bound to Ed25519-signed execution receipts."
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "category": "Uncategorized",
+    "groups": [
+     {
+      "group": "Uncategorized",
+      "tools": [
+       {
+        "name": "ARS3NAL",
+        "url": "https://github.com/inflictx/Arsenal",
+        "desc": "Offline-first, searchable arsenal for pentest & bug bounty: ~1500 payloads, a click-to-build command generator, GTFOBins, wordlists, an embedded CyberChef, reverse shells and 70 checklists. Self-hosted web app with a live static demo."
+       },
+       {
+        "name": "RF Swift",
+        "url": "https://github.com/PentHertz/RF-Swift",
+        "desc": "A powerful multi-platform RF toolbox that deploys specialized radio tools in seconds on Linux, Windows, and macOS—supporting x86_64, ARM64 (Raspberry Pi, Apple Silicon), and RISC-V architectures without disrupting your primary OS."
+       },
+       {
+        "name": "bountyplz",
+        "url": "https://github.com/fransr/bountyplz",
+        "desc": "Automated security reporting from markdown templates (HackerOne and Bugcrowd are currently the platforms supported)"
+       },
+       {
+        "name": "PayloadsAllTheThings",
+        "url": "https://github.com/swisskyrepo/PayloadsAllTheThings",
+        "desc": "A list of useful payloads and bypass for Web Application Security and Pentest/CTF"
+       },
+       {
+        "name": "bounty-targets-data",
+        "url": "https://github.com/arkadiyt/bounty-targets-data",
+        "desc": "This repo contains hourly-updated data dumps of bug bounty platform scopes (like Hackerone/Bugcrowd/Intigriti/etc) that are eligible for reports"
+       },
+       {
+        "name": "android-security-awesome",
+        "url": "https://github.com/ashishb/android-security-awesome",
+        "desc": "A collection of android security related resources"
+       },
+       {
+        "name": "awesome-mobile-security",
+        "url": "https://github.com/vaib25vicky/awesome-mobile-security",
+        "desc": "An effort to build a single place for all useful android and iOS security related stuff."
+       },
+       {
+        "name": "awesome-vulnerable-apps",
+        "url": "https://github.com/vavkamil/awesome-vulnerable-apps",
+        "desc": "Awesome Vulnerable Applications"
+       },
+       {
+        "name": "SecLists",
+        "url": "https://github.com/danielmiessler/SecLists",
+        "desc": "It's a collection of multiple types of lists used during security assessments, collected in one place. List types include usernames, passwords, URLs, sensitive data patterns, fuzzing payloads, web shells, and many more."
+       },
+       {
+        "name": "asnmap",
+        "url": "https://github.com/projectdiscovery/asnmap",
+        "desc": "Go CLI and Library for quickly mapping organization network ranges using ASN information."
+       },
+       {
+        "name": "mapcidr",
+        "url": "https://github.com/projectdiscovery/mapcidr",
+        "desc": "Utility program to perform multiple operations for a given subnet/CIDR ranges."
+       },
+       {
+        "name": "BigBountyRecon",
+        "url": "https://github.com/Viralmaniar/BigBountyRecon",
+        "desc": "BigBountyRecon tool utilises 58 different techniques using various Google dorks and open source tools to expedite the process of initial reconnaissance on the target organisation."
+       },
+       {
+        "name": "Bypass bot detection",
+        "url": "https://github.com/portswigger/bypass-bot-detection",
+        "desc": "Burp Suite extension that mutates ciphers to bypass TLS-fingerprint based bot detection."
+       },
+       {
+        "name": "cvemap",
+        "url": "https://github.com/projectdiscovery/cvemap",
+        "desc": "Modern CLI for exploring vulnerability data with powerful search, filtering, and analysis capabilities."
+       },
+       {
+        "name": "cut-cdn",
+        "url": "https://github.com/ImAyrix/cut-cdn",
+        "desc": "Removing CDN IPs from the list of IP addresses."
+       },
+       {
+        "name": "ds_store_exp",
+        "url": "https://github.com/lijiejie/ds_store_exp",
+        "desc": "A .DS_Store file disclosure exploit. It parses .DS_Store file and downloads files recursively."
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "bughunter": {
+  "title": "Claude BugHunter — skills para Claude Code",
+  "repo": "https://github.com/elementalsouls/Claude-BugHunter",
+  "author": "Sachin Sharma (elementalsouls)",
+  "license": "MIT",
+  "skill_count": 87,
+  "command_count": 17,
+  "skills": [
+   {
+    "name": "apk-redteam-pipeline",
+    "desc": "End-to-end Android APK red-team pipeline — automated APK acquisition (Play Store + apkpure + apkmirror fallback), jadx decompilation, secret/URL/JWT/Firebase grep, pinned-cert extraction, exported-component enumeration, Frida runtime instrumentation templates, intent-injection probes. Built from an authorized external red-team engagement where 7 APKs were pulled manually, 4 download attempts truncated, and a hardcoded JWT + 30 internal API endpoints were recovered from one of the apps. Use when target has a mobile app catalogue (Play Store developer page), when you find an APK URL hosted on a web server, or when post-recon mentions \"mobile app\" in scope.",
+    "reports": "1"
+   },
+   {
+    "name": "bb-local-toolkit",
+    "desc": "Use the full bug bounty workflow when you also need the local path of a tool, wordlist, or clone (SecLists, jhaddix, ffuf, dalfox, ghauri, trufflehog). Covers recon, pre-hunt research, source code audit, web and API vulnerability testing (IDOR, SSRF, XSS, SQLi, OAuth), LLM security testing, bug chaining, finding validation, and reporting. For general workflow routing without local tooling, use bug-bounty. 中文触发词：漏洞赏金、安全测试、渗透测试、漏洞挖掘、信息收集、子域名枚举、XSS测试、SQL注入、SSRF、安全审计、漏洞报告",
+    "reports": ""
+   },
+   {
+    "name": "bb-methodology",
+    "desc": "Use at the START of any bug bounty hunting session, when switching targets, or when feeling lost about what to do next. Master orchestrator that combines the 5-phase non-linear hunting workflow with the critical thinking framework (developer psychology, anomaly detection, What-If experiments). Routes to all other skills based on current hunting phase. Also use when asking \"what should I do next\" or \"where am I in the process.",
+    "reports": ""
+   },
+   {
+    "name": "bug-bounty",
+    "desc": "Guide a bug bounty task from recon and HackerOne scope through research, vulnerability testing, finding validation, and reporting. Use for subdomain and asset discovery, fingerprinting, disclosed report research, threat modeling, source code audit, web and API bugs (IDOR, SSRF, XSS, SQLi, OAuth, request smuggling), LLM and AI security testing, bug chaining, proof-of-concept validation, CVSS, or preparing a submission. For local tool and wordlist paths, use bb-local-toolkit. 中文触发词：漏洞赏金、安全测试、渗透测试、漏洞挖掘、信息收集、子域名枚举、XSS测试、SQL注入、SSRF、安全审计、漏洞报告",
+    "reports": ""
+   },
+   {
+    "name": "bugcrowd-reporting",
+    "desc": "Bugcrowd-specific reporting tactics complementing report-writing: VRT category search-and-fallback strategy when no exact match exists, manual severity override when VRT defaults underrate impact, severity-request paragraph as first body section, OOS-clause rebuttal templates (rate limiting on auth-flow endpoints, debug-info framing, user-enumeration with sensitive PII, theoretical-issue counter), chained-finding cross-reference patterns, target selection for QA-vs-prod programs, researcher-side hygiene (Bugcrowdninja email alias, account state restoration, friendly-tester posture). Use when filing a Bugcrowd submission, when VRT default seems wrong, when triager closes as OOS or downgrades severity, when chaining linked submissions, or when scope distinguishes production from QA. Pairs with report-writing and triage-validation.",
+    "reports": ""
+   },
+   {
+    "name": "cloud-iam-deep",
+    "desc": "Cloud IAM red-team attack chain across AWS, Azure, GCP — focused on EXTERNAL exploitation paths and post-credential-discovery privilege analysis. Covers IAM enumeration (aws iam, az role, gcloud iam), STS/AssumeRole chaining, Azure Managed Identity abuse (via SSRF/leak), GCP service account JSON abuse, IMDSv1/v2 attacks via SSRF, K8s ServiceAccount token privilege analysis once held (token discovery / cluster exposure is owned by hunt-k8s), role-trust-policy confused-deputy, cross-account assume-role enumeration, IAM privilege escalation patterns (24+ AWS, 8+ Azure, 6+ GCP), and AWS Cognito Identity Pool unauthenticated-role attack chain (GetId → GetCredentialsForIdentity → IAM role abuse). Built for the case where recon yields a credential (key, JSON, token) and you need to know what it grants and how to escalate. Use when an AWS key / Azure secret / GCP service account JSON / K8s SA token surfaces from a code repo, JS bundle, APK, breach corpus, or SSRF chain.",
+    "reports": "6"
+   },
+   {
+    "name": "enterprise-vpn-attack",
+    "desc": "External SSL VPN / remote-access appliance attack matrix — Cisco ASA/AnyConnect, Fortinet FortiGate/FortiOS, Citrix NetScaler/ADC, Palo Alto GlobalProtect, Pulse Secure / Ivanti Connect Secure, SonicWall, F5 Big-IP. Covers version fingerprinting, CVE matrix (2018-2026), AAA backend identification, default credentials, configuration-disclosure paths, pre-auth RCE/SSRF/path-traversal exploits where applicable. Built from authorized-engagement Cisco ASA testing plus 2024-2026 enterprise VPN CVE landscape. Use whenever the target's perimeter exposes any SSL VPN appliance or remote-access gateway — these are the most common initial-access points in 2024-2026 actor TTPs.",
+    "reports": "1"
+   },
+   {
+    "name": "evidence-hygiene",
+    "desc": "Evidence-capture and PoC-redaction discipline for bug-bounty submissions: cookie redaction protocol (which fields to mask, Preview annotation / Burp panel hiding / DevTools workflow), PII black-bar discipline (what to mask in other-user data — names, emails, phones, faces — vs what is safe to leave — usernames, trace IDs, request bodies), HAR file sanitization (jq filters for Cookie/Set-Cookie/Authorization headers), Burp Repeater/Intruder screenshot hygiene (hide request body, show only Results table for rate-limit attacks), Chrome DevTools Console PoC patterns (credentials include so cookies are not echoed, labeled console.log), screenshot capture order, filename conventions, post-submission rotation hygiene. Use BEFORE any PoC screenshot, BEFORE attaching a HAR, or whenever preparing evidence with session cookies or other-user PII. Pairs with bugcrowd-reporting and report-writing.",
+    "reports": ""
+   },
+   {
+    "name": "exploit-completion",
+    "desc": "Drive a single exploit attempt all the way to proof instead of giving up one step early — for the failure where you found the bug and wrote the right payload but never confirmed it landed. Three mechanics: (1) inspect and FOLLOW every redirect (a 3xx is a step in the flow, not the end — the reflection or state change often fires only after the Location hop); (2) diff each response against an explicit expected outcome (a named marker, a status, a body delta) — never assume a 2xx or a delivered POST means success; (3) stop and CHANGE APPROACH after N identical failures instead of re-sending the same request. Use when a payload won't land, when the exploit seems delivered but is unconfirmed, when you are following (or skipping) redirects, or when you catch yourself looping the same request. This is per-attempt proof mechanics; for 'is this signal a finding' see triage-validation, for 'don't abandon surface coverage' see redteam-mindset.",
+    "reports": ""
+   },
+   {
+    "name": "exploit-research",
+    "desc": "Turn vulnerability-scanner and CVE output into a scoped, working proof — the bridge between 'the scanner reports CVE-XXXX' and 'the exploit actually landed.' Use when you have Nessus or OpenVAS results, a service-banner-to-CVE match, an Exploit-DB/searchsploit hit, a Metasploit module, or a public PoC that needs assessing, compiling, or porting. Covers scan normalization and false-positive gates (backported patches, version-range mismatch, auth prerequisites), public-exploit sourcing and provenance checks, reading a PoC before running it, the adaptation checklist (target and callback, payload and encoder, architecture, dependencies, Python2-to-3, hardcoded paths, offsets and bad chars), and minimal-impact execution with a named success marker before handoff to exploit-completion and triage-validation. External services and internet-facing appliances only — no internal AD, privilege escalation, or post-exploit tradecraft.",
+    "reports": ""
+   },
+   {
+    "name": "grill-me",
+    "desc": "Engagement-intake interrogation — grill the operator one question at a time until the work is fully specified BEFORE any probe fires. Closes the gap where a vague scope or goal burns the engagement on out-of-scope assets and produces N/A submissions. Two intents: engagement-intake (bug-bounty or red-team — drives scope rules, accepted-impact list, crown-jewel/goal, auth material held, time budget, stop-conditions, and known out-of-scope traps into a complete scope.md + engagement brief, refusing to exit while a required field is blank) and skill-spec (interrogate a proposed new skill's trigger, in/out boundaries, provenance, and acceptance criteria before any SKILL.md is written). Pre-engagement only: it sets up the hunt, it does not stall the DO-NOT-STOP loop. Use at the very start of an engagement, before scaffolding or recon, or when an engagement or a skill idea feels underspecified. Hands off to recon/hunt or to skill authoring.",
+    "reports": ""
+   },
+   {
+    "name": "hunt-api-misconfig",
+    "desc": "Hunt API security misconfiguration — mass assignment, prototype pollution, HTTP verb tampering. Mass assignment: send {is_admin:true, role:admin, verified:true} on profile/account/reset endpoints — server blindly applies. JWT signature/crypto forging (alg:none, key confusion, kid/jku) is owned by hunt-jwt-crypto; this skill covers only non-crypto JWT handling. Prototype pollution: __proto__ injection in JSON merge / Object.assign / lodash _.merge → polluted prototype reaches sink (RCE in Node, XSS in browser). HTTP verb: GET-bypass-CSRF, X-HTTP-Method-Override, TRACE enabled. Detection: API responses with extra fields, JWTs in headers (decode at jwt.io). CORS misconfiguration (reflect-any-origin, null origin, subdomain-regex bypass, postMessage) is owned by hunt-cors. Use when hunting API misconfigs, mass-assignment, prototype pollution (JWT crypto → hunt-jwt-crypto).",
+    "reports": "0"
+   },
+   {
+    "name": "hunt-aspnet",
+    "desc": "Hunt ASP.NET-specific surface — ViewState deserialization (signed-only vs encrypted), machineKey recovery, dual-parser MAC-bypass anti-pattern, request-validator bypass, trace.axd/elmah.axd disclosure, load-balanced ViewState cross-node failures, SafeControl enumeration via reflection, customErrors mode=Off stack-trace leaks, classic Webforms .aspx/.asmx/.svc surface. Built for ASP.NET Webforms + WCF + SharePoint farms.",
+    "reports": "5"
+   },
+   {
+    "name": "hunt-ato",
+    "desc": "Hunt account takeover taxonomy — 9 distinct paths to ATO, plus chains. Paths: (1) password reset flaws (host-header injection redirects token, predictable/numeric token, Referer leak, no-expiry/reuse), (2) email change without re-auth, (3) OAuth account-link CSRF, (4) MFA bypass (per hunt-mfa-bypass), (5) session fixation, (6) JWT manipulation (forge token to another identity; crypto details → hunt-jwt-crypto), (7) password change without step-up (chain with login timing/length oracle), (8) social-recovery / security-question brute-force, (9) SSO subdomain takeover at OAuth redirect_uri. Chains: cookie theft + password oracle + no step-up = persistent ATO; lax redirect_uri = auth-code theft; dangling-CNAME takeover at redirect_uri = ATO. Validate: demonstrate real takeover of test account B from attacker A's session; OOB/Collaborator confirm blind token-leak steps. Use when hunting ATO chains, testing password reset / email change / MFA / OAuth / session / JWT, or chaining primitives toward Critical.",
+    "reports": "7"
+   },
+   {
+    "name": "hunt-auth-bypass",
+    "desc": "Hunting skill for auth bypass vulnerabilities. Built from 12 public disclosures (5 cited report URLs) across SAML XSW / parser-differential (GitHub Enterprise CVE-2025-25291/25292), SAML signature stripping (Uber, Rocket.Chat, samlify CVE-2025-47949), SAML domain enforcement bypass via control characters (HackerOne 2024), partner-portal cross-IdP assertion reuse (Slack), WordPress XMLRPC bypassing SSO (Uber), JWT alg-confusion HS256/RS256 (Jitsi), JWT signature-validation skip (Linktree, Newspack), and token-audience confusion (Argo CD CVE-2023-22482). For standalone JWT signature/crypto forging (alg:none, key confusion, kid/jku) see hunt-jwt-crypto; this skill covers JWT only inside SSO/SAML/token-trust bypass chains. SAML assertion-layer attacks (XSW, comment injection, signature stripping, XXE-in-assertion) are owned by hunt-saml; this skill owns the broader cross-protocol auth-bypass taxonomy. Use when hunting auth bypass — see the Legacy-Protocol Matrix for branded-UI vs legacy-endpoint patterns.",
+    "reports": "5"
+   },
+   {
+    "name": "hunt-brute-force",
+    "desc": "Hunt Missing/Weak Rate Limiting — login brute force, OTP/2FA brute force (10^6 keyspace), password-reset-token brute, credential stuffing, username/email enumeration via error-string / status-code / timing differences, weak password policy, missing CAPTCHA (CAPTCHA token replay / single-use / concurrency-window bypass specifics → hunt-captcha-bypass), IP-based rate-limit bypass via X-Forwarded-For and friends, ReDoS. Distinguishes hard lockout vs soft IP-throttle vs CAPTCHA-injection vs silent shadow-throttling (avoids false-negative 'no rate limit' conclusions). Medium to Critical depending on what the brute reaches (OTP→ATO = Critical).",
+    "reports": "6"
+   },
+   {
+    "name": "hunt-business-logic",
+    "desc": "Hunting skill for business logic vulnerabilities. Built from 25 cited public bug bounty reports. Covers coupon-race-stacking (Instacart, Stripe, Reverb), negative-quantity-in-cart price tampering (Upserve, Eternal/Zomato), decimal/fraction price-field overflow (Shipt), client-side checkout amount trust on PayPal redirect (WordPress.org), price-per-unit mass-assignment (Krisp), and archived-price swap / cart-TOCTOU (Stripe). Use when hunting business logic — heavy emphasis on financial-impact-demonstrated cases.",
+    "reports": "25"
+   },
+   {
+    "name": "hunt-cache-poison",
+    "desc": "Hunting skill for cache poison vulnerabilities. Built from 8 cited public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.",
+    "reports": "8"
+   },
+   {
+    "name": "hunt-captcha-bypass",
+    "desc": "Hunt CAPTCHA Bypass — 6 distinct patterns: (1) CAPTCHA field simply omitted from the request (server-side validation absent), (2) CAPTCHA token replayed from a solved challenge (no single-use enforcement), (3) CAPTCHA response accepted on a different endpoint than it was solved on (no binding to action/session), (4) static or predictable CAPTCHA values accepted (e.g. '0', 'null', empty string), (5) audio/accessibility CAPTCHA trivially solvable programmatically, (6) CAPTCHA only enforced after N failures (first N requests bypass it). Detection: intercept a successful form submission, remove the CAPTCHA field entirely, replay — if it still succeeds, server-side validation is absent. Medium severity standalone; High when it removes the only rate-limit gate protecting a login, registration, or payment endpoint.",
+    "reports": "6"
+   },
+   {
+    "name": "hunt-cicd",
+    "desc": "Hunt CI/CD pipeline vulnerabilities — GitHub Actions workflow injection (pull_request_target Pwnrequest + ${{ }}-into-shell), self-hosted runner poisoning, OIDC trust-policy abuse, Jenkins script-console RCE and CVE-2024-23897 file read, GitLab CI runner-token registration, Terraform state file leakage, artifact/log secret leakage, pipeline env-var disclosure. Use when target has a public GitHub/GitLab org, exposed CI dashboards (Jenkins/TeamCity/Drone/Argo), or build artifacts/images are reachable.",
+    "reports": "2"
+   },
+   {
+    "name": "hunt-clickjacking",
+    "desc": "Hunt Clickjacking — missing X-Frame-Options / CSP frame-ancestors lets an attacker embed the target page in an invisible iframe and trick victims into clicking buttons they cannot see (UI redressing). Targets: login flows, money transfers, account settings, OAuth confirmation pages. Confirm by fetching the page, then PROVE it frames in a real browser and a sensitive state-changing action survives the cross-site context (SameSite cookies / framebusting JS can defeat it) — header-absence alone is not a finding.",
+    "reports": "6"
+   },
+   {
+    "name": "hunt-cloud-misconfig",
+    "desc": "Hunt cloud / infrastructure misconfigurations. AWS: public S3 buckets (s3:GetObject anonymous), permissive bucket policies (PutObjectAcl public-write), exposed CloudFront origin, public Lambda function URL, public RDS snapshot, IAM credentials in JS bundles, AWS metadata accessible via SSRF. GCP: public GCS buckets, exposed Cloud Run services, leaked service account JSON. Azure: public blob containers, exposed Function App. (Kubernetes/Docker exposure is owned by hunt-k8s; CI/CD pipeline attacks by hunt-cicd; post-credential IAM escalation by cloud-iam-deep.) Detection: targeted dorking, certificate transparency, JS bundle secret extraction, port scan for known service ports. Validate: actual data read / write / RCE. Use when hunting cloud-native storage and compute misconfig (S3/GCS/Blob, IMDS-via-SSRF, serverless, public managed services).",
+    "reports": "6"
+   },
+   {
+    "name": "hunt-cors",
+    "desc": "Hunt CORS Misconfiguration — origin-reflection with credentials, null-origin trust, subdomain-regex bypass (unanchored vs unescaped-dot vs prefix-only), pre-flight (OPTIONS) gating bypass, postMessage origin checks. High only when an attacker-controlled origin can perform a CREDENTIALED cross-origin read of sensitive data and you have proven it in a browser. Use when testing API endpoints, SPAs, or any app emitting Access-Control-* headers.",
+    "reports": "7"
+   },
+   {
+    "name": "hunt-csrf",
+    "desc": "Hunting skill for csrf vulnerabilities. Built from 18 cited public bug bounty reports including modern variants — SameSite=Lax sibling-subdomain bypass (Argo CD CVE-2024-22424), GraphQL mutations-via-GET (GitLab $3,370), framework-wide CSRF middleware disabled (Stripe Dashboard $5,000), path-traversal CSRF-token bypass (GitHub Enterprise CVE-2022-23732 $10k), Origin-omission bypass (TikTok $2,500), OAuth-state null-byte (Streamlabs), WebSocket CSRF / CSWSH (Coda), default-SameSite email-change → ATO (YoYo Games $400), social-account-link CSRF (HackerOne), JSON-CSRF via text/plain on email-change (TikTok $500). Use when hunting modern CSRF — heavy emphasis on chain-to-ATO patterns.",
+    "reports": "18"
+   },
+   {
+    "name": "hunt-deserialization",
+    "desc": "Hunt Insecure Deserialization — Java gadget chains (ysoserial), PHP object injection (phpggc), Python pickle RCE, .NET BinaryFormatter, Ruby Marshal.load, JNDI/Log4Shell. RCE via deserialization is almost always Critical. Use when target runs Java, PHP serialization, Python pickle, .NET, or Ruby on Rails.",
+    "reports": "20"
+   },
+   {
+    "name": "hunt-dispatch",
+    "desc": "Skill-set loader for /hunt orchestrator. Fingerprints the target, picks the right platform attack skills, and loads the Red Team or WAPT skill set. Use when /hunt has just received a mode answer (redteam or wapt + blackbox|greybox) and needs to load the appropriate skills and print the taxonomy. Not for direct user invocation.",
+    "reports": "0"
+   },
+   {
+    "name": "hunt-dom",
+    "desc": "Hunt client-side DOM vulnerabilities — DOM Clobbering (overwrite JS globals via HTML injection), PostMessage hijacking (missing origin check), Service Worker abuse (intercept requests from same-origin script), CSS Injection/Exfiltration (attribute selectors → token char-by-char via OOB), client-side template injection, dangerouslySetInnerHTML. Grounded in named public research: Gareth Heyes / PortSwigger DOM-clobbering + DOM-Invader, Michał Bentkowski DOMPurify clobbering bypasses, jQuery htmlPrefilter XSS (CVE-2020-11022 / CVE-2020-11023), d0nut CSS-exfil research. Use when hunting DOM-XSS, client-side auth bypass, or token exfiltration without server-side interaction.",
+    "reports": "14"
+   },
+   {
+    "name": "hunt-exceptional-conditions",
+    "desc": "Hunt mishandling of exceptional conditions — feed an endpoint malformed/unexpected input (wrong type, broken JSON, oversized field, null byte) and make it fail OPEN or leak internals: a verbose stack-trace / framework error page that discloses ORM internals, server file paths, library versions, or a language traceback. Use on any input-accepting endpoint (JSON APIs, forms, query params). Medium-High when the leak exposes internal structure that arms a deeper attack.",
+    "reports": "0"
+   },
+   {
+    "name": "hunt-file-upload",
+    "desc": "Hunt file upload bugs — RCE via webshell, XSS via SVG/HTML, SSRF via XXE in DOCX, path traversal via filename. Bypass tables (10 techniques): double extension (shell.php.jpg if server checks last ext only), magic bytes spoofing (PNG header on PHP), null byte (shell.php\\0.jpg), case (PHP, .Php, .pHP), .htaccess upload to enable execution, SVG with <script>, HTML/SVG XSS, DOCX with embedded XXE, ZIP slip (../../../etc/passwd in archive), polyglot files. Detection: any /upload, /avatar, /profile-picture, /attachment, /import endpoint. Test: upload PHP/JSP/ASPX shells, request via direct URL, check response. Validate: actual code execution (whoami output) for RCE; reflected XSS in profile-photo URL. Use when testing file upload features, avatar/attachment endpoints, import/export functions, XML/DOCX/ZIP processors. Real paid examples.",
+    "reports": "5"
+   },
+   {
+    "name": "hunt-fintech-graphql",
+    "desc": "Hunt fintech-specific GraphQL vulnerabilities: money-movement mutations (transfers, redemptions, withdrawals, card top-ups), ledger/balance/portfolio query IDOR, decimal-precision and rounding abuse, idempotency-key bypass enabling double-spend, KYC/PII field-level authorization gaps, and admin-override mutations reachable via mass assignment. Distinct from hunt-graphql, which owns generic GraphQL discovery and IDOR/mutation methodology — this skill owns the delta introduced when a GraphQL layer sits in front of a ledger, wallet, payments, banking, brokerage, or lending backend, where a resolver bug moves real money instead of just leaking data. Use when hunting a fintech, banking, payments, wallet, neobank, brokerage, or lending target that exposes a GraphQL API, or when a schema/response includes balance, transfer, ledger, redeem, quote, KYC, or account-linking fields.",
+    "reports": "0"
+   },
+   {
+    "name": "hunt-forgot-password",
+    "desc": "Hunt Forgot Password / Account Recovery Authentication Flaws — 5 distinct patterns: (1) username enumeration via different responses for valid vs invalid email, (2) reset token exposed directly in the API response body, (3) reset token not invalidated after use (replay), (4) password reset link works from a different IP/browser (no binding), (5) no rate limit on the reset request endpoint. These are the standalone recovery-flow broken-auth primitives — distinct from reset-email host-header poisoning (hunt-host-header) and the full ATO chain (hunt-ato owns password-reset as an ATO path; prove the primitive here, chain it there). Detection: trace the full forgot-password flow from request to token to use; check response diffs between valid/invalid emails; test token replay after consumption. Medium to High (enumeration=Medium, token-reuse=High, account-takeover=Critical when chained to known-email).",
+    "reports": "6"
+   },
+   {
+    "name": "hunt-graphql",
+    "desc": "Hunting skill for graphql vulnerabilities. Built from 26 cited public bug bounty reports across IDOR via node() / GID, mutation IDOR including AI/LLM features, cross-tenant IDOR, SSRF via argument, batching-DoS, query-cost-bypass, SQLi via argument, broken-object-level-authz, auth-bypass via unscoped mutations, and PII exposure from missing field-level authz. Use when hunting graphql on any target.",
+    "reports": "26"
+   },
+   {
+    "name": "hunt-grpc",
+    "desc": "Hunt gRPC vulnerabilities — server reflection enabled (enumerate all services/methods), missing authentication / metadata-stripping on internal endpoints, plaintext gRPC over HTTP/2, internal endpoint disclosure, proto file leakage, gRPC-Web/grpc-gateway transcoding injection, and HTTP/2 Rapid Reset DoS (CVE-2023-44487). Use when target exposes port 50051 / 443 / 8443 / 9090 with HTTP/2, when grpcurl/grpcui detects reflection, when an Envoy or grpc-gateway proxy is fronting a microservice, or when recon reveals a microservice architecture.",
+    "reports": "1"
+   },
+   {
+    "name": "hunt-host-header",
+    "desc": "Hunt Host Header Injection — password reset poisoning → ATO, web cache poisoning via unkeyed Host/X-Forwarded-Host, routing-based SSRF (Host picks upstream → cloud metadata/internal services), path-override SSRF/ACL-bypass (X-Original-URL/X-Rewrite-URL), OAuth redirect_uri/issuer poisoning, and absolute-URL link poisoning in emails. High to Critical when it reaches ATO or mass cache poisoning. Built on public Host-header research (PortSwigger 'Practical web cache poisoning' + James Kettle, and the classic password-reset-poisoning class). Use on any forgot-password flow, CDN/reverse-proxy-fronted app, OAuth/OIDC endpoint, or absolute-URL-in-email feature.",
+    "reports": "2"
+   },
+   {
+    "name": "hunt-html-injection",
+    "desc": "Hunt HTML Injection — user-supplied input is rendered as raw HTML in the response without sanitisation, allowing an attacker to inject arbitrary HTML tags (but not necessarily JavaScript). Lower severity than XSS but enables phishing, UI manipulation, and credential harvesting via injected forms. Use when testing text-display surfaces (search results, profile fields, comments, error messages, feedback forms). For markup that executes JavaScript, escalate to hunt-xss.",
+    "reports": "6"
+   },
+   {
+    "name": "hunt-http-smuggling",
+    "desc": "Hunt HTTP request smuggling (CL.TE, TE.CL, H2.CL, H2.TE). Cause: front-end proxy and back-end server disagree on where one request ends and the next begins (Content-Length vs Transfer-Encoding header parsing inconsistency). CL.TE: front-end uses CL, back uses TE → smuggle by sending TE: chunked but with body that fits CL count. TE.CL: opposite. H2.CL: HTTP/2 downgrade, smuggle CL into HTTP/1.1 back-end. Detection tools: Burp HTTP Request Smuggler extension, smuggler.py, h2csmuggler. Confirm: time-delay technique (smuggled GET with 30s timeout) — if front-end returns slow on next victim request, smuggling works. Validate: cache poisoning chain (smuggle request that gets cached for victim), credential theft (smuggle X-Forwarded-For override that captures next user's cookies), bypass auth (smuggled internal-path request). Real paid examples from major CDN deployments. Use when hunting H1 paid programs running CDN+origin stacks, when targeting load balancer / WAF bypass.",
+    "reports": "12"
+   },
+   {
+    "name": "hunt-idor",
+    "desc": "Hunting skill for idor vulnerabilities. Built from 39 cited public bug bounty reports. Use when hunting idor on any target.",
+    "reports": "39"
+   },
+   {
+    "name": "hunt-jwt-crypto",
+    "desc": "Hunt JWT cryptographic failures — alg:none signature-stripping and RS256→HS256 key-confusion that let an attacker forge a token for any identity (e.g. an admin) without knowing a secret. Use when the app authenticates with a JSON Web Token (an `eyJ...` Bearer token in the Authorization header, a cookie, or a login response). This skill OWNS JWT signature/crypto forgery (alg:none, key confusion, kid/jku header injection); hunt-ato covers JWT as one ATO path, hunt-auth-bypass covers SSO/SAML token trust, hunt-api-misconfig covers non-crypto JWT handling. Critical when a forged token grants access to another user's data or an admin-only endpoint.",
+    "reports": "6"
+   },
+   {
+    "name": "hunt-k8s",
+    "desc": "Hunt Kubernetes & Docker — API anonymous access, kubelet 10250 exec (SPDY/WebSocket, NOT plain POST) and the simpler /run primitive, etcd 2379 unauth, dashboard skip-login, RBAC misconfig, secret/SA-token abuse, docker.sock host escape, runc/container-escape (Leaky Vessels CVE-2024-21626), API-server-mediated nodes/proxy RCE, EphemeralContainers node-shell, bound/projected SA-token audience+expiry abuse, admission-controller bypass, Helm/Tiller remnants. Use when target runs containerized infra, exposes K8s ports (6443/10250/10255/2379/8443), or cloud metadata reveals K8s service accounts.",
+    "reports": "18"
+   },
+   {
+    "name": "hunt-laravel",
+    "desc": "Hunt Laravel specific vulnerabilities — Debug mode leakage (APP_DEBUG=true exposes full stack trace + env vars), Laravel Telescope/Horizon dashboard unauthorized access, Ignition RCE (CVE-2021-3129), Signed URL manipulation, Queue Worker abuse, mass assignment via Eloquent, deserialization via cookies, .env file exposure. Use when target runs Laravel (PHP) — detected via X-Powered-By, Laravel session cookies, or /storage/ paths.",
+    "reports": "3"
+   },
+   {
+    "name": "hunt-ldap",
+    "desc": "Hunt LDAP Injection and XPath Injection — authentication bypass, blind char-by-char attribute exfiltration, AD user/group enumeration, XML-store XPath bypass. Covers the LDAP special-character set (* ( ) \\\\ NUL /), search-filter-context vs DN-injection, parenthesis-balancing, AND/OR filter logic, and {SSHA}/{CRYPT} userPassword exfil on non-AD directories. Use when target uses LDAP/AD authentication, corporate SSO with a directory backend, an address-book/people-search API, or XML-based data stores queried with XPath.",
+    "reports": "0"
+   },
+   {
+    "name": "hunt-lfi",
+    "desc": "Hunt Local File Inclusion (LFI), Remote File Inclusion (RFI), and Path Traversal — /etc/passwd read, log poisoning → RCE, PHP filter-chain RCE (no upload needed), php:// / data:// / zip:// / phar:// wrappers, RFI via allow_url_include, directory traversal read/write/delete. Covers OOB/blind LFI confirmation and false-positive discipline. Use when hunting file-include or path-traversal bugs on any target.",
+    "reports": "24"
+   },
+   {
+    "name": "hunt-llm-ai",
+    "desc": "Hunt LLM/AI feature bugs — prompt injection, indirect injection, exfiltration via tool-use/markdown, ASCII smuggling, agentic AI security (OWASP Agentic Apps 2026, ASI01-ASI10). Patterns: direct injection ('ignore previous instructions'), indirect injection via documents/web pages/email the model reads, ASCII smuggling (Unicode Tags block U+E0000-U+E007F, invisible to humans, decoded by the model), tool-use exfiltration (model has fetch/browse tool, attacker injects OOB URL, model exfils chat history/secrets), markdown-image zero-click exfil, system-prompt extraction, IDOR-via-AI (cross-tenant data). Targets: chatbots, RAG, summarizers, agentic copilots, MCP tools. Detection: any LLM-backed endpoint, doc upload triggering AI processing, autonomous agent with tools. Validate: OOB/Collaborator callback for exfil, verbatim-reproducible system-prompt leak (run twice), verifiable cross-tenant leak or RCE. Confabulation is NOT a finding. Use when hunting AI features, chatbots, RAG, agentic systems, MCP.",
+    "reports": "21"
+   },
+   {
+    "name": "hunt-mfa-bypass",
+    "desc": "Hunt MFA / 2FA bypass — 7 distinct patterns. (1) MFA not enforced on sensitive endpoints (password change, email change accept without MFA challenge), (2) MFA-step skip via direct navigation to post-login URL, (3) MFA-token replay (same code accepted twice), (4) brute-force the 6-digit OTP without rate limit (10^6 attempts at server speed), (5) race condition on OTP validation, (6) recovery-code dump via /api/me, (7) backup factor downgrade (SMS factor with no rate limit). Plus the chain: cookie theft + password oracle + no step-up = ATO without MFA challenge. Detection: trace auth flow in Burp, find every state transition, check if MFA is middleware-gated vs per-endpoint, check OTP entropy and rate limit on OTP-validate. Validate: attacker session reaching post-MFA state. Use when hunting auth bypass, MFA flows, chaining primitives toward ATO.",
+    "reports": "5"
+   },
+   {
+    "name": "hunt-misc",
+    "desc": "Hunting skill for misc vulnerabilities. Built from public bug bounty reports. Use when hunting misc on any target.",
+    "reports": ""
+   },
+   {
+    "name": "hunt-nextjs",
+    "desc": "Hunt Next.js specific vulnerabilities — Server Actions arbitrary function execution, Middleware auth bypass via static asset paths, ISR cache poisoning, Image Optimization SSRF (/_next/image), RSC payload leakage, getServerSideProps injection, source map exposure, debug endpoint leakage. Use when target runs Next.js 13/14/15 or any React SSR framework.",
+    "reports": "0"
+   },
+   {
+    "name": "hunt-nodejs",
+    "desc": "Hunt Node.js specific vulnerabilities — Prototype Pollution → RCE chains (lodash/merge/assign), Express trust proxy misconfiguration, child_process/eval injection, template engine SSTI (EJS/Pug/Handlebars), path traversal in file servers, require() injection, environment variable exfil via /proc/self/environ. Use when target runs Node.js/Express/Fastify/NestJS/Koa.",
+    "reports": "28"
+   },
+   {
+    "name": "hunt-nosqli",
+    "desc": "Hunt NoSQL Injection — MongoDB operator injection ($where, $regex, $gt, $ne), CouchDB, Redis command injection, auth bypass via NoSQLi, data dump. Use when target uses MongoDB/Mongoose, CouchDB, Redis, or shows NoSQL error messages.",
+    "reports": "5"
+   },
+   {
+    "name": "hunt-ntlm-info",
+    "desc": "Hunt NTLM/Negotiate information disclosure on internet-reachable IIS/SharePoint/Exchange. Anonymous NTLM Type-2 challenge capture leaks NetBIOS domain, internal DNS forest, computer name, AD timestamp via AV_PAIRS structure. Default Windows-installer hostnames (WIN-XXXXXXXXXXX pattern) signal lazy provisioning. Use when target advertises `WWW-Authenticate: NTLM` or `Negotiate` headers anonymously.",
+    "reports": ""
+   },
+   {
+    "name": "hunt-oauth",
+    "desc": "Hunting skill for oauth vulnerabilities. Built from 22 cited public bug bounty reports. Use when hunting oauth on any target.",
+    "reports": "22"
+   },
+   {
+    "name": "hunt-open-redirect",
+    "desc": "Hunt Open Redirect — all types including low-impact, chained to OAuth token theft → ATO, phishing chains. URL parameter manipulation, JavaScript redirect, meta refresh, header injection. Use when hunting redirect bugs or building ATO chains.",
+    "reports": "7"
+   },
+   {
+    "name": "hunt-race-condition",
+    "desc": "Hunting skill for race condition vulnerabilities. Built from 10 cited public bug bounty reports including modern HTTP/2 single-packet attack cases (James Kettle DEF CON 2023 \"Smashing the State Machine\"; RyotaK / Flatt Security 10,000-request first-sequence-sync expansion 2024). Covers coupon double-redemption, gift-card double-spend, MFA-OTP-validate race, account-create race, faucet/crypto token double-mint, email-activation race, vote/upvote inflation, password-reset token race, rate-limit bypass via concurrent requests. Use when hunting race conditions, TOCTOU bugs, MFA-bypass-via-timing.",
+    "reports": "10"
+   },
+   {
+    "name": "hunt-rag-vector",
+    "desc": "Hunt vector-store / embedding-layer weaknesses in RAG pipelines (OWASP LLM08 Vector and Embedding Weaknesses) — persistent corpus poisoning that survives across sessions and users (distinct from one-shot indirect prompt injection, which is owned by hunt-llm-ai), cross-tenant vector-database IDOR (unauthenticated or unscoped queries against Pinecone/Weaviate/Chroma/Milvus/Qdrant/pgvector), source-text/metadata leakage in similarity-search results, and retrieval-hijack via adversarial embedding proximity ('SEO poisoning' for RAG). Targets: any app with a shared knowledge base, document upload feeding a chatbot, or a directly reachable vector-DB port. Validate: a second, clean session/account must inherit a poisoned result, or a cross-tenant artifact must be independently verifiable — confabulation is not a finding, same bar as hunt-llm-ai. Use when target is RAG-backed, exposes a vector-DB port, or lets users upload documents that other users' queries later retrieve.",
+    "reports": "0"
+   },
+   {
+    "name": "hunt-rce",
+    "desc": "Hunting skill for rce vulnerabilities. Built from 87 cited public bug bounty reports. Use when hunting rce on any target.",
+    "reports": "87"
+   },
+   {
+    "name": "hunt-saml",
+    "desc": "Hunt SAML / SSO attacks. Patterns: XML Signature Wrapping (XSW) — modify Assertion while keeping Signature valid by relocating signed element, comment injection in NameID (admin@target.com<!--evil-->@attacker.com → some parsers see admin@target.com), signature stripping (remove Signature element entirely, server should reject but doesn't), key confusion (signed by attacker's IdP, accepted by SP), audience-restriction not validated, replay attack (same Assertion accepted twice within validity window). Tools: SAML Raider Burp extension, samlmagic, manual XML manipulation. Detection: any /saml endpoint, /Shibboleth.sso, /sso/saml/, Microsoft ADFS endpoints. Validate: account takeover via altered NameID, admin role injection via altered AttributeStatement. Use when hunting SSO flows, when SAML AssertionConsumerService is reachable, when chaining IdP-trust to SP-impersonation.",
+    "reports": "6"
+   },
+   {
+    "name": "hunt-session",
+    "desc": "Hunt Session Management vulnerabilities — session fixation (no regeneration on login), insufficient invalidation on logout / password-change / email-change, predictable or low-entropy session IDs, JWT-as-session with no exp/revocation, refresh-token rotation/reuse-detection gaps, OAuth/SSO session linkage, device-bound-session (DBSC) downgrade, and cookie attribute issues (Secure/HttpOnly/SameSite/__Host-). Validate with TWO real sessions (attacker A + victim B), body-diff every 200, and OOB confirmation for theft chains. Medium to Critical (fixation→admin hijack, no-invalidation→persistent ATO).",
+    "reports": "2"
+   },
+   {
+    "name": "hunt-shadow-api",
+    "desc": "Hunt shadow / zombie / undocumented API surface (OWASP API9 Improper Inventory Management) — enumerate the full API version history (v1/v2/beta/legacy paths, header- and subdomain-based versioning), pull and diff every reachable OpenAPI/Swagger spec (including ones only findable via the Wayback Machine), and behaviorally diff old vs. current versions for auth/rate-limit/validation regressions rather than just response-shape differences. Distinct from hunt-api-misconfig, which owns exploitation once you have a spec or endpoint (mass assignment, JWT, OData, Swagger-chain attacks); distinct from hunt-subdomain, which owns host-level discovery. This skill owns the version-inventory and behavioral-diff workflow itself. Use when the target has versioned API paths, multiple specs, a changelog referencing deprecated endpoints, or a mobile app whose hardcoded backend calls look older than the current web app's.",
+    "reports": "0"
+   },
+   {
+    "name": "hunt-sharepoint",
+    "desc": "Hunt Microsoft SharePoint Server (2013/2016/2019/Subscription Edition) on-prem farms — anonymous endpoint enumeration, version disclosure, legacy SOAP login bypass (Authentication.asmx), ToolShell precondition chain (CVE-2025-53770), SafeControl reflection enumeration via Picker.aspx, NTLM Type-2 AD topology disclosure, custom-branding module discovery, EoL farm permanent-CVE-window exploitation, FormDigest anonymous issuance, file-extension blocklist NOT-an-oracle pattern, custom-zone Forms auth bridging on-prem AD. Use when target has SharePoint headers (SPRequestGuid, X-MS-InvokeApp, X-SharePointHealthScore, MicrosoftSharePointTeamServices) or paths (/_layouts/15/, /_vti_bin/, /_api/, /_catalogs/).",
+    "reports": "5"
+   },
+   {
+    "name": "hunt-source-leak",
+    "desc": "Hunt source code and build artifact leakage — JavaScript source maps (.js.map) reconstructing TypeScript/ES6 source, Swagger/OpenAPI JSON endpoint discovery, .env/.git exposure, webpack chunks with hardcoded secrets, robots.txt/security.txt recon, build-info files, asset-manifest.json API route discovery, .DS_Store file listing. Use at the START of every recon session — these findings often unlock the entire attack surface.",
+    "reports": "7"
+   },
+   {
+    "name": "hunt-spa-api",
+    "desc": "Discover a single-page-app's hidden backend API from its public JS bundle, then test that API for broken access control / missing authentication. One of the highest-yield web plays in modern recon — SPAs ship their entire backend route map to the browser, and the API behind them is frequently missing the auth middleware the login page implies. Built from an authorized engagement where this play found an unauthenticated financial API that an ASM scan reporting hundreds of \"Criticals\" completely missed. Use whenever a target serves a JS-heavy SPA (React/Vue/Angular/Next), an \"app\"/\"console\"/\"dashboard\"/\"portal\" subdomain, or any `*api*` host shows up in recon. Leaked build artifacts (source maps / .env / .git / asset-manifest) are owned by hunt-source-leak; API version-inventory and behavioral diffing by hunt-shadow-api; this skill owns mapping a live SPA's backend routes from its JS bundle and testing them for broken access control / missing auth.",
+    "reports": ""
+   },
+   {
+    "name": "hunt-springboot",
+    "desc": "Hunt Spring Boot specific vulnerabilities — Actuator endpoints (heapdump, env, loggers, mappings, shutdown), Spring Expression Language (SpEL) injection → RCE, H2 console RCE, Jolokia JMX exposure, Spring4Shell (CVE-2022-22965), Spring Cloud Function SPEL (CVE-2022-22963), heap dump credential extraction. Use when target runs Spring Boot — detected via X-Application-Context header, /actuator, Whitelabel Error Page, or Java stack traces.",
+    "reports": "9"
+   },
+   {
+    "name": "hunt-sqli",
+    "desc": "Hunting skill for sqli vulnerabilities. Built from 29 cited public bug bounty reports including modern NoSQL injection (Rocket.Chat CVE-2021-22911 MongoDB $regex, Mongoose ORM CVE-2024-53900 $where bypass), modern ORM raw-fragment SQLi (Django CVE-2024-42005, Sequelize GHSA-wrh9-cjv3-2hpw), second-order SOQL injection (HackerOne Salesforce), time-based blind SQLi in GraphQL resolvers, and SQLi on OIDC-proxy backends. Use when hunting SQLi on any target. Dedicated NoSQL operator injection (MongoDB/CouchDB $where/$regex/$ne) is owned by hunt-nosqli — NoSQL appears here only as adjacent ORM/WAF context.",
+    "reports": "29"
+   },
+   {
+    "name": "hunt-ssrf",
+    "desc": "Hunting skill for ssrf vulnerabilities. Built from 34 cited public bug bounty reports including AWS metadata SSRF (HackerOne $25k Analytics PDF, Shopify Exchange $25k, Capital One 106M-record breach, Dropbox/HelloSign $4,913), GCP metadata SSRF (Snapchat $4k), Azure IMDS SSRF (Azure DevOps $15k chain, ChatGPT Custom Actions MSRC), DNS rebinding SSRF (Concrete CMS, GitLab UrlBlocker), gopher-protocol-to-Redis-RCE (Yahoo Mail $15k), link-preview SSRF (Reddit Matrix $6k), and headless-browser PDF-generator SSRF chains. Use when hunting SSRF on any target — OOB Collaborator confirmation mandatory for blind cases.",
+    "reports": "34"
+   },
+   {
+    "name": "hunt-ssti",
+    "desc": "Hunt server-side template injection (SSTI) across Jinja2 (Flask/Django), Twig (Symfony), Freemarker (Java), ERB (Rails), Spring, Velocity, Mako, Thymeleaf, Smarty. Detection probes use double-curly and dollar-curly math expressions evaluated server-side. Once an engine is fingerprinted, escalate to RCE via the engine-specific class-walker, callback-registrar, or Execute-utility patterns documented in disclosed reports. Detection patterns: error messages reveal engine, blank or numeric eval reveals expression mode. Targets: email templates, PDF/report generators, CMS preview features, error pages with user input. Use when hunting RCE via template rendering, when content shows engine fingerprints, when finding endpoints that compose strings with user input before render.",
+    "reports": "6"
+   },
+   {
+    "name": "hunt-subdomain",
+    "desc": "Hunting skill for subdomain takeover vulnerabilities. Includes modern provider fingerprints — Microsoft Azure DevOps `cloudapp.azure.com` regional-pool re-issue (1-click OAuth ATO via wildcard `reply_to`, Binary Security), Zendesk help-desk takeover → email interception → password reset chain (0xprial writeup), Vercel `cname.vercel-dns.com` deleted-project takeover, plus general Fastly CDN service re-attach and S3 dangling-bucket cookie-scope techniques. Use when hunting subdomain takeover — emphasis on ATO-chain primitives (OAuth `redirect_uri`, cookie-domain, email DNS).",
+    "reports": "9"
+   },
+   {
+    "name": "hunt-tls-network",
+    "desc": "Hunt TLS/SSL and DNS misconfigurations — missing HSTS (downgrade attack), weak cipher suites, expired/invalid certificates, mTLS bypass, missing SPF/DKIM/DMARC (email spoofing), DNS Zone Transfer (AXFR), dangling CNAME subdomain takeover, CAA records. Most of these are Info/Low on their own — this skill is opinionated about which findings actually pay (spoofable DMARC with delivered-to-inbox proof, AXFR returning internal hosts, dangling-CNAME takeover) versus which get rejected as best-practice noise (missing CAA, missing HSTS with no MitM position). Use during recon to find infrastructure weaknesses, and to TRIAGE them honestly before reporting.",
+    "reports": "6"
+   },
+   {
+    "name": "hunt-websocket",
+    "desc": "Hunt WebSocket vulnerabilities — Cross-Site WebSocket Hijacking (CSWSH), missing/weak Origin validation on the WS handshake, no per-message authentication, message tampering, socket.io namespace/room authorization bypass, and handshake-layer Upgrade smuggling. Use when target has WebSocket endpoints (ws:// or wss://), socket.io / SignalR / Phoenix Channels, real-time features, chat, live dashboards, notifications, or trading platforms.",
+    "reports": "8"
+   },
+   {
+    "name": "hunt-xss",
+    "desc": "Hunting skill for xss vulnerabilities. Built from 29 cited public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.",
+    "reports": "29"
+   },
+   {
+    "name": "hunt-xxe",
+    "desc": "Hunting skill for xxe vulnerabilities. Built from 21 cited public bug bounty reports including SVG-upload XXE, Office-doc (PPTX/DOCX) XXE, SOAP XXE, SAML AssertionConsumer XXE, blind OOB XXE via DTD callback, parameter-entity XXE, XXE-to-LFI, XXE-to-SSRF, and XXE-to-RCE chains (Adobe Commerce CosmicSting CVE-2024-34102). Use when hunting XXE on any target — emphasis on OOB-Or-It-Didn't-Happen Gate for blind cases.",
+    "reports": "21"
+   },
+   {
+    "name": "ios-redteam-pipeline",
+    "desc": "End-to-end iOS red-team pipeline — IPA acquisition (App Store extraction, TestFlight, enterprise/ad-hoc sideload), class-dump/Hopper/Ghidra static analysis, Info.plist + entitlements + Keychain secret extraction, App Transport Security (ATS) misconfig + certificate-pinning bypass (frida-ios-dump, objection, SSL Kill Switch 2), URL-scheme / Universal Link hijack, exported-service enumeration, Frida runtime instrumentation. Companion to apk-redteam-pipeline for the iOS side of a mobile app catalogue. Use when target has an iOS app (App Store listing, TestFlight link, enterprise MDM distribution), when an IPA URL is found hosted on a web server, or when post-recon mentions \"iOS app\" / \"mobile app\" in scope alongside an Apple developer account.",
+    "reports": "0"
+   },
+   {
+    "name": "m365-entra-attack",
+    "desc": "Microsoft 365 / Entra ID red-team attack chain — current 2026 reality. AADSTS code reference, user enumeration vectors (with hardening status), Smart Lockout math, Conditional Access bypass options, ROPC + SAML SSO browser flow, Burp/Playwright templates. Built from authorized red-team work where ROPC spray surfaced pre-existing lockouts and CA-blocked credentials, plus real-time external attacker activity correlation. Use for any M365/Entra credential attack, password spray, user enumeration, CA-bypass exploration, or active-attacker-detection scenario.",
+    "reports": "1"
+   },
+   {
+    "name": "meme-coin-audit",
+    "desc": "Meme coin and token security audit — rug pull detection (honeypot, hidden mint, fee manipulation, LP lock bypass), Solana SPL token analysis (freeze authority, mint authority, metadata mutability), Token-2022 extension risks (transfer hooks, permanent delegate), DEX liquidity pool attacks (sandwich amplification, LP drain, bonding curve exploits), pump.fun/Raydium/Jupiter integration risks, and real exploit examples from 2024-2025. Use for any token audit, rug pull assessment, meme coin security review, or pre-investment due diligence.",
+    "reports": ""
+   },
+   {
+    "name": "mid-engagement-ir-detection",
+    "desc": "Methodology for detecting client SOC patches, attacker activity, and security-state changes that occur DURING a red-team engagement — and converting those observations into deliverable findings. Built from authorized red-team work where the client patched a confirmed SQLi within 30 minutes of detection AND an external attacker locked multiple new accounts during a single test session. Use when (a) running ANY active engagement against a monitored target, (b) a previously-confirmed finding stops reproducing, (c) baseline timing shifts unexpectedly, or (d) you notice response patterns changing during testing.",
+    "reports": "1"
+   },
+   {
+    "name": "offensive-osint",
+    "desc": "Operational arsenal for authorized external red-team and bug-bounty recon. Concrete probes, wordlists, regexes, dorks, curl one-liners for: subdomain enum, GraphQL/Swagger/REST discovery, identity fabric (Entra/Okta/ADFS/Google/SAML/M365 deep — Teams/SharePoint/OneDrive), cloud bucket enum (S3/GCS/Azure), CDN/WAF bypass, origin discovery, vendor fingerprinting (Citrix/F5/Pulse/Fortinet/PaloAlto/Cisco/VMware), CI/CD exposure, 48-pattern secret-scan catalog (AWS/GCP/GitHub/Stripe/Slack/Anthropic/OpenAI/Atlassian/DataDog/npm/PyPI), Postman workspaces, breach correlation (HudsonRock/HIBP/DeHashed/IntelX), TLS/JA3 audit, certificate transparency, JS endpoint extraction, package registry leaks, mobile/APK recon, sat imagery, sector-specific recon (healthcare DICOM, finance SWIFT, ICS/SCADA Modbus/BACnet). Detail content in 15 modular reference files, loaded on demand. Use for any authorized recon: scoping, asset discovery, attack-path mapping, secret triage, severity scoring.",
+    "reports": ""
+   },
+   {
+    "name": "okta-attack",
+    "desc": "Okta-as-IdP red-team attack chain — tenant discovery, user enumeration (multiple vectors), authentication flow analysis (factors enumeration, push-notification fatigue, SMS bypass), password spray with lockout discipline, Okta-specific phishing primitives (kits, FastPass abuse, OIDC redirect_uri tampering), MFA enumeration, post-compromise admin API surface. Many enterprise orgs use Okta instead of (or alongside) Entra ID. Distinct endpoints, distinct rate-limiting, distinct factor flows. Use when recon shows `<tenant>.okta.com`, `<tenant>.okta-emea.com`, `<tenant>.oktapreview.com`, or autodiscover-style records pointing at Okta IdP.",
+    "reports": "8"
+   },
+   {
+    "name": "osint-methodology",
+    "desc": "Plan and run OSINT for authorized red-team reconnaissance and external attack-surface assessments. Use for seed discovery, asset expansion and enrichment, exposure analysis, and reporting. Covers asset graphs, identity and authentication mapping, APIs, JavaScript, mobile and cloud surfaces, exposure confidence and severity, detectability-aware probing, read-only validation, CVE/EPSS/KEV prioritization, threat-actor attribution, cryptocurrency tracing, image and video forensics, and chronolocation.",
+    "reports": ""
+   },
+   {
+    "name": "recon-scope-triage",
+    "desc": "Triage ASM/recon output for ownership before testing — separate the target's real assets from namespace-collision noise. Automated recon keyword-matches on the brand name, so for any target whose name is a common/dictionary word, the output is dominated by assets belonging to UNRELATED same-named companies (repos, cloud buckets, mobile apps, breach corpora, typosquats). Built from an authorized engagement where an ASM report's \"Criticals\" were overwhelmingly false positives and the combo/repos/mobile/bucket lists were polluted with unrelated same-named orgs. Use at the START of any engagement, immediately on receiving any ASM/recon/OSINT dataset, BEFORE testing anything.",
+    "reports": "1"
+   },
+   {
+    "name": "redteam-mindset",
+    "desc": "Red-team operator discipline — the mindset corrections that separate offensive testing from defensive WAPT. Built from authorized red-team work where conservative defaults caused multiple findings to be missed and one to be incorrectly retracted. Use at the START of any red-team engagement and again whenever feeling stuck or considering \"stopping\" on a defended target. The single most important skill to load when scope is \"external red team\" not \"bug bounty / WAPT\".",
+    "reports": "1"
+   },
+   {
+    "name": "redteam-report-template",
+    "desc": "Client-facing red-team deliverable format — codifies the Subject / Observations / Description / Impact / Recommendation / PoC structure used for external red-team engagements (not bug-bounty platform reports). Different audience, different tone, different cadence. Built from an authorized engagement deliverable where 14 findings were packaged into a 52KB MD + 2.2MB DOCX with 16 embedded screenshots. Use when the engagement is \"external red team for an enterprise client\" (not H1/Bugcrowd/Intigriti), when generating the final report, when the client has specified a custom report format, or when packaging findings into DOCX/PDF.",
+    "reports": "1"
+   },
+   {
+    "name": "regression-hunting",
+    "desc": "Use when re-testing a target you've hunted before, on a retainer/continuous-scope program, or any time the question is \"what changed since last time?\" rather than \"what's here?\". Diff-based hunting against the deterministic `cbh diff` engine — surfaces new assets, new ranked endpoints, tech-stack drift, status-code flips, and newly flagged secrets since the last recon snapshot, so re-runs find fresh surface instead of re-reading surface already cleared.",
+    "reports": ""
+   },
+   {
+    "name": "report-writing",
+    "desc": "Bug bounty report writing for H1/Bugcrowd/Intigriti/Immunefi — report templates, human tone guidelines, impact-first writing, CVSS 3.1 scoring, title formula, impact statement formula, severity decision guide, downgrade counters, pre-submit checklist. Validation gates and the submittability/always-rejected decision are owned by triage-validation; this skill owns the written report itself (templates, tone, formulas). Use after validating a finding and before submitting. Never use \"could potentially\" — prove it or don't report.",
+    "reports": ""
+   },
+   {
+    "name": "security-arsenal",
+    "desc": "Security payloads, bypass tables, wordlists, gf pattern names, always-rejected bug list, and conditionally-valid-with-chain table. Use when you need specific payloads for XSS/SSRF/SQLi/XXE/NoSQLi/command injection/SSTI/IDOR/path-traversal/HTTP smuggling/WebSocket/MFA bypass, or bypass techniques. Submittability and the always-rejected / what-NOT-to-submit decision are owned by triage-validation.",
+    "reports": ""
+   },
+   {
+    "name": "supply-chain-attack-recon",
+    "desc": "External recon for software supply-chain attack surface — package-namespace squatting candidates, dependency-confusion vulnerabilities, GitHub Actions injection openings, container image registry exposure, SBOM mining, internal-package-name leakage, and CI/CD configuration exposure. Reconnaissance and identification ONLY — actual package publishing / typosquat attacks are EXTERNAL-OFFENSIVE and require explicit written sign-off because they can affect the entire npm/PyPI ecosystem. Use when the target has a public GitHub org, when their build artifacts/SBOMs are reachable, when their docker images are on Docker Hub/GHCR, or when you find internal package names in their JS bundles.",
+    "reports": "12"
+   },
+   {
+    "name": "triage-validation",
+    "desc": "Finding validation before writing any report — 7-Question Gate (all 7 questions), 4 pre-submission gates, always-rejected list, conditionally valid with chain table, CVSS 3.1 quick reference, severity decision guide, report title formula, 60-second pre-submit checklist. Use BEFORE writing any report. One wrong answer = kill the finding and move on. Saves N/A ratio.",
+    "reports": ""
+   },
+   {
+    "name": "vmware-vcenter-attack",
+    "desc": "VMware vSphere / vCenter Server external attack matrix — version fingerprinting, the high-impact CVE chain (CVE-2021-21972 vRealize unauth file upload, CVE-2021-21985 vSAN plugin RCE, CVE-2022-22954 Workspace ONE SSTI, CVE-2023-20887 Aria RCE, CVE-2024-37085 ESXi AD bypass, CVE-2023-34048 vCenter DCERPC OOB write APT-exploited), default credentials, SSO configuration disclosure, vmdir LDAP enumeration, ESXi Open SLP RCE history. ONLY for vCenter / Workspace ONE / Aria instances exposed to the internet — internal-network vCenter is out of scope per the external-only boundary. Use when recon shows port 443 with vCenter banner, `/ui` redirect, `/websso/SAML2/Metadata`, or VMware product fingerprints.",
+    "reports": "10"
+   },
+   {
+    "name": "web2-recon",
+    "desc": "Web2 recon pipeline — subdomain enumeration (subfinder, Chaos API, assetfinder), live host discovery (dnsx, httpx), URL crawling (katana, waybackurls, gau), directory fuzzing (ffuf), JS analysis (LinkFinder, SecretFinder), continuous monitoring (new subdomain alerts, JS change detection, GitHub commit watch). Use when starting recon on any web2 target or when asked about asset discovery, subdomain enum, or attack surface mapping.",
+    "reports": ""
+   },
+   {
+    "name": "web3-audit",
+    "desc": "Smart contract security audit — 10 DeFi bug classes (accounting desync, access control, incomplete path, off-by-one, oracle, ERC4626, reentrancy, flash loan, signature replay, proxy), pre-dive kill signals (TVL < $500K etc), Foundry PoC template, grep patterns for each class, and real Immunefi paid examples. Use for any Solidity/Rust contract audit or when deciding whether a DeFi target is worth hunting.",
+    "reports": ""
+   }
+  ],
+  "commands": [
+   {
+    "name": "/autopilot",
+    "desc": "Run autonomous hunt loop on a target — scope check → recon → rank surface → hunt → validate → report with configurable checkpoints. Usage: /autopilot target.com [--paranoid|--normal|--yolo]"
+   },
+   {
+    "name": "/chain",
+    "desc": "Build an exploit chain — given bug A, finds B and C to combine for higher severity and payout. Knows common chain patterns: IDOR→ATO, SSRF→cloud metadata, XSS→ATO, open redirect→OAuth theft, S3→bundle→secret→OAuth. Usage: /chain"
+   },
+   {
+    "name": "/diff",
+    "desc": "Regression diff — what changed on a target since the last recon snapshot (new hosts, new ranked endpoints, tech drift, status-code flips, new secrets). Deterministic backing is `cbh diff <target>` (engine/diff.py, pure JSON-diff, unit-tested); LLM layer triages the result and routes to the right hunt-* skills. Usage: /diff target.com [--no-save]"
+   },
+   {
+    "name": "/grill-me",
+    "desc": "Interrogate an engagement (or a new-skill idea) one question at a time until it is fully specified, before any probe fires. Drives scope, accepted-impact/crown-jewel, auth material, time budget and stop-conditions into a complete scope.md + engagement brief; refuses to exit on a blank required field. Routes to the grill-me skill. Usage: /grill-me [target-or-idea]"
+   },
+   {
+    "name": "/hunt",
+    "desc": "Active vulnerability hunting. Two-track dispatcher — asks Red Team vs WAPT, hands off to hunt-dispatch skill and sibling commands. Usage: /hunt target.com | /hunt *.target.com | /hunt targets.txt [--vuln-class X] [--source-code P] [--chrome]"
+   },
+   {
+    "name": "/intel",
+    "desc": "On-demand intelligence fetch for a target — CVEs, disclosed reports, new features. Pulls NVD/GitHub-Advisory CVEs + bundled disclosed reports + hunt memory context. Usage: /intel target.com"
+   },
+   {
+    "name": "/memory-gc",
+    "desc": "Inspect or rotate the autopilot ledger JSONL files (findings.jsonl, negatives.jsonl). Caps file size and keeps N rotated backups so memory does not grow unbounded."
+   },
+   {
+    "name": "/pickup",
+    "desc": "Pick up a previous hunt on a target — shows hunt history and untested surface from the autopilot ledger. Usage: /pickup target.com"
+   },
+   {
+    "name": "/recon",
+    "desc": "Run full recon pipeline on a target — subdomain enum (Chaos API + subfinder), live host discovery (dnsx + httpx), URL crawl (katana + waybackurls + gau), gf pattern classification, nuclei scan. Outputs to recon/<target>/ directory. Usage: /recon target.com"
+   },
+   {
+    "name": "/remember",
+    "desc": "Optional manual note on a target or the last confirmed finding. Capture is opt-in (autopilot runs with memory on, `--quick`/`--yolo`); this is for extra context. Usage: /remember"
+   },
+   {
+    "name": "/report",
+    "desc": "Write a submission-ready bug bounty report. Generates H1/Bugcrowd/Intigriti/Immunefi format with CVSS 3.1 score, proof of concept, impact statement, and remediation. Run /validate first. Usage: /report"
+   },
+   {
+    "name": "/scope",
+    "desc": "Mandatory pre-flight scope check — verify an asset is in scope BEFORE any HTTP touch. Deterministic (deny-wins, default-deny) via engine/scope.py against the engagement's scope.md. Blocks out-of-scope testing. Usage: /scope <asset> [<asset> ...]"
+   },
+   {
+    "name": "/surface",
+    "desc": "Show ranked attack surface for a target from its recon manifest + hunt memory. Deterministic backing is `cbh surface <target>` (reads recon/<target>/manifest.json); LLM layer adds ledger signal. Usage: /surface target.com"
+   },
+   {
+    "name": "/token-scan",
+    "desc": "Meme coin and token security scan — checks for rug pull vectors (hidden mint, honeypot, fee manipulation, LP lock bypass, authority retention, bonding curve exploits, fake renounce, sandwich amplification). Manual 8-class grep audit (with an optional automated scanner if present). Usage: /token-scan <contract_path_or_dir> [--chain solana]"
+   },
+   {
+    "name": "/triage",
+    "desc": "Quick 7-Question Gate triage on a finding before writing a report. Kills N/A submissions before they happen. Faster than /validate — for quick go/no-go decisions. Usage: /triage"
+   },
+   {
+    "name": "/validate",
+    "desc": "Validate a finding — runs 7-Question Gate + 4-gate checklist. Kills weak findings before report writing. Prevents N/A submissions that hurt validity ratio. Usage: /validate"
+   },
+   {
+    "name": "/web3-audit",
+    "desc": "Smart contract security audit — runs through 10 bug class checklist (accounting desync, access control, incomplete path, off-by-one, oracle errors, ERC4626, reentrancy, flash loan, signature replay, proxy/upgrade). Applies pre-dive kill signals first. Generates Foundry PoC template for confirmed findings. Usage: /web3-audit <contract.sol>"
+   }
+  ]
+ }
+}

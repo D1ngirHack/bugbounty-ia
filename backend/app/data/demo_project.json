@@ -1,0 +1,16 @@
+{
+  "name": "The Hackers Labs — VDP (Secur0)",
+  "platform": "otro",
+  "program_url": "https://app.secur0.com/programs/vdp/The%20Hackers%20Labs#details",
+  "description": "VDP de The Hackers Labs en Secur0 (plataforma Secur0). Sin recompensa económica, Safe Harbor, NDA y divulgación coordinada (90 días). Scope: repositorio GitHub TheHackersLabs-Academy.",
+  "report_language": "es",
+  "in_scope": [
+    {
+      "type": "other",
+      "value": "github.com/CuriosidadesDeHackers/TheHackersLabs-Academy",
+      "note": "Repositorio de código: no autoriza escaneo de red"
+    }
+  ],
+  "out_scope": [],
+  "rules": "PARTICIPACIÓN (requisitos de la plataforma Secur0)\n- Email: usar alias [alias]@imnotahacker.com\n- User-Agent: Secur0-[username]-[user-agent]\n- Cabecera HTTP: X-Secur0-Username: [username]\n\nMODALIDAD\n- VDP de The Hackers Labs en Secur0: sin compensación económica.\n- Safe Harbor para investigaciones de buena fe conforme a la política.\n- NDA con Secur0 (HACK 4 BOUNTY, S.L.) y divulgación coordinada: remediación ideal en máximo 90 días; la divulgación pública requiere autorización previa por escrito; si afecta a terceros, notificar a INCIBE (incidencias@incibe-cert.es).\n- Alcance real: solo el repositorio de GitHub TheHackersLabs-Academy (revisión de código fuente). No atacar github.com ni servicios de terceros.\n- Envío del informe: botón \"Start report\" en la página del programa en Secur0.\n- Estadísticas del programa (20/12/2026): 106 reportes totales, 7 aceptados; tiempo medio de triage 323.2 h.\n\nACCIONES NO PERMITIDAS\n- Copiar, alterar o eliminar datos del sistema; modificar parámetros del sistema.\n- Instalar malware (virus, gusanos, troyanos...).\n- Ataques DDoS, ingeniería social o phishing; spam.\n- Robo de contraseñas o ataques de fuerza bruta.\n- Interceptar, almacenar o recibir comunicaciones no accesibles al público.\n- Usar, mantener, comunicar o distribuir información no pública obtenida ilegalmente.\n- Extorsión.\n\nVULNERABILIDADES FUERA DE ALCANCE (no reportar)\n- Teóricas o con interacción/circunstancias improbables: solo navegadores/SO obsoletos sin soporte, broken link hijacking, tabnabbing, content spoofing/inyección de texto, acceso físico, self-XSS / self-DoS.\n- Teóricas sin impacto real: clickjacking en páginas sin acciones sensibles; CSRF en formularios sin acciones sensibles (p. ej. logout); CORS permisivo sin impacto demostrado; divulgación de versión del software, mensajes de error o cabeceras descriptivas (stack traces, errores); CSV injection; open redirect sin impacto adicional demostrado.\n- Buenas prácticas / hardening: configuraciones SSL/TLS, falta de SSL pinning, gestión de cookies (flags HttpOnly/Secure), CSP, SPF/DKIM/DMARC, la mayoría de problemas de rate limiting.\n\nPRINCIPIOS\n- Proporcionalidad: mínimo acceso necesario para demostrar el fallo; no interrumpir la disponibilidad ni exceder lo necesario.\n- Interactuar solo con cuentas de prueba propias o con permiso explícito.\n- Si encuentras datos sensibles (PII, PHI, tarjetas...), detente y envía el informe de inmediato.\n- Prohibido testear activos fuera del alcance."
+}

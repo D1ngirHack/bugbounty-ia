@@ -1,0 +1,10 @@
+backend/.venv/
+backend/data/
+__pycache__/
+*.pyc
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+
+# Workspace por proyecto (clones, evidencias y reportes del usuario)
+Proyectos/

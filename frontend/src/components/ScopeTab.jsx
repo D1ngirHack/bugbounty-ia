@@ -1,0 +1,184 @@
+import React, { useState } from 'react'
+import { api } from '../api'
+import { Badge } from './ui'
+
+const TYPES = [
+  ['domain', 'Dominio'], ['wildcard', 'Wildcard (*.dominio)'], ['url', 'URL'],
+  ['ip', 'IP'], ['cidr', 'Rango CIDR'], ['other', 'Otro activo'],
+]
+
+function EntryList({ entries, onChange, placeholder }) {
+  const set = (i, patch) => onChange(entries.map((e, j) => (j === i ? { ...e, ...patch } : e)))
+  return (
+    <div>
+      {entries.map((e, i) => (
+        <div key={i} className="scope-entry">
+          <select value={e.type} onChange={(ev) => set(i, { type: ev.target.value })}>
+            {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <input className="val mono" value={e.value} placeholder={placeholder}
+            onChange={(ev) => set(i, { value: ev.target.value })} />
+          <button className="btn sm ghost danger" onClick={() => onChange(entries.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <button className="btn sm" onClick={() => onChange([...entries, { type: 'wildcard', value: '', note: '' }])}>
+        ＋ Añadir activo
+      </button>
+    </div>
+  )
+}
+
+function mergeEntries(existing, incoming) {
+  const seen = new Set(existing.map((e) => (e.value || '').trim().toLowerCase()))
+  const out = [...existing]
+  for (const entry of incoming || []) {
+    const value = (entry.value || '').trim()
+    const key = value.toLowerCase()
+    if (value && !seen.has(key)) {
+      seen.add(key)
+      out.push({ type: entry.type || 'domain', value, note: entry.note || '' })
+    }
+  }
+  return out
+}
+
+export default function ScopeTab({ project, onSaved, showToast }) {
+  const [form, setForm] = useState({
+    name: project.name, platform: project.platform, program_url: project.program_url,
+    description: project.description, report_language: project.report_language,
+    in_scope: project.in_scope, out_scope: project.out_scope, rules: project.rules,
+  })
+  const [target, setTarget] = useState('')
+  const [verdict, setVerdict] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [rawScope, setRawScope] = useState('')
+  const [parsing, setParsing] = useState(false)
+
+  const importScope = async () => {
+    if (!rawScope.trim()) return showToast('Pega primero el texto del scope', true)
+    setParsing(true)
+    try {
+      const res = await api.post('/api/projects/scope/parse', { text: rawScope })
+      setForm((prev) => ({
+        ...prev,
+        in_scope: mergeEntries(prev.in_scope, res.in_scope),
+        out_scope: mergeEntries(prev.out_scope, res.out_scope),
+        rules: prev.rules.trim() ? prev.rules : (res.rules || ''),
+      }))
+      setRawScope('')
+      showToast(`${res.in_scope.length} in-scope y ${res.out_scope.length} out-of-scope extraídos (${res.source === 'ai' ? 'IA' : 'heurístico'}) — revisa y guarda`)
+    } catch (e) { showToast(e.message, true) }
+    setParsing(false)
+  }
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      const clean = {
+        ...form,
+        in_scope: form.in_scope.filter((e) => e.value.trim()),
+        out_scope: form.out_scope.filter((e) => e.value.trim()),
+      }
+      await api.put(`/api/projects/${project.id}`, clean)
+      onSaved()
+      showToast('Scope guardado ✓')
+    } catch (e) { showToast(e.message, true) }
+    setSaving(false)
+  }
+
+  const check = async () => {
+    try {
+      await api.put(`/api/projects/${project.id}`, {
+        ...form,
+        in_scope: form.in_scope.filter((e) => e.value.trim()),
+        out_scope: form.out_scope.filter((e) => e.value.trim()),
+      })
+      setVerdict(await api.post(`/api/projects/${project.id}/scope/check`, { target }))
+    } catch (e) { showToast(e.message, true) }
+  }
+
+  return (
+    <div>
+      <div className="alert info">
+        Copia aquí el scope <strong>tal cual lo define el programa</strong>. El motor de scope bloquea
+        automáticamente cualquier comando que apunte a un activo excluido o no incluido.
+        Los wildcard <span className="mono">*.example.com</span> cubren el dominio raíz y todos sus subdominios.
+        Los activos de tipo <strong>Otro activo</strong> (repositorios de código, apps móviles…) se
+        documentan en el scope pero <strong>no autorizan escaneo de red</strong> sobre su host.
+      </div>
+
+      <div className="card mt">
+        <h2>📥 Importar scope desde texto del programa</h2>
+        <p className="small muted" style={{ marginBottom: 10 }}>
+          Pega aquí el scope tal cual aparece en HackerOne, Bugcrowd, Intigriti… (incluidas las
+          exclusiones y reglas). La IA extrae los activos in-scope y out-of-scope; revisa el
+          resultado y pulsa «Guardar scope». Sin IA configurada se usa un extractor heurístico.
+        </p>
+        <textarea rows={5} className="mono" value={rawScope} onChange={(e) => setRawScope(e.target.value)}
+          placeholder={'In scope:\n*.example.com\nhttps://api.example.com/v1\nOut of scope:\nadmin.example.com'} />
+        <div className="row mt">
+          <button className="btn" onClick={importScope} disabled={parsing || !rawScope.trim()}>
+            {parsing ? 'Extrayendo…' : '🧠 Extraer scope del texto'}
+          </button>
+          <span className="small muted">No se guarda nada hasta que revises y pulses «Guardar scope».</span>
+        </div>
+      </div>
+
+      <div className="card mt">
+        <h2>✅ In scope — lo que SÍ entra</h2>
+        <EntryList entries={form.in_scope} placeholder="*.example.com"
+          onChange={(in_scope) => setForm({ ...form, in_scope })} />
+      </div>
+
+      <div className="card mt">
+        <h2>🚫 Out of scope — lo que NO entra</h2>
+        <p className="small muted" style={{ marginBottom: 10 }}>
+          Las exclusiones siempre ganan: aunque un wildcard incluya un subdominio, si está excluido se bloquea.
+        </p>
+        <EntryList entries={form.out_scope} placeholder="admin.example.com"
+          onChange={(out_scope) => setForm({ ...form, out_scope })} />
+      </div>
+
+      <div className="card mt">
+        <h2>📜 Reglas del programa</h2>
+        <textarea rows={5} value={form.rules}
+          placeholder={'Pega aquí las reglas: tipos de vulns aceptadas, rate limits, prohibiciones (DoS, ingeniería social…), cuentas de prueba…'}
+          onChange={(e) => setForm({ ...form, rules: e.target.value })} />
+        <div className="row" style={{ gap: 12 }}>
+          <div className="grow">
+            <label>Idioma del reporte PDF</label>
+            <select value={form.report_language} onChange={(e) => setForm({ ...form, report_language: e.target.value })}>
+              <option value="en">Inglés</option>
+              <option value="es">Español</option>
+            </select>
+          </div>
+          <div className="grow">
+            <label>URL del programa</label>
+            <input value={form.program_url} onChange={(e) => setForm({ ...form, program_url: e.target.value })} />
+          </div>
+        </div>
+      </div>
+
+      <div className="card mt">
+        <h2>🧪 Probar el scope</h2>
+        <div className="row">
+          <input className="mono" value={target} placeholder="https://sub.example.com/path"
+            onChange={(e) => setTarget(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && target && check()} />
+          <button className="btn" onClick={check} disabled={!target}>Comprobar</button>
+        </div>
+        {verdict && (
+          <div className={`alert ${verdict.allowed ? 'ok' : 'err'}`}>
+            {verdict.allowed ? '✅ PERMITIDO — ' : '⛔ BLOQUEADO — '}{verdict.reason}
+          </div>
+        )}
+      </div>
+
+      <div className="mt2">
+        <button className="btn primary" onClick={save} disabled={saving}>
+          {saving ? <span className="spinner" /> : '💾 Guardar scope y reglas'}
+        </button>
+      </div>
+    </div>
+  )
+}

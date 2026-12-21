@@ -1,0 +1,387 @@
+<h1 align="center">🛡 BugBounty AI</h1>
+
+<p align="center">
+  <strong>Plataforma autoalojada de bug bounty autorizado con un agente de IA:</strong><br>
+  planifica el reconocimiento, ejecuta herramientas <em>dentro del scope</em>, analiza los
+  resultados, documenta las vulnerabilidades y genera <strong>reportes PDF profesionales</strong>
+  listos para enviar.
+</p>
+
+<p align="center">
+  <a href="https://github.com/D1ngirHack/bugbounty-ia/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/D1ngirHack/bugbounty-ia/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-blue">
+  <img alt="Node" src="https://img.shields.io/badge/node-18%2B-green">
+  <img alt="Licencia" src="https://img.shields.io/badge/licencia-MIT-purple">
+  <img alt="Estado" src="https://img.shields.io/badge/privacidad-100%25%20local-success">
+</p>
+
+<p align="center"><img src="docs/guia-assets/01-dashboard.png" alt="Panel de BugBounty AI" width="820"></p>
+
+Un agente de IA (OpenAI, Anthropic, Ollama local **o tu propia suscripción de Claude/Codex/Gemini**)
+convierte un scope en un flujo completo: **recon → análisis → hipótesis de ataque → vulnerabilidades
+→ reporte**. Todo corre en tu máquina (FastAPI + React + SQLite); las claves y los datos **nunca
+salen de tu equipo** salvo hacia el proveedor de IA que elijas. Interfaz en español.
+
+> ⚠️ **Uso responsable**: esta herramienta es exclusivamente para programas de bug bounty y tests
+> autorizados. El motor de scope bloquea cualquier objetivo fuera de lo permitido, pero tú eres
+> responsable de cumplir las reglas de cada programa (rate limits, técnicas prohibidas, etc.).
+
+## 📑 Índice
+
+- [Funcionalidades](#-funcionalidades)
+- [Capturas](#-capturas)
+- [Metodología profesional](#-metodología-profesional-v11)
+- [Arquitectura](#-arquitectura)
+- [¿Kali Linux o Windows?](#-kali-linux-o-windows)
+- [Arranque](#-arranque)
+- [Configuración de la IA](#-configuración-de-la-ia)
+- [Flujo de trabajo](#-flujo-de-trabajo)
+- [Barreras de seguridad](#-barreras-de-seguridad-integradas)
+- [Créditos](#-créditos-y-recursos-de-la-comunidad)
+- [Licencia](#-licencia)
+
+## ✨ Funcionalidades
+
+- **Proyectos por programa**: cada programa tiene su scope, reglas, escaneos, hallazgos y reportes.
+- **Scope estricto**: in-scope / out-of-scope con soporte de wildcard (`*.example.com`), dominios,
+  URLs, IPs (v4/v6) y rangos CIDR. Las exclusiones siempre ganan. Probador de scope integrado.
+- **Importar scope con IA**: pega el texto del scope tal cual aparece en la plataforma (incluidas
+  exclusiones y reglas) y la IA extrae los activos in-scope / out-of-scope. Sin IA configurada
+  funciona un extractor heurístico. Nada se guarda hasta que lo revisas y pulsas «Guardar scope».
+- **Agente de IA (modo híbrido)**:
+  1. La IA recibe el scope y genera un plan de ataque por fases (recon → superficie web → JS →
+     escaneo → verificación), con un máximo de 16 pasos.
+  2. Si la herramienta está instalada (p. ej. en Kali), la ejecuta automáticamente con timeout y
+     validación de scope. Si no, genera una **guía manual paso a paso**; pegas la salida y la IA
+     la analiza.
+  3. **Pivoting adaptativo**: tras la primera ronda, el agente extrae de las salidas los hosts
+     nuevos que estén in-scope (subdominios, URLs…) y lanza hasta 2 rondas adicionales (máx. 8
+     pasos cada una) de httpx / nuclei / katana-js / dalfox sobre ellos. La IA planifica estas
+     rondas; sin IA se usa una regla determinista.
+- **IA configurable**: OpenAI (GPT), Anthropic (Claude) u Ollama local por API key, **o tu propia
+  suscripción vía CLI** — Claude (`claude`), Codex/ChatGPT (`codex`) y Gemini (`gemini`): la app
+  ejecuta el CLI ya instalado y con tu sesión iniciada y le pasa el prompt (sin API key ni coste
+  por token). El comando es editable en Ajustes (admite los tokens `{prompt}` y `{model}`) y
+  «Probar conexión» lo valida. Sin IA configurada, la app usa una metodología integrada y sigue
+  siendo funcional.
+- **Reglas del programa por plataforma**: en Ajustes defines los requisitos de participación de
+  cada plataforma (alias de email, User-Agent y cabeceras obligatorias, reglas extra). Cuando un
+  proyecto usa esa plataforma, la IA aplica esas reglas automáticamente en todos los comandos,
+  planes y guías (p. ej. Secur0: `[alias]@imnotahacker.com`, `Secur0-[username]-[user-agent]`,
+  `X-Secur0-Username: [username]`). El token `[username]` se sustituye por tu apodo.
+- **Reportes narrativos**: el resumen ejecutivo lo redacta el modelo con voz humana (sin muletillas
+  de IA), la portada lleva el nombre del proyecto y tu apodo, y el PDF se copia a la carpeta del
+  proyecto. Configura tu apodo en Ajustes (por defecto `d1ngirhack`).
+- **Ayudas en la interfaz**: paneles «¿Qué hago aquí?» en Escaneos y Metodología (incluido el aviso
+  de programas que no permiten escaneo automático) y un **primer de Burp Suite desde cero** en cada
+  guía de reproducción (cómo instalar, configurar el proxy y el certificado, llegar a HTTP history /
+  Repeater / Intruder, inyectar las cabeceras obligatorias con Match & Replace, usar dos cuentas).
+- **Carpeta de trabajo por proyecto en disco**: al crear un proyecto se genera
+  `Proyectos/<nombre del proyecto>/` junto a la app, con subcarpetas `evidencias/` (copia de las
+  capturas que subes) y `reportes/` (copia de cada PDF que generas), para tener ordenados los
+  ficheros de cada programa y un sitio donde clonar/descargar lo que necesites. Los proyectos
+  existentes reciben su carpeta al arrancar el backend.
+- **Vulnerabilidades persistentes**: severidad, CVSS y vector, CWE, activo, descripción, impacto,
+  remediación, evidencia y pasos de reproducción. Estados: borrador → verificado → reportado →
+  aceptado…
+- **Guías de reproducción "masticadas" en español (paso a paso total)**: generadas por IA a
+  partir de cada hallazgo. Cuando el fallo es web, indican la ruta exacta de clics en **Burp
+  Suite** (listener 127.0.0.1:8080, certificado CA, Proxy > HTTP history, clic derecho > Send to
+  Repeater, cambiar un parámetro y Send, Send to Intruder, Decoder, Collaborator), cómo **crear y
+  usar dos cuentas de prueba** (dos perfiles, alias de correo, cuenta A atacante / B víctima), o
+  cómo actuar ante un hallazgo de código (clone, archivo y línea, grep, git log -S). Cada paso
+  lleva detalle numerado, comando exacto, resultado esperado y una instrucción explícita de
+  **qué captura de pantalla tomar** (campo `screenshot`). Los pasos de preparación (Burp, dos
+  cuentas) se incluyen como primeros pasos para que el PDF sea autocontenido. Sin IA se genera
+  una guía determinista con estas mismas instrucciones de Burp/cuentas y las capturas requeridas.
+- **Playbooks por tipo de vulnerabilidad** (`backend/app/playbooks.py`): cuando un hallazgo no
+  trae pasos propios, la app detecta su clase (IDOR/BOLA, BFLA, SSRF, SQLi, XSS, open redirect,
+  SSTI, LFI/traversal, XXE, auth/JWT, CSRF, subida de archivos, RCE, CORS, race condition,
+  subdomain takeover, secretos) e inyecta un guion de explotación concreto: qué pestaña/botón de
+  Burp usar (Repeater, Intruder, Collaborator), el payload exacto, el comando `curl`/`sqlmap`/
+  `jwt_tool` equivalente y la captura a tomar en cada paso. Para IDOR calcula incluso el ID de la
+  «víctima» (tu ID + 1) en el comando de PoC. Con IA, ese mismo playbook se pasa al modelo como
+  referencia que debe **ampliar y adaptar** al hallazgo real, nunca reducir.
+- **¿Merece la pena enviarlo? + pago orientativo P1–P5**: cada hallazgo muestra una recomendación
+  (✅ envíalo / 🤔 revísalo / 🚫 no lo envíes), su prioridad P1–P5 derivada del CVSS, un rango de
+  pago orientativo por plataforma (HackerOne, Bugcrowd, Intigriti, YesWeHack, Synack o genérico) y
+  una tabla P1–P5 con la fila actual destacada. Tiene en cuenta la modalidad del programa (los
+  **VDP sin recompensa** aparecen con 0 y se recomienda enviar por reputación), si el activo está
+  dentro o fuera de scope, el riesgo de duplicado, hallazgos informativos/de escáner y las reglas
+  de exclusión del programa. El botón «🧠 Reevaluar con IA» refina la recomendación y las cifras
+  (siempre acotadas a la tabla y sin prometer pagos). Los avisos son solo orientativos.
+- **Evidencia visual incrustada**: sube varias capturas por hallazgo (PNG/JPG/WEBP, máx. 10 MB y
+  12 por hallazgo, validadas con Pillow), asígnales pie de foto y paso de reproducción, y el PDF
+  las incrusta con pie de figura «Figura N · Paso X · pie». Se guardan en
+  `backend/data/screenshots/` y se limpian al borrar el hallazgo o el proyecto.
+- **Calculadora CVSS v3.1 integrada** (backend `cvss.py` + frontend `CvssCalc.jsx`): métricas,
+  vector editable, puntuación y severidad en vivo. Al guardar un vector válido, el backend
+  sincroniza la puntuación y el PDF muestra el desglose completo (ISS, impacto, explotabilidad,
+  métricas con pesos y fórmula).
+- **Reportes PDF profesionales** (inglés o español): portada con resumen de riesgo, resumen
+  ejecutivo con KPIs y distribución de severidades, alcance y metodología (scope in/out, reglas,
+  trazabilidad de escaneos y herramientas), índice, detalle por hallazgo con cálculo CVSS,
+  pasos con recuadro «Captura requerida», evidencia, capturas incrustadas con pie de figura,
+  remediación, referencias y anexos (escala CVSS, alcance, checklist de evidencias).
+- **Guía de uso paso a paso en PDF**: `docs/Guia-Uso-BugBounty-AI.pdf` (54 páginas, capturas
+  reales de la UI), descargable desde el menú lateral o en `GET /api/user-guide.pdf`. Incluye un
+  caso práctico real: *The Hackers Labs — VDP (Secur0)*, cuyo proyecto ya viene preconfigurado en
+  la base de datos. Se regenera con `backend/.venv/bin/python backend/scripts/build_user_guide.py`.
+- **📚 Recursos (catálogo de la comunidad)**: sección propia en el menú lateral con un **arsenal de
+  415+ herramientas** de bug bounty organizadas por fase y tipo de vulnerabilidad (recon,
+  explotación, misc.) y las **87 skills + 17 comandos** de *Claude BugHunter* para Claude Code, todo
+  buscable por nombre/descripción/categoría con enlaces al repositorio de cada herramienta. El
+  catálogo va embebido (`backend/app/data/resources.json`, servido en `GET /api/resources`) y se
+  genera a partir de dos proyectos públicos, debidamente acreditados dentro de la propia pantalla:
+  [awesome-bugbounty-tools](https://github.com/vavkamil/awesome-bugbounty-tools) (CC0-1.0) y
+  [Claude-BugHunter](https://github.com/elementalsouls/Claude-BugHunter) (MIT).
+- **22 herramientas soportadas**: subfinder, amass, assetfinder, whatweb, wafw00f, httpx
+  (`httpx-toolkit` en Kali), katana, gau, waybackurls, katana+jsluice, nuclei (exposures),
+  secretfinder, linkfinder, nmap, nuclei, nikto, ffuf, gobuster, dalfox, arjun, sqlmap, testssl.sh.
+
+## 📸 Capturas
+
+| Scope estricto y probador | Escaneo con IA (modo híbrido) |
+|---|---|
+| ![Scope](docs/guia-assets/02-scope-top.png) | ![Escaneos](docs/guia-assets/12-scans.png) |
+| **Vulnerabilidad con guía y pago P1–P5** | **Ajustes: proveedor de IA y reglas** |
+| ![Hallazgo](docs/guia-assets/07-finding-detail-top.png) | ![Ajustes](docs/guia-assets/19-settings-rules.png) |
+
+> Más capturas y un recorrido completo en la **guía de uso en PDF** (`docs/Guia-Uso-BugBounty-AI.pdf`, 54 páginas).
+
+## 🧭 Metodología profesional (v1.1)
+
+Además del pipeline automático, la app implementa el workflow completo de un hunter profesional:
+
+1. **Fase JS & secretos**: crawling con jsluice, plantillas nuclei de exposición de tokens,
+   SecretFinder y LinkFinder para minar el JavaScript del frontend (endpoints ocultos y claves).
+2. **Triaje de superficie con IA** (pestaña *Metodología*): tras cada escaneo, la IA convierte lo
+   descubierto en **hipótesis de ataque manual** priorizadas (IDOR, auth, takeover, SSRF, secretos,
+   race conditions…) con su checklist de comandos exactos. Sin IA configurada funciona un triaje
+   heurístico. Una hipótesis confirmada se convierte en hallazgo con un clic.
+3. **Checklists OWASP WSTG interactivos** por tipo de activo: login/sesiones (10 pruebas),
+   API REST/GraphQL (9), subida de archivos (7), pagos (8), websockets (5) y lógica de negocio (10).
+   Cada prueba trae su explicación y comando listo para copiar; el progreso se guarda por proyecto.
+4. **Puntuación anti-duplicados**: cada hallazgo recibe un riesgo de duplicado 0-100 (heurística +
+   evaluación IA opcional) con consejos para diferenciarlo antes de enviarlo al triage. Visible en
+   la tabla de vulnerabilidades y en la selección del reporte PDF.
+5. **Decisión de envío y pago orientativo**: antes de gastar tiempo en un reporte, el hallazgo
+   muestra si merece la pena enviarlo (con aviso si el activo está fuera de scope o si las reglas
+   del programa excluyen ese tipo de fallo), su prioridad P1–P5 y un rango de pago orientativo por
+   plataforma; los programas VDP se marcan sin recompensa económica. La reevaluación con IA es
+   opcional y las cifras son solo una referencia.
+
+## 🏗 Arquitectura
+
+```
+bugbounty-ai/
+├── backend/               # Python 3.10+ · FastAPI
+│   ├── app/
+│   │   ├── main.py        # App FastAPI + sirve el frontend compilado
+│   │   ├── db.py          # SQLite (stdlib, sin servidor de BD)
+│   │   ├── scope.py       # Motor de scope (la pieza de seguridad central)
+│   │   ├── scope_parser.py# Extracción de scope desde texto (IA + heurística)
+│   │   ├── tools.py       # Registro de herramientas + metodología integrada
+│   │   ├── llm.py         # Cliente multi-proveedor (OpenAI/Anthropic/Ollama + CLI Claude/Codex/Gemini) y reglas por plataforma
+│   │   ├── agent.py       # Orquestador: plan → ejecutar → pivotar → analizar → guardar
+│   │   ├── methodology.py # Checklists WSTG, triaje heurístico, anti-duplicados, pago P1–P5
+│   │   ├── playbooks.py   # Guiones de explotación paso a paso por tipo de vulnerabilidad
+│   │   ├── cvss.py        # Calculadora CVSS v3.1 con desglose (backend)
+│   │   ├── pdf_report.py  # Reportes PDF profesionales con ReportLab
+│   │   ├── data/          # resources.json (catálogo de recursos embebido)
+│   │   └── routers/       # projects, scans, findings, methodology, settings, reports, resources
+│   ├── scripts/
+│   │   └── build_user_guide.py  # Genera docs/Guia-Uso-BugBounty-AI.pdf
+│   ├── tests/             # Tests de regresión (unittest, sin red)
+│   └── data/              # app.db + reports/*.pdf + screenshots/* (se crea solo)
+├── docs/
+│   ├── Guia-Uso-BugBounty-AI.pdf              # Guía de uso paso a paso (se sirve en /api/user-guide.pdf)
+│   ├── Ejemplo-Reporte-Example-Corp.pdf       # Muestra del reporte profesional generado
+│   └── guia-assets/                           # Capturas reales usadas por la guía
+└── frontend/              # React 18 + Vite
+    └── src/
+        ├── pages/         # Dashboard, Proyecto, Recursos, Ajustes
+        └── components/    # ScopeTab, ScansTab, FindingsTab (capturas + CVSS), CvssCalc,
+                           # MethodologyTab, ReportsTab, ui
+```
+
+### Guía de uso y ejemplo de reporte
+
+- **Guía de uso (PDF, 54 páginas en español)**: `docs/Guia-Uso-BugBounty-AI.pdf`. También se
+  descarga desde el enlace **📘 Guía de uso (PDF)** del menú lateral o en
+  `http://localhost:8000/api/user-guide.pdf`. Si cambias la interfaz, vuelve a capturar las
+  pantallas en `docs/guia-assets/` y ejecuta
+  `backend/.venv/bin/python backend/scripts/build_user_guide.py` (requiere ReportLab y Pillow).
+- **Ejemplo de reporte profesional**: `docs/Ejemplo-Reporte-Example-Corp.pdf` (11 páginas,
+  dos hallazgos demostrativos con CVSS desglosado y capturas incrustadas). Example Corp es un
+  programa ficticio: los hallazgos no corresponden a ningún sistema real. El proyecto **The Hackers Labs — VDP (Secur0)** queda
+  preconfigurado y limpio en la app.
+
+## 🐧 ¿Kali Linux o Windows?
+
+**Recomendado: Kali Linux** (nativo, VM o WSL2). Razones:
+
+- Trae preinstaladas casi todas las herramientas del registro → el modo automático funciona desde
+  el minuto 1 (en Kali el prober HTTP de ProjectDiscovery se llama `httpx-toolkit`; la app lo
+  detecta y evita confundirlo con el CLI de Python `httpx`).
+- En Windows, muchas herramientas (amass, nuclei, sqlmap…) requieren instalaciones manuales o WSL
+  igualmente.
+
+La app en sí es **multiplataforma** (Python + React + SQLite): en Windows funciona perfectamente en
+**modo guiado**, y si instalas las herramientas (o ejecutas el backend dentro de WSL2/Kali) también
+en modo automático.
+
+## 🚀 Arranque
+
+Requisitos: **Python 3.10+** y **Node.js 18+** (para el frontend). En Kali/Debian:
+`sudo apt install nodejs npm` si no tienes Node.
+
+### Linux / Kali / WSL
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173
+```
+
+O usa los scripts: `./start.sh` (desarrollo) — en Windows `start.bat`.
+
+### Producción (un solo proceso)
+
+```bash
+cd frontend && npm install && npm run build   # genera frontend/dist
+cd ../backend && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+# El backend sirve la SPA y la API en http://localhost:8000
+```
+
+### Tests del backend
+
+```bash
+cd backend
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+## 🔑 Configuración de la IA
+
+En **Ajustes** elige proveedor y pega tu API key (o configura Ollama). Pulsa «Probar conexión».
+Las claves se guardan solo en local (`backend/data/app.db`), nunca salen de tu máquina salvo hacia
+la API del proveedor que elijas.
+
+### 🦙 Ollama local con Qwen o cualquier modelo gratuito
+
+Ollama permite usar modelos de lenguaje **gratis y sin API key** en tu propio equipo. El catálogo
+completo está en <https://ollama.com/library> (Qwen, Llama, Gemma, Mistral, DeepSeek, etc.).
+
+```bash
+# 1) Instalar y arrancar Ollama (Linux / Kali; en Windows/macOS: instalador de https://ollama.com/download)
+curl -fsSL https://ollama.com/install.sh | sh
+ollama serve                                      # solo si el servicio no está activo
+curl http://localhost:11434/api/tags              # comprueba que responde
+
+# 2) Descargar Qwen (elige el tamaño según tu equipo)
+ollama pull qwen3.5:4b       # ~3,5 GB · recomendado sin GPU (8-16 GB RAM)
+ollama pull qwen3.5:2b       # ~3 GB   · más rápido en portátiles
+ollama pull qwen3.5          # latest = 9b (~7 GB) · más calidad, más lento en CPU
+ollama list                  # nombre exacto de los modelos instalados
+
+# 3) Cualquier otro modelo gratuito
+ollama pull llama3.2:3b
+ollama pull gemma3:4b
+ollama pull mistral
+ollama pull deepseek-r1:7b
+ollama pull qwen2.5-coder:7b
+```
+
+En **Ajustes → Proveedor de IA**:
+
+1. Elige **Ollama (local)**.
+2. **Base URL:** `http://localhost:11434` (sin `/v1`: la app usa `/api/chat`).
+3. **Modelo:** el nombre exacto de `ollama list` (p. ej. `qwen3.5:4b`) o pulsa
+   **🔍 Detectar modelos instalados** (endpoint `GET /api/settings/ollama/models`) y haz clic en
+   uno de los modelos detectados.
+4. Pulsa **🔌 Probar conexión**.
+
+La pantalla de Ajustes incluye una ayuda con estos comandos. Si el servicio no está activo, la app
+indica cómo arrancarlo con `ollama serve` (si responde «address already in use», ya está en marcha:
+no hace falta lanzar otro); si falta el modelo, indica el comando `ollama pull …`. La primera prueba
+de conexión puede tardar 20–40 s en CPU mientras Ollama carga el modelo en memoria; después responde
+en ~1 s y el modelo permanece cargado 30 minutos (`keep_alive`). Para modelos con razonamiento
+(Qwen 3.x, DeepSeek-R1) la app desactiva el modo «thinking» al pedir JSON, de modo que responden
+directamente sin gastar el tiempo en el razonamiento interno.
+Sin GPU empieza por modelos de 3–4B; los modelos locales son gratis e ilimitados, mientras que los
+etiquetados `:cloud` se ejecutan en los servidores de Ollama (requieren `ollama signin`). La guía
+PDF (sección 4.2) explica el proceso paso a paso.
+
+## 🧭 Flujo de trabajo
+
+1. **Nuevo proyecto** → nombre del programa y plataforma.
+2. **Scope** → pega el texto del programa y pulsa «Extraer scope del texto» (IA/heurística), o
+   añade los activos a mano. Revisa in-scope / out-of-scope y reglas. Usa «Probar el scope» para
+   verificar cualquier objetivo antes de lanzar nada.
+3. **Escaneos IA** → elige fases y lanza. La IA planifica, ejecuta (o te guía), pivota sobre los
+   activos descubiertos y analiza los resultados. Si algún paso sale en modo manual, ejecútalo en
+   tu terminal, pega la salida y pulsa «Analizar con IA».
+4. **Metodología** → revisa hipótesis de ataque y checklists WSTG; convierte una hipótesis
+   confirmada en hallazgo.
+5. **Vulnerabilidades** → revisa cada hallazgo, consulta la tarjeta **💰 ¿Merece la pena
+   enviarlo?** (recomendación, prioridad P1–P5 y pago orientativo; ojo a VDP sin recompensa y a
+   los avisos de fuera de scope), genera su guía paso a paso (cada paso indica qué captura
+   tomar), sube las capturas en *Evidencia visual* con su pie de foto y paso, calcula el
+   CVSS v3.1 y márcalo «verificado».
+6. **Reportes PDF** → selecciona hallazgos, idioma (inglés para triage; español si el programa lo
+   acepta, como The Hackers Labs / Secur0) y descarga el PDF para enviarlo a la plataforma.
+
+> **Repositorios de código en el scope**: al importar el scope, las URLs de GitHub, GitLab,
+> Bitbucket o Codeberg se clasifican como **Otro activo**, con la nota «no autoriza escaneo de
+> red». Se trabajan con revisión de código local (clone, `git log`, búsqueda de secretos,
+> revisión de CI/labs), nunca escaneando la infraestructura de la plataforma de código.
+
+> La app **no** scrapea HackerOne/Bugcrowd automáticamente: pegas el texto del scope (o sus
+> activos) y la IA lo estructura. Así respetas los términos de cada plataforma y revisas siempre
+> lo que entra en el proyecto.
+
+## 🔒 Barreras de seguridad integradas
+
+- Solo se ejecutan binarios del registro de herramientas (nada de comandos arbitrarios).
+- Cada objetivo de red de cada comando se valida contra el scope **antes** de ejecutar.
+- Sin shell: los comandos se ejecutan como lista de argumentos (sin pipes ni inyección).
+- Timeout duro por comando y límite de salida almacenada.
+- Los pasos fuera de scope quedan **bloqueados** y no admiten resultados manuales.
+- Los planes están acotados (16 pasos iniciales + 2 rondas de seguimiento de máx. 8 pasos) para
+  evitar barridos interminables o ruidosos.
+
+## 🙏 Créditos y recursos de la comunidad
+
+La sección **📚 Recursos** de la app incorpora, con atribución, dos proyectos abiertos excelentes:
+
+- **[awesome-bugbounty-tools](https://github.com/vavkamil/awesome-bugbounty-tools)** de *vavkamil*
+  y colaboradores (licencia **CC0-1.0**): la lista curada de herramientas de bug bounty que
+  alimenta el arsenal por fases/categorías.
+- **[Claude-BugHunter](https://github.com/elementalsouls/Claude-BugHunter)** de *Sachin Sharma*
+  (*elementalsouls*, licencia **MIT**): el bundle de skills y comandos de caza para Claude Code,
+  cuyo índice de skills/comandos se muestra como referencia de metodología.
+
+Todo el crédito de esos catálogos es de sus autores. Aquí solo se muestran de forma buscable y
+enlazada para ayudarte a elegir la herramienta o la técnica adecuada; revisa siempre su licencia y
+su código antes de usarlos, y empléalos únicamente contra objetivos autorizados y dentro del scope.
+
+Para actualizar el catálogo embebido, vuelve a clonar ambos repos y regenera
+`backend/app/data/resources.json` con el parser usado para crearlo.
+
+## 📄 Licencia
+
+Publicado bajo licencia **MIT** (ver [`LICENSE`](LICENSE)). El software se ofrece «tal cual», sin
+garantías. Eres responsable de usarlo únicamente contra objetivos **autorizados** y de cumplir las
+reglas de cada programa y la legislación aplicable. Los catálogos de la sección Recursos conservan
+las licencias de sus autores (CC0-1.0 y MIT), indicadas más arriba.
+
+---
+
+<p align="center">Hecho para hunters, por un hunter. Hackea con responsabilidad. 🛡</p>

@@ -1,0 +1,276 @@
+import io
+import re
+
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from PIL import Image
+from pydantic import BaseModel, Field
+
+from .. import agent, cvss, db, methodology
+
+router = APIRouter(prefix="/api", tags=["findings"])
+
+SEVERITIES = ("critical", "high", "medium", "low", "info")
+STATUSES = ("draft", "verified", "reported", "accepted", "rejected", "duplicate", "informative")
+MAX_SCREENSHOTS = 12
+MAX_SCREENSHOT_BYTES = 10 * 1024 * 1024
+IMAGE_FORMATS = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}
+SCREENSHOT_FILE_RE = re.compile(r"^[a-f0-9]{12}-[a-f0-9]{12}\.(?:png|jpg|webp)$")
+MIME_BY_EXT = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}
+
+
+class FindingIn(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    severity: str = "info"
+    cvss: float | None = None
+    cvss_vector: str = ""
+    cwe: str = ""
+    asset: str = ""
+    vuln_type: str = ""
+    description: str = ""
+    impact: str = ""
+    remediation: str = ""
+    reproduction: list = []
+    guide: str = ""
+    evidence: str = ""
+    status: str = "draft"
+
+
+class CvssIn(BaseModel):
+    vector: str
+    language: str = "es"
+
+
+class ScreenshotPatch(BaseModel):
+    caption: str | None = None
+    step: int | None = None
+
+
+def _apply_cvss(data: dict) -> dict:
+    """If a CVSS v3.1 vector is given, validate it and derive score + canonical vector."""
+    vector = (data.get("cvss_vector") or "").strip()
+    if vector:
+        result = cvss.calculate(vector)
+        if not result["valid"]:
+            raise HTTPException(400, f"Vector CVSS inválido: {result['error']}")
+        data["cvss_vector"] = result["vector"]
+        data["cvss"] = result["score"]
+    return data
+
+
+def _cleanup_finding_files(fid: str):
+    for path in db.SCREENSHOTS_DIR.glob(f"{fid}-*"):
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
+@router.post("/cvss")
+def calculate_cvss(body: CvssIn):
+    """CVSS v3.1 base-score calculator (used by UI and tests)."""
+    lang = body.language if body.language in ("es", "en") else "es"
+    return cvss.calculate(body.vector, lang)
+
+
+@router.get("/projects/{pid}/findings")
+def list_findings(pid: str):
+    rows = db.query("SELECT * FROM findings WHERE project_id = ? ORDER BY "
+                    "CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 "
+                    "WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, created_at DESC", (pid,))
+    return [db.row_out(r) for r in rows]
+
+
+@router.post("/projects/{pid}/findings")
+def create_finding(pid: str, body: FindingIn):
+    project = db.row_out(db.get("projects", pid))
+    if not project:
+        raise HTTPException(404, "Proyecto no encontrado")
+    data = _apply_cvss(body.model_dump())
+    if data["severity"] not in SEVERITIES:
+        raise HTTPException(400, "Severidad inválida")
+    if data["status"] not in STATUSES:
+        raise HTTPException(400, "Estado inválido")
+    dup = methodology.dup_heuristic({**data, "source": "manual"}, project)
+    advice = methodology.submission_advice({**data, **dup}, project)
+    return db.row_out(db.insert("findings", {
+        **data, **dup, **advice, "screenshots": [], "project_id": pid, "source": "manual",
+    }))
+
+
+@router.get("/findings/{fid}")
+def get_finding(fid: str):
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    return db.row_out(row)
+
+
+@router.put("/findings/{fid}")
+def update_finding(fid: str, body: FindingIn):
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    data = _apply_cvss(body.model_dump())
+    if data["severity"] not in SEVERITIES or data["status"] not in STATUSES:
+        raise HTTPException(400, "Severidad o estado inválido")
+    finding = db.row_out(row)
+    project = db.row_out(db.get("projects", finding["project_id"]))
+    if project:
+        merged = {**finding, **data}
+        data.update(methodology.submission_advice(merged, project))
+    return db.row_out(db.update("findings", fid, data))
+
+
+@router.delete("/findings/{fid}")
+def delete_finding(fid: str):
+    if not db.get("findings", fid):
+        raise HTTPException(404, "Hallazgo no encontrado")
+    db.delete("findings", fid)
+    _cleanup_finding_files(fid)
+    return {"ok": True}
+
+
+@router.post("/findings/{fid}/guide")
+async def regenerate_guide(fid: str):
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    result = await agent.generate_guide(db.row_out(row))
+    if isinstance(result, dict) and result.get("error"):
+        raise HTTPException(400, result["error"])
+    return result
+
+
+@router.post("/findings/{fid}/dup-check")
+async def dup_check(fid: str):
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    finding = db.row_out(row)
+    project = db.row_out(db.get("projects", finding["project_id"]))
+    return await agent.evaluate_dup(finding, project)
+
+
+@router.post("/findings/{fid}/submit-check")
+async def submit_check(fid: str):
+    """Re-evaluate whether the finding is worth submitting and its estimated payout."""
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    finding = db.row_out(row)
+    project = db.row_out(db.get("projects", finding["project_id"]))
+    if not project:
+        raise HTTPException(404, "Proyecto no encontrado")
+    return await agent.evaluate_submission(finding, project)
+
+
+# ---------------- Visual evidence (screenshots) ----------------
+
+@router.post("/findings/{fid}/screenshots")
+async def upload_screenshot(fid: str, file: UploadFile = File(...), caption: str = Form(""),
+                            step: int | None = Form(None)):
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    finding = db.row_out(row)
+    shots = finding.get("screenshots") or []
+    if len(shots) >= MAX_SCREENSHOTS:
+        raise HTTPException(400, f"Máximo {MAX_SCREENSHOTS} capturas por hallazgo.")
+    data = await file.read(MAX_SCREENSHOT_BYTES + 1)
+    if not data:
+        raise HTTPException(400, "El archivo está vacío.")
+    if len(data) > MAX_SCREENSHOT_BYTES:
+        raise HTTPException(413, "La captura supera el límite de 10 MB.")
+    try:
+        probe = Image.open(io.BytesIO(data))
+        probe.verify()
+        img = Image.open(io.BytesIO(data))
+        fmt, (width, height) = (img.format or "").upper(), img.size
+    except Exception:  # noqa: BLE001
+        raise HTTPException(400, "El archivo no es una imagen válida (PNG, JPG o WEBP).")
+    ext = IMAGE_FORMATS.get(fmt)
+    if not ext:
+        raise HTTPException(400, "Formato no soportado. Usa PNG, JPG o WEBP.")
+    sid = db.new_id()
+    filename = f"{fid}-{sid}{ext}"
+    (db.SCREENSHOTS_DIR / filename).write_bytes(data)
+    # Also keep a copy in the tidy per-project workspace (Proyectos/<name>/evidencias).
+    project = db.row_out(db.get("projects", finding["project_id"])) if finding.get("project_id") else None
+    if project:
+        dirs = db.ensure_project_dirs(project["name"])
+        if dirs.get("evidencias"):
+            safe_cap = db.safe_dirname(caption or "")[:60].replace(" ", "_")
+            nice = f"{finding.get('title','hallazgo')}"[:40]
+            nice = db.safe_dirname(nice).replace(" ", "_")
+            out_name = f"{nice}-{sid}{('-' + safe_cap) if safe_cap and safe_cap != 'proyecto' else ''}{ext}"
+            try:
+                (dirs["evidencias"] / out_name).write_bytes(data)
+            except OSError:
+                pass
+    entry = {
+        "id": sid,
+        "filename": filename,
+        "url": f"/api/screenshots/{filename}",
+        "caption": (caption or "").strip()[:300],
+        "step": step if (step is not None and step >= 1) else None,
+        "width": width,
+        "height": height,
+        "size": len(data),
+        "created_at": db.now(),
+    }
+    shots.append(entry)
+    db.update("findings", fid, {"screenshots": shots})
+    return db.row_out(db.get("findings", fid))
+
+
+@router.put("/findings/{fid}/screenshots/{sid}")
+def update_screenshot(fid: str, sid: str, body: ScreenshotPatch):
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    finding = db.row_out(row)
+    shots = finding.get("screenshots") or []
+    shot = next((s for s in shots if s.get("id") == sid), None)
+    if not shot:
+        raise HTTPException(404, "Captura no encontrada")
+    if "caption" in body.model_fields_set and body.caption is not None:
+        shot["caption"] = body.caption.strip()[:300]
+    if "step" in body.model_fields_set:
+        shot["step"] = body.step if (body.step is not None and body.step >= 1) else None
+    db.update("findings", fid, {"screenshots": shots})
+    return db.row_out(db.get("findings", fid))
+
+
+@router.delete("/findings/{fid}/screenshots/{sid}")
+def delete_screenshot(fid: str, sid: str):
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    finding = db.row_out(row)
+    shots = finding.get("screenshots") or []
+    shot = next((s for s in shots if s.get("id") == sid), None)
+    if not shot:
+        raise HTTPException(404, "Captura no encontrada")
+    remaining = [s for s in shots if s.get("id") != sid]
+    filename = shot.get("filename", "")
+    if SCREENSHOT_FILE_RE.match(filename):
+        path = db.SCREENSHOTS_DIR / filename
+        if path.exists():
+            try:
+                path.unlink()
+            except OSError:
+                pass
+    db.update("findings", fid, {"screenshots": remaining})
+    return db.row_out(db.get("findings", fid))
+
+
+@router.get("/screenshots/{filename}")
+def get_screenshot(filename: str):
+    if not SCREENSHOT_FILE_RE.match(filename):
+        raise HTTPException(400, "Nombre de archivo inválido")
+    path = db.SCREENSHOTS_DIR / filename
+    if not path.exists():
+        raise HTTPException(404, "Captura no encontrada")
+    ext = path.suffix.lower()
+    return FileResponse(str(path), media_type=MIME_BY_EXT.get(ext, "application/octet-stream"))
