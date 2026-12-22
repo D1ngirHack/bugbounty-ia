@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS projects (
     rules TEXT DEFAULT '',
     rate_limit INTEGER DEFAULT 10,
     require_approval INTEGER DEFAULT 0,
+    auto_pipeline INTEGER DEFAULT 1,
     created_at TEXT,
     updated_at TEXT
 );
@@ -299,7 +300,7 @@ CREATE TABLE IF NOT EXISTS kv (
 
 # Columns added after v1.0 — migrated automatically on startup.
 MIGRATIONS = {
-    "projects": [("rate_limit", "INTEGER DEFAULT 10"), ("require_approval", "INTEGER DEFAULT 0")],
+    "projects": [("rate_limit", "INTEGER DEFAULT 10"), ("require_approval", "INTEGER DEFAULT 0"), ("auto_pipeline", "INTEGER DEFAULT 1")],
     "steps": [("reason", "TEXT DEFAULT ''"), ("needs", "TEXT DEFAULT '[]'")],
     "findings": [
         ("dup_score", "INTEGER"),

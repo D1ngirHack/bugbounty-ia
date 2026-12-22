@@ -17,6 +17,7 @@ export default function SessionConfig({ project, showToast }) {
   const [newHeaderKey, setNewHeaderKey] = useState('')
   const [newHeaderVal, setNewHeaderVal] = useState('')
   const [requireApproval, setRequireApproval] = useState(false)
+  const [autoPipeline, setAutoPipeline] = useState(true)
 
   const load = async () => {
     setLoading(true)
@@ -26,6 +27,8 @@ export default function SessionConfig({ project, showToast }) {
       setHeaders(data.headers || {})
       const ap = await api.get(`/api/projects/${project.id}/approval-setting`).catch(() => null)
       setRequireApproval(!!(ap && ap.require_approval))
+      const au = await api.get(`/api/projects/${project.id}/automation-setting`).catch(() => null)
+      setAutoPipeline(au ? !!au.auto_pipeline : true)
     } catch (e) { showToast(e.message, true) }
     setLoading(false)
   }
@@ -37,6 +40,7 @@ export default function SessionConfig({ project, showToast }) {
     try {
       await api.post(`/api/projects/${project.id}/session`, { cookies, headers })
       await api.post(`/api/projects/${project.id}/approval-setting`, { require_approval: requireApproval })
+      await api.post(`/api/projects/${project.id}/automation-setting`, { auto_pipeline: autoPipeline })
       showToast('Sesión y configuración guardadas ✓')
     } catch (e) { showToast(e.message, true) }
     setSaving(false)
@@ -134,6 +138,11 @@ export default function SessionConfig({ project, showToast }) {
             Si está activo, al pulsar ⚡/🔁 se te pedirá confirmar la ejecución y quedará registro en la
             bitácora de aprobaciones.
           </p>
+          <label className="row" style={{ gap: 8, marginTop: 10, alignItems: 'center' }}>
+            <input type="checkbox" checked={autoPipeline}
+              onChange={(e) => setAutoPipeline(e.target.checked)} style={{ width: 'auto' }} />
+            <span>🤖 Pipeline automático tras cada escaneo (análisis JS + revisión de código OWASP + triaje)</span>
+          </label>
         </>
       )}
     </div>

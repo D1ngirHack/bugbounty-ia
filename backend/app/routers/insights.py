@@ -7,7 +7,7 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
-from .. import db
+from .. import agent, auto_pipeline, db
 
 router = APIRouter(prefix="/api", tags=["insights"])
 
@@ -187,3 +187,24 @@ def export_project(pid: str, format: str = "json"):
                         media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{base}.csv"'})
     raise HTTPException(400, "Formato no soportado (json, markdown o csv)")
+
+
+@router.post("/projects/{pid}/auto-discover")
+async def auto_discover(pid: str):
+    """Lanza el descubrimiento automático: análisis JS + revisión de código OWASP + triaje."""
+    row = db.get("projects", pid)
+    if not row:
+        raise HTTPException(404, "Proyecto no encontrado")
+    project = db.row_out(row)
+    import asyncio
+
+    result = await asyncio.to_thread(auto_pipeline.run_auto, project, "", "")
+    triage = None
+    try:
+        triage = await agent.run_triage(project)
+    except Exception as e:  # noqa: BLE001
+        triage = {"error": str(e)[:200]}
+    db.log_exploration(pid, "auto_discover", "done",
+                       f"JS endpoints={len((result.get('js') or {}).get('endpoints') or [])} · "
+                       f"code created={(result.get('code') or {}).get('created', 0)}")
+    return {"result": result, "triage": triage}

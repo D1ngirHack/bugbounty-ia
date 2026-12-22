@@ -164,6 +164,17 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   (hallazgos, verificados, hipótesis confirmadas/descartadas, checklists) y registro de eventos
   (creación de hallazgos, hipótesis convertidas, verificaciones, retests, evidencias, code-review).
   Exportación a **JSON / Markdown / CSV** con `GET /api/projects/{id}/export?format=...`.
+- **Pipeline automático de descubrimiento** (`backend/app/auto_pipeline.py`): al terminar cada
+  análisis de escaneo (si el proyecto tiene `auto_pipeline`, activo por defecto) se ejecutan
+  automáticamente el **análisis JS** (endpoints `/api/...`, source maps, configs, secretos → hipótesis)
+  y la **revisión de código OWASP Top 10** de repositorios in-scope, y después el triaje. También
+  bajo demanda: `POST /api/projects/{id}/auto-discover` y botón **🚀 Descubrimiento automático** en
+  la pestaña Cobertura.
+- **Sandbox opcional con bubblewrap**: ajuste `sandbox` (o `BUGBOUNTY_SANDBOX=1`) envolviendo cada
+  herramienta con `bwrap` (raíz de solo lectura, solo el directorio de trabajo de la tarea es
+  escribible). Desactivado por defecto.
+- **Reintento robusto de JSON del LLM**: `llm.chat_json` reintenta una vez si la respuesta no es
+  JSON válido y tolera comas finales/comentarios de modelos pequeños.
 - **HAR import/export y Burp MCP**: importa un HAR de Burp (`POST /api/findings/{id}/evidence/from-har`,
   filtrando por scope) como evidencias HTTP, expórtalas como HAR 1.2
   (`GET /api/findings/{id}/evidence/export?format=har`) o adjunta entradas del historial de Burp MCP.

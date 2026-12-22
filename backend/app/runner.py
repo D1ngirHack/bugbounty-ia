@@ -68,8 +68,25 @@ def clean(raw: bytes) -> str:
     return ANSI_RE.sub("", raw.decode(errors="replace"))[:MAX_OUTPUT]
 
 
-async def run(argv: list, cwd: str, timeout: float, on_output) -> dict:
+def bwrap_available() -> str | None:
+    import shutil
+    return shutil.which("bwrap")
+
+
+def sandbox_argv(argv: list, cwd: str) -> list:
+    """Envuelve un comando con bubblewrap si está disponible: raíz de solo lectura y cwd escribible."""
+    bwrap = bwrap_available()
+    if not bwrap or not cwd:
+        return argv
+    return [bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+            "--tmpfs", "/tmp", "--bind", cwd, cwd, "--chdir", cwd,
+            "--die-with-parent", "--", *argv]
+
+
+async def run(argv: list, cwd: str, timeout: float, on_output, sandbox: bool = False) -> dict:
     """Run a tool. Returns {output, exit_code, timed_out}. Cancelling it closes the tool."""
+    if sandbox:
+        argv = sandbox_argv(argv, cwd)
     proc = await asyncio.create_subprocess_exec(
         *argv, cwd=cwd, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT, **_spawn_options())

@@ -42,6 +42,10 @@ class ApprovalSettingIn(BaseModel):
     require_approval: bool = False
 
 
+class AutomationSettingIn(BaseModel):
+    auto_pipeline: bool = True
+
+
 @router.post("/scope/parse")
 async def parse_scope_text(body: ScopeTextIn):
     """Extract in/out-of-scope entries from pasted program scope text (AI or heuristic)."""
@@ -231,3 +235,21 @@ def set_approval_setting(pid: str, body: ApprovalSettingIn):
         raise HTTPException(404, "Proyecto no encontrado")
     db.update("projects", pid, {"require_approval": 1 if body.require_approval else 0})
     return {"ok": True, "require_approval": bool(body.require_approval)}
+
+
+@router.get("/{pid}/automation-setting")
+def get_automation_setting(pid: str):
+    row = db.get("projects", pid)
+    if not row:
+        raise HTTPException(404, "Proyecto no encontrado")
+    p = db.row_out(row)
+    return {"auto_pipeline": bool(p.get("auto_pipeline", 1))}
+
+
+@router.post("/{pid}/automation-setting")
+def set_automation_setting(pid: str, body: AutomationSettingIn):
+    row = db.get("projects", pid)
+    if not row:
+        raise HTTPException(404, "Proyecto no encontrado")
+    db.update("projects", pid, {"auto_pipeline": 1 if body.auto_pipeline else 0})
+    return {"ok": True, "auto_pipeline": bool(body.auto_pipeline)}

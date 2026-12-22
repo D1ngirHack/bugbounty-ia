@@ -4,10 +4,22 @@ import { Badge, Empty, Spinner } from './ui'
 
 export default function CoverageTab({ project, tourFocus }) {
   const [data, setData] = useState(null)
+  const [autoBusy, setAutoBusy] = useState(false)
+  const [autoRes, setAutoRes] = useState(null)
 
   const load = useCallback(() => {
     api.get(`/api/projects/${project.id}/coverage`).then(setData).catch(() => setData(null))
   }, [project.id])
+
+  const runAuto = async () => {
+    setAutoBusy(true)
+    try {
+      const res = await api.post(`/api/projects/${project.id}/auto-discover`)
+      setAutoRes(res)
+      load()
+    } catch (e) { alert(e.message) }
+    setAutoBusy(false)
+  }
 
   useEffect(() => { load() }, [load])
   useEffect(() => {
@@ -34,12 +46,26 @@ export default function CoverageTab({ project, tourFocus }) {
       </div>
 
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
+        <button className="btn sm primary" onClick={runAuto} disabled={autoBusy}>
+          {autoBusy ? '⏳ Descubriendo…' : '🚀 Descubrimiento automático'}
+        </button>
         <a className="btn sm" href={`/api/projects/${project.id}/export?format=markdown`} target="_blank" rel="noreferrer">⬇️ Exportar Markdown</a>
         <a className="btn sm" href={`/api/projects/${project.id}/export?format=json`} target="_blank" rel="noreferrer">⬇️ Exportar JSON</a>
         <a className="btn sm" href={`/api/projects/${project.id}/export?format=csv`} target="_blank" rel="noreferrer">⬇️ Exportar CSV</a>
         <button className="btn sm ghost" onClick={load}>🔄 Actualizar</button>
       </div>
 
+      {autoRes && (
+        <div className="alert ok" style={{ marginBottom: 10 }}>
+          <strong>🚀 Descubrimiento automático:</strong>{' '}
+          JS: {(autoRes.result?.js?.endpoints || []).length} endpoints,{' '}
+          {autoRes.result?.js?.hypotheses_created || 0} hipótesis ·{' '}
+          Código: {autoRes.result?.code?.created || 0} hallazgos nuevos ·{' '}
+          Triage: {autoRes.triage?.created ?? 0} hipótesis nuevas
+          {(autoRes.result?.js?.skipped) && ' · JS omitido (sin URLs .js en scope)'}
+          {(autoRes.result?.code?.skipped) && ' · Código omitido (sin repositorio en scope)'}
+        </div>
+      )}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8, marginBottom: 14 }}>
         {stats.map(([label, val]) => (
           <div key={label} className="card stat">

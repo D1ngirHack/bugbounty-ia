@@ -37,6 +37,7 @@ PLATFORM_RULE_FIELDS = {
 DEFAULT_SETTINGS = {
     "provider": "openai",
     "auto_execute": True,
+    "sandbox": False,
     "command_timeout": 300,
     "author": "",
     "test_email": "",  # mailbox for test accounts, used as user+alias@domain
@@ -215,10 +216,17 @@ def extract_json(text: str):
         start = text.find(opener)
         end = text.rfind(closer)
         if start != -1 and end > start:
+            candidate = text[start:end + 1]
             try:
-                return json.loads(text[start:end + 1])
+                return json.loads(candidate)
             except ValueError:
-                continue
+                # tolerar comas finales y comentarios tipo // en modelos pequeños
+                cleaned = re.sub(r",\s*([}\]])", r"\1", candidate)
+                cleaned = re.sub(r"^\s*//.*$", "", cleaned, flags=re.M)
+                try:
+                    return json.loads(cleaned)
+                except ValueError:
+                    continue
     raise ValueError("El modelo no devolvió JSON válido")
 
 
@@ -361,8 +369,15 @@ async def chat(system: str, user: str, json_mode: bool = True, max_tokens: int =
 
 async def chat_json(system: str, user: str, max_tokens: int = 4096,
                     num_ctx: int | None = None):
-    return extract_json(await chat(system, user, json_mode=True, max_tokens=max_tokens,
-                                   num_ctx=num_ctx))
+    """Llama al LLM pidiendo JSON y reintenta una vez si la respuesta no es JSON válido."""
+    try:
+        return extract_json(await chat(system, user, json_mode=True, max_tokens=max_tokens,
+                                       num_ctx=num_ctx))
+    except ValueError:
+        retry_system = (system + "\n\nIMPORTANTE: responde SOLO con JSON válido (sin markdown, "
+                        "sin texto antes ni después, sin comentarios).")
+        return extract_json(await chat(retry_system, user, json_mode=True, max_tokens=max_tokens,
+                                       num_ctx=num_ctx))
 
 
 async def list_ollama_models(base_url: str | None = None) -> dict:

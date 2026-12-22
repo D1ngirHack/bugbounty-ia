@@ -328,9 +328,12 @@ async def execute_step(step: dict):
         with tempfile.TemporaryDirectory(prefix="bugbounty-", ignore_cleanup_errors=True) as cwd:
             for name, content in decision["files"].items():
                 Path(cwd, name).write_text(content, encoding="utf-8")
+            sandbox_on = bool(settings.get("sandbox")) or str(
+                os.environ.get("BUGBOUNTY_SANDBOX", "")).lower() in ("1", "true", "yes", "on")
             result = await runner.run(
                 [binary, *argv[1:]], cwd, timeout,
-                lambda text: db.update("steps", step["id"], {"output": text}))
+                lambda text: db.update("steps", step["id"], {"output": text}),
+                sandbox=sandbox_on)
         # Backoff si la salida sugiere 429/503
         noise.observe(host, result.get("output") or "")
     except asyncio.CancelledError:
@@ -360,6 +363,7 @@ async def analyze_scan(scan_id: str):
         if st["output"] and st["status"] in ("done", "partial", "error", "manual", "cancelled", "interrupted") and not st["output"].startswith("BLOQUEADO"):
             outputs.append(f"### PASO: {st['title']}\nCOMANDO: {st['command']}\nSALIDA:\n{st['output'][:5000]}")
     if not outputs:
+        await _auto_discovery(project, scan_id, "")
         db.update("scans", scan_id, {
             "status": "awaiting_manual",
             "summary": "No hay salidas que analizar. Ejecuta los pasos manuales y pega sus resultados.",
@@ -377,6 +381,8 @@ async def analyze_scan(scan_id: str):
                               summary[:500], project.get("id", ""))
         except Exception:  # noqa: BLE001
             pass
+        await _auto_discovery(project, scan_id, "\n".join(
+            str(st.get("output") or "") for st in steps))
         await _auto_triage(project, scan_id)
         return
     db.update("scans", scan_id, {"status": "analyzing", "error": ""})
@@ -398,6 +404,8 @@ async def analyze_scan(scan_id: str):
             summary = _fallback_summary(steps, findings)
         _save_findings(project, scan_id, findings, summary)
         db.update("scans", scan_id, {"status": "completed", "summary": summary, "finished_at": db.now()})
+        await _auto_discovery(project, scan_id, "\n".join(
+            str(st.get("output") or "") for st in steps))
         await _auto_triage(project, scan_id)
     except Exception as e:  # noqa: BLE001
         summary = _fallback_summary(steps, [])
@@ -428,6 +436,17 @@ async def _auto_triage(project: dict, scan_id: str):
     """Best-effort professional triage after every analysis — never breaks the scan."""
     try:
         await run_triage(project, scan_id)
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+
+
+async def _auto_discovery(project: dict, scan_id: str, outputs: str = ""):
+    """Pipeline automático post-escaneo: análisis JS + revisión de código OWASP."""
+    try:
+        if project.get("auto_pipeline") in (0, "0", False):
+            return
+        from . import auto_pipeline
+        await asyncio.to_thread(auto_pipeline.run_auto, project, scan_id, outputs, discover=False)
     except Exception:  # noqa: BLE001
         traceback.print_exc()
 
