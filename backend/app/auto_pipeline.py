@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import traceback
 
-from . import code_analysis, db, js_analysis
+from . import autoprobe, code_analysis, db, js_analysis
 
 
 def _insert_hypotheses(project: dict, hyps: list, scan_id: str = "", source: str = "js") -> int:
@@ -76,7 +76,7 @@ def run_code_review(project: dict) -> dict:
 def run_auto(project: dict, scan_id: str = "", scan_outputs: str = "",
              discover: bool = True) -> dict:
     """Ejecuta todo el descubrimiento automático disponible para el proyecto."""
-    out = {"js": None, "code": None}
+    out = {"js": None, "code": None, "autoprobe": None}
     try:
         out["js"] = run_js_analysis(project, scan_id, scan_outputs, discover=discover)
     except Exception as e:  # noqa: BLE001
@@ -87,4 +87,13 @@ def run_auto(project: dict, scan_id: str = "", scan_outputs: str = "",
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
         out["code"] = {"ok": False, "error": str(e)[:200]}
+    try:
+        if isinstance(out.get("js"), dict) and not out["js"].get("skipped"):
+            out["autoprobe"] = autoprobe.run_autoprobe(project, out["js"])
+        else:
+            out["autoprobe"] = {"ok": True, "skipped": True, "findings_created": 0,
+                                "checks": {}, "findings": []}
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        out["autoprobe"] = {"ok": False, "error": str(e)[:200], "findings_created": 0}
     return out

@@ -61,9 +61,15 @@ export default function CoverageTab({ project, tourFocus }) {
           JS: {(autoRes.result?.js?.endpoints || []).length} endpoints,{' '}
           {autoRes.result?.js?.hypotheses_created || 0} hipótesis ·{' '}
           Código: {autoRes.result?.code?.created || 0} hallazgos nuevos ·{' '}
+          Auto-probe: {autoRes.result?.autoprobe?.findings_created || 0} hallazgos ·{' '}
           Triage: {autoRes.triage?.created ?? 0} hipótesis nuevas
           {(autoRes.result?.js?.skipped) && ' · JS omitido (sin URLs .js en scope)'}
           {(autoRes.result?.code?.skipped) && ' · Código omitido (sin repositorio en scope)'}
+          {(autoRes.result?.autoprobe?.findings || []).length > 0 && (
+            <div className="small" style={{ marginTop: 4 }}>
+              Hallazgos auto-probe: {(autoRes.result.autoprobe.findings || []).map((f) => f.title).join(' · ')}
+            </div>
+          )}
         </div>
       )}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8, marginBottom: 14 }}>

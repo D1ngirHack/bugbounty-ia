@@ -170,6 +170,12 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   y la **revisión de código OWASP Top 10** de repositorios in-scope, y después el triaje. También
   bajo demanda: `POST /api/projects/{id}/auto-discover` y botón **🚀 Descubrimiento automático** en
   la pestaña Cobertura.
+- **Auto-probe activo y seguro** (`backend/app/autoprobe.py`): tras el análisis JS, prueba
+  automáticamente la superficie descubierta con GET de bajo impacto (valida scope y aplica rate
+  limit): source maps y configs sensibles expuestos (`.env`, firebase-applet-config, swagger…),
+  secretos en JS, endpoints sin autenticación que devuelven datos sensibles (JSON), **CORS mal
+  configurado** (Origin reflejado + credenciales) y **posible IDOR** ID±1 usando las cookies de
+  sesión del proyecto. Crea hallazgos con evidencia request/response y pasos de reproducción.
 - **Sandbox opcional con bubblewrap**: ajuste `sandbox` (o `BUGBOUNTY_SANDBOX=1`) envolviendo cada
   herramienta con `bwrap` (raíz de solo lectura, solo el directorio de trabajo de la tarea es
   escribible). Desactivado por defecto.
