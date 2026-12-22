@@ -291,13 +291,33 @@ function ReproEditor({ steps, onChange }) {
             style={{ marginTop: 8 }} onChange={(e) => set(i, { detail: e.target.value })} />
           <input className="mono" value={s.command || ''} placeholder="Comando exacto (opcional)"
             style={{ marginTop: 8 }} onChange={(e) => set(i, { command: e.target.value })} />
+          <input value={s.expected || ''} placeholder="¿Qué esperas encontrar? (ej. 200 + datos de B)"
+            style={{ marginTop: 8 }} onChange={(e) => set(i, { expected: e.target.value })} />
           <input value={s.screenshot || ''} placeholder="📷 Captura que hay que tomar en este paso…"
             style={{ marginTop: 8 }} onChange={(e) => set(i, { screenshot: e.target.value })} />
         </div>
       ))}
-      <button className="btn sm" onClick={() => onChange([...steps, { title: '', detail: '', command: '', screenshot: '' }])}>
+      <button className="btn sm" onClick={() => onChange([...steps, { title: '', detail: '', command: '', expected: '', screenshot: '' }])}>
         ＋ Añadir paso
       </button>
+      <details style={{ marginTop: 10 }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--muted)' }}>
+          📖 Valores que debes rellenar en los comandos (marcadores entre ángulos) — guía rápida
+        </summary>
+        <div style={{ marginTop: 6, fontSize: 12.5, lineHeight: 1.5, color: 'var(--muted)', background: 'var(--bg2)', padding: 10, borderRadius: 6 }}>
+          Sustituye TODO lo que va entre marcadores angulares por tus datos reales antes de ejecutar.<br /><br />
+          • <strong>{asset}</strong>: URL completa del objetivo dentro del scope (p. ej. <code>https://app.objetivo.com/api/usuarios/42</code>). Nunca uses un dominio ajeno al programa.<br />
+          • <strong>{asset_b}</strong>: misma URL pero con el ID cambiado al de la Cuenta B (víctima).<br />
+          • <strong>&lt;TOKEN_DE_A&gt;</strong>: token/cookie de sesión de tu Cuenta A (atacante). Cópialo de DevTools (Network > Authorization/Cookie) o de Burp HTTP history.<br />
+          • <strong>&lt;TOKEN_DE_B&gt;</strong> / <strong>&lt;TOKEN-USUARIO-NORMAL&gt;</strong>: token de la Cuenta B (víctima) o de un usuario sin privilegios.<br />
+          • <strong>&lt;COOKIE_DE_A&gt;</strong>: valor completo de la cookie de sesión de la Cuenta A.<br />
+          • <strong>&lt;tu-usuario&gt;</strong>: tu nombre de usuario/alias en el programa (se usa en la cabecera User-Agent para identificarte como investigador autorizado).<br />
+          • <strong>&lt;TU-ID&gt;.oastify.com</strong>: tu subdominio único de Burp Collaborator / interactsh (pestaña Collaborator de Burp, o ejecuta interactsh-client).<br />
+          • <strong>&lt;CUPONUNICO&gt;</strong>: un cupón/saldo que tú mismo creaste y que solo tú puedes canjear.<br />
+          • <strong>request.txt</strong>: fichero con la petición vulnerable copiada desde Burp (clic derecho > Copy to file).<br /><br />
+          Nunca pongas credenciales reales de terceros, ni datos personales de usuarios ajenos, ni webshells destructivas. Todo se prueba con tus propias cuentas de prueba y PoCs inocuos.
+        </div>
+      </details>
     </div>
   )
 }
@@ -307,6 +327,26 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
   const [edit, setEdit] = useState(false)
   const [saving, setSaving] = useState(false)
   const [guiding, setGuiding] = useState(false)
+  const [reproOutputs, setReproOutputs] = useState({})
+  const [reproAnalysis, setReproAnalysis] = useState({})
+  const [reproAnalyzing, setReproAnalyzing] = useState(null)
+
+  const analyzeStep = async (i) => {
+    const s = (f.reproduction || [])[i]
+    if (!s) return
+    const output = (reproOutputs[i] || '').trim()
+    if (!output) return showToast('Pega primero la salida del comando en el cuadro de texto', true)
+    setReproAnalyzing(i)
+    try {
+      const res = await api.post(`/api/findings/${f.id}/analyze-output`, {
+        step_index: i,
+        command: s.command,
+        output,
+      })
+      setReproAnalysis({ ...reproAnalysis, [i]: res })
+    } catch (e) { showToast(e.message, true) }
+    setReproAnalyzing(null)
+  }
 
   const payload = () => ({
     ...f,
@@ -421,23 +461,80 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
           {(f.reproduction || []).length > 0 && (
             <>
               <h3 className="mt">🔁 Pasos para recrearla</h3>
-              {f.reproduction.map((s, i) => (
-                <div key={i} className="step" style={{ marginBottom: 8 }}>
-                  <div className="step-body" style={{ borderTop: 'none' }}>
-                    <strong>{i + 1}. {s.title}</strong>
-                    {s.detail && <Markdown text={s.detail} />}
-                    {s.command && (
-                      <div>
-                        <div className="row spread"><span /><CopyBtn text={s.command} /></div>
-                        <pre className="code">{s.command}</pre>
+              {f.reproduction.map((s, i) => {
+                const analyzed = reproAnalysis[i]
+                const showAnalyze = reproAnalyzing === i || !!reproOutputs[i] || !!analyzed
+                return (
+                  <div key={i} className="step" style={{ marginBottom: 10 }}>
+                    <div className="step-body" style={{ borderTop: 'none' }}>
+                      <div className="row spread">
+                        <strong>{i + 1}. {s.title}</strong>
+                        {analyzed && <Badge kind={analyzed.confirma_vulnerabilidad ? 'ok' : 'mut'}>
+                          {analyzed.verdict === 'confirma' ? '✅ Confirma el fallo' :
+                           analyzed.verdict === 'descarta' ? '🚫 Descarta el fallo' : '⚪ Inconcluso'}
+                        </Badge>}
                       </div>
-                    )}
-                    <div className="camera-note">
-                      <strong>📸 Captura que debes hacer:</strong> {s.screenshot || defaultCaptureHint(f, s, i)}
+                      {s.detail && <Markdown text={s.detail} />}
+                      {s.expected && (
+                        <div className="small muted" style={{ marginTop: 4 }}>
+                          <strong>¿Qué esperas encontrar?</strong> {s.expected}
+                        </div>
+                      )}
+                      {s.command && (
+                        <div style={{ marginTop: 6 }}>
+                          <div className="row spread"><span /><CopyBtn text={s.command} /></div>
+                          <pre className="code">{s.command}</pre>
+                        </div>
+                      )}
+                      <div className="camera-note">
+                        <strong>📸 Captura que debes hacer:</strong> {s.screenshot || defaultCaptureHint(f, s, i)}
+                      </div>
+                      {showAnalyze && (
+                        <div style={{ marginTop: 8, padding: 10, background: 'var(--bg2)', borderRadius: 8, border: '1px solid var(--border)' }}>
+                          <div>
+                            <strong>🔍 Pegar salida del comando para analizar</strong>{' '}
+                            <span className="small muted">(copia y pega aquí lo que devolvió la terminal o Burp)</span>
+                          </div>
+                          <textarea rows={2} className="mono" value={reproOutputs[i] || ''}
+                            placeholder="Pega aquí la salida completa del comando…"
+                            style={{ width: '100%', marginTop: 6, fontSize: 12 }}
+                            onChange={(e) => setReproOutputs({ ...reproOutputs, [i]: e.target.value })} />
+                          <div style={{ marginTop: 6 }}>
+                            <button className="btn sm" onClick={() => analyzeStep(i)}
+                              disabled={reproAnalyzing === i || !(reproOutputs[i] || '').trim()}>
+                              {reproAnalyzing === i ? <><Spinner /> Analizando…</> : 'Analizar salida'}
+                            </button>
+                            <button className="btn sm ghost" onClick={() => {
+                              setReproOutputs({ ...reproOutputs, [i]: '' })
+                              setReproAnalysis({ ...reproAnalysis, [i]: undefined })
+                            }}>Limpiar</button>
+                          </div>
+                          {analyzed && (
+                            <div style={{ marginTop: 8, padding: 8, background: 'var(--panel)', borderRadius: 6 }}>
+                              <div className="small" style={{ fontWeight: 700, marginBottom: 4 }}>
+                                Resultado del análisis
+                              </div>
+                              <div className="small muted">{analyzed.explicacion}</div>
+                              <div className="small" style={{ marginTop: 4 }}><strong>Por qué:</strong> {analyzed.por_que}</div>
+                              {analyzed.siguiente_paso && (
+                                <div className="small" style={{ marginTop: 4 }}><strong>Siguiente paso:</strong> {analyzed.siguiente_paso}</div>
+                              )}
+                              {analyzed.consejos && (
+                                <div className="small muted" style={{ marginTop: 4 }}><strong>Consejos:</strong> {analyzed.consejos}</div>
+                              )}
+                              {analyzed.capturas_sugeridas && analyzed.capturas_sugeridas.length > 0 && (
+                                <div className="small muted" style={{ marginTop: 4 }}>
+                                  <strong>Capturas sugeridas:</strong> {analyzed.capturas_sugeridas.join(', ')}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </>
           )}
           {f.impact && (<><h3 className="mt">💥 Impacto</h3><p>{f.impact}</p></>)}
@@ -455,7 +552,7 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
   )
 }
 
-export default function FindingsTab({ project, onChanged, showToast }) {
+export default function FindingsTab({ project, onChanged, showToast, tourFocus, tourFocusId, onSectionDone, onFindingFocus }) {
   const [findings, setFindings] = useState(null)
   const [detail, setDetail] = useState(null)
   const [creating, setCreating] = useState(false)
@@ -463,6 +560,23 @@ export default function FindingsTab({ project, onChanged, showToast }) {
 
   const load = useCallback(() => api.get(`/api/projects/${project.id}/findings`).then(setFindings), [project.id])
   useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    if (tourFocus === 'findings') {
+      const el = document.getElementById('findings-section')
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [tourFocus])
+
+  useEffect(() => {
+    if (tourFocus === 'finding' && tourFocusId) {
+      const el = document.getElementById(`finding-${tourFocusId}`)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        setDetail(findings.find((f) => f.id === tourFocusId) || null)
+      }
+    }
+  }, [tourFocus, tourFocusId, findings])
 
   const create = async () => {
     if (!form.title.trim()) return showToast('El hallazgo necesita un título', true)
@@ -473,6 +587,7 @@ export default function FindingsTab({ project, onChanged, showToast }) {
       setCreating(false)
       setForm(EMPTY)
       load(); onChanged()
+      onSectionDone?.()
       showToast('Hallazgo creado ✓')
     } catch (e) { showToast(e.message, true) }
   }
@@ -489,7 +604,7 @@ export default function FindingsTab({ project, onChanged, showToast }) {
   }
 
   return (
-    <div>
+    <div id="findings-section">
       <div className="row spread">
         <p className="muted">Todo lo encontrado queda guardado aquí. Verifica cada hallazgo y revisa su riesgo de duplicado antes de reportarlo.</p>
         <button className="btn" onClick={() => { setForm(EMPTY); setCreating(true) }}>＋ Añadir manual</button>
@@ -507,7 +622,7 @@ export default function FindingsTab({ project, onChanged, showToast }) {
             </tr></thead>
             <tbody>
               {findings.map((f) => (
-                <tr key={f.id} className="clickable" onClick={() => setDetail(f)}>
+                <tr key={f.id} id={`finding-${f.id}`} className="clickable" onClick={() => setDetail(f)}>
                   <td><SevBadge sev={f.severity} /></td>
                   <td><strong>{f.title}</strong><div className="small muted">{f.vuln_type}</div></td>
                   <td className="mono small">{f.asset}</td>

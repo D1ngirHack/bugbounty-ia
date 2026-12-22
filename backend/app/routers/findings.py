@@ -165,6 +165,29 @@ async def submit_check(fid: str):
     return await agent.evaluate_submission(finding, project)
 
 
+@router.post("/findings/{fid}/analyze-output")
+async def analyze_output(fid: str, body: dict):
+    """Analiza la salida pegada por el usuario para un paso de reproducción.
+
+    Body: { step_index?: int, command?: str, output: str }
+    Devuelve verdict, explicacion, confirma_vulnerabilidad, por_que, siguiente_paso,
+    consejos y capturas_sugeridas.
+    """
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    finding = db.row_out(row)
+    project = db.row_out(db.get("projects", finding["project_id"])) if finding.get("project_id") else None
+    step_index = body.get("step_index")
+    reproduction = finding.get("reproduction") or []
+    step = reproduction[int(step_index)] if (isinstance(step_index, int) and 0 <= step_index < len(reproduction)) else {}
+    step = dict(step)
+    if body.get("command"):
+        step["command"] = body["command"]
+    result = await agent.analyze_reproduction_output(finding, project, step, body.get("output", ""))
+    return result
+
+
 # ---------------- Visual evidence (screenshots) ----------------
 
 @router.post("/findings/{fid}/screenshots")

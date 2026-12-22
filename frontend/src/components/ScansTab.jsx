@@ -69,7 +69,7 @@ function StepCard({ step, onTask }) {
   )
 }
 
-export default function ScansTab({ project, onChanged, showToast, gotoFindings }) {
+export default function ScansTab({ project, onChanged, showToast, gotoFindings, tourFocus, onSectionDone }) {
   const [scans, setScans] = useState([])
   const [selected, setSelected] = useState(null)
   const [browser, setBrowser] = useState(null)
@@ -81,6 +81,13 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
   const [notify, setNotify] = useState(() => window.Notification?.permission)
   const pollRef = useRef(null)
   const seenTasks = useRef(new Set())
+
+  useEffect(() => {
+    if (tourFocus === 'scans') {
+      const el = document.getElementById('scans-section')
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [tourFocus])
 
   const loadScans = useCallback(async () => {
     const list = await api.get(`/api/projects/${project.id}/scans`)
@@ -173,6 +180,7 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
       await loadScans()
       await loadDetail(scan.id)
       showToast('Escaneo lanzado 🤖')
+      onSectionDone?.()
     } catch (e) { showToast(e.message, true) }
     setStarting(false)
   }
@@ -198,7 +206,7 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings }
   const togglePhase = (p) => setPhases(phases.includes(p) ? phases.filter((x) => x !== p) : [...phases, p])
 
   return (
-    <div>
+    <div id="scans-section">
       <AccountsCard project={project} showToast={showToast} />
       <div className="card">
         <h2>🚀 Nuevo escaneo con IA</h2>

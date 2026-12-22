@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { api, DUP_LABEL } from '../api'
 import { Badge, Empty, SevBadge, Spinner } from './ui'
 
-export default function ReportsTab({ project, showToast }) {
+export default function ReportsTab({ project, showToast, tourFocus, onSectionDone }) {
   const [findings, setFindings] = useState([])
   const [selected, setSelected] = useState([])
   const [language, setLanguage] = useState(project.report_language || 'en')
@@ -17,6 +17,13 @@ export default function ReportsTab({ project, showToast }) {
   }, [project.id])
   useEffect(() => { load() }, [load])
 
+  useEffect(() => {
+    if (tourFocus === 'reports') {
+      const el = document.getElementById('reports-section')
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [tourFocus])
+
   const toggle = (id) => setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id])
 
   const generate = async () => {
@@ -26,12 +33,13 @@ export default function ReportsTab({ project, showToast }) {
       showToast(`PDF generado con ${r.findings} hallazgos ✓`)
       setReports(await api.get(`/api/projects/${project.id}/reports`))
       window.open(r.url, '_blank')
+      onSectionDone?.()
     } catch (e) { showToast(e.message, true) }
     setBusy(false)
   }
 
   return (
-    <div>
+    <div id="reports-section">
       <div className="alert info">
         El PDF incluye portada, resumen ejecutivo con distribución de severidades, alcance y
         metodología, índice de hallazgos, <strong>cálculo CVSS v3.1 desglosado</strong> (métricas,

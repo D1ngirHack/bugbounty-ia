@@ -45,6 +45,21 @@ def pending_tasks(pid: str) -> int:
         "(SELECT id FROM scans WHERE project_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1)", (pid,))["c"]
 
 
+def _first_row(pid: str, table: str, id_col: str = "id") -> str | None:
+    """Devuelve el ID de la primera fila de una tabla para un proyecto, o None."""
+    r = db.query_one(
+        f"SELECT {id_col} FROM {table} WHERE project_id = ? ORDER BY created_at ASC LIMIT 1", (pid,))
+    return r[id_col] if r else None
+
+
+def _first_finding(pid: str) -> dict | None:
+    """Devuelve el primer hallazgo completo para un proyecto, o None."""
+    r = db.query_one(
+        "SELECT id, title, severity, vuln_type, asset, cvss, status FROM findings WHERE project_id = ? "
+        "ORDER BY created_at ASC LIMIT 1", (pid,))
+    return dict(r) if r else None
+
+
 @router.get("")
 def list_projects():
     rows = db.query("SELECT * FROM projects ORDER BY created_at DESC")
@@ -56,6 +71,14 @@ def list_projects():
         p["scans_count"] = db.query_one(
             "SELECT COUNT(*) c FROM scans WHERE project_id = ?", (p["id"],))["c"]
         p["tasks_count"] = pending_tasks(p["id"])
+        p["hyps_count"] = db.query_one(
+        "SELECT COUNT(*) c FROM hypotheses WHERE project_id = ?", (p["id"],))["c"]
+        p["checklists_count"] = db.query_one(
+        "SELECT COUNT(*) c FROM checklists WHERE project_id = ?", (p["id"],))["c"]
+        p["first_hyp_id"] = _first_row(p["id"], "hypotheses")
+        p["first_checklist_id"] = _first_row(p["id"], "checklists")
+        p["first_finding_id"] = _first_row(p["id"], "findings")
+        p["first_finding"] = _first_finding(p["id"])
         out.append(p)
     return out
 
@@ -78,6 +101,14 @@ def get_project(pid: str):
         "SELECT COUNT(*) c FROM findings WHERE project_id = ?", (pid,))["c"]
     p["scans_count"] = db.query_one("SELECT COUNT(*) c FROM scans WHERE project_id = ?", (pid,))["c"]
     p["tasks_count"] = pending_tasks(pid)
+    p["hyps_count"] = db.query_one(
+        "SELECT COUNT(*) c FROM hypotheses WHERE project_id = ?", (pid,))["c"]
+    p["checklists_count"] = db.query_one(
+        "SELECT COUNT(*) c FROM checklists WHERE project_id = ?", (pid,))["c"]
+    p["first_hyp_id"] = _first_row(pid, "hypotheses")
+    p["first_checklist_id"] = _first_row(pid, "checklists")
+    p["first_finding_id"] = _first_row(pid, "findings")
+    p["first_finding"] = _first_finding(pid)
     p["scope_warnings"] = scope.scope_warnings(p)
     return p
 

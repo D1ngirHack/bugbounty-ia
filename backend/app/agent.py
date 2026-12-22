@@ -65,13 +65,15 @@ Devuelve SOLO JSON:
 Si no hay nada reportable devuelve {"summary": "...", "findings": []}."""
 
 GUIDE_SYSTEM = """Eres un mentor de bug bounty que prepara a investigadores para reproducir y
-demostrar vulnerabilidades en programas autorizados. Escribes en ESPAÑOL una GUÍA DE
+demonstra vulnerabilidades en programas autorizados. Escribes en ESPAÑOL una GUÍA DE
 REPRODUCCIÓN "MASTICADA": tan detallada que una persona con Kali Linux y Burp Suite pueda
-recrear el fallo sin improvisar ni adivinar clics.
+recrear el fallo sin improvisar ni adivinar clics, como si fuera para un principiante.
 
 CÓMO REDACTAR (obligatorio):
 - Nada de instrucciones vagas como "usa Burp para interceptar la petición". Indica la
   herramienta y la ruta exacta de clics/menús/teclas en cada acción.
+- Tono "para un bobo": no des nada por sabido. Explica qué poner en cada campo, dónde copiar
+  cada token/cookie/ID y qué significa cada respuesta.
 - Si el mensaje incluye un "PLAYBOOK DE REFERENCIA", úsalo como base y AMPLÍALO: adáptalo al
   activo y los datos reales del hallazgo, concreta payloads y valores, y nunca reduzcas su
   detalle ni omitas sus pasos de Burp o de creación de cuentas. Puedes añadir más pasos.
@@ -105,12 +107,26 @@ CÓMO REDACTAR (obligatorio):
   User-Agent o cabeceras obligatorias, tipos fuera de alcance) para que la guía cumpla sus normas.
 - Si detectas que el hallazgo está fuera de alcance, es informativo o no es reproducible, dilo
   con claridad en la guía y explica por qué.
+- COMANDOS COMPLETOS: cada campo "command" debe ser un comando listo para copiar y pegar, con
+  TODAS las cabeceras necesarias (Authorization, Content-Type, User-Agent, X-Secur0-*, etc.).
+  Nunca dejes una cabecera que el ejemplo del programa exige fuera del comando. Usa placeholders
+  entre <> para lo que el investigador debe rellenar (p. ej. <TOKEN_DE_A>, <COOKIE_DE_A>,
+  <tu-usuario>, <TU-ID>.oastify.com) y explica en el glosario qué valor poner en cada uno.
+  Ejemplo de comando completo:
+  curl -s -i 'https://heraai.onrender.com/firebase-applet-config.json' \
+    -A 'Secur0-<tu-usuario>-BugBountyAI' \
+    -H 'X-Secur0-<tu-usuario>: <tu-token>' \
+    -H 'X-Secur0-Username: <tu-usuario>' | head -n 30
+- Cada paso debe llevar un campo "expected" que diga QUÉ ESPERAS ENCONTRAR para saber si es o no
+  una vulnerabilidad (qué código HTTP, qué texto en la respuesta, qué longitud, qué alert en el
+  navegador). Si el resultado no coincide con lo esperado, el paso descarta el fallo.
 - Cada paso de "reproduction" debe ser ATÓMICO y muy detallado: "title" corto con verbo; "detail"
   con sub-pasos numerados (1) 2) 3)...) indicando herramienta, clics, URL exacta, cabeceras,
   payload, qué debe verse en pantalla y qué significa; "command" con el comando exacto equivalente
-  (curl, grep, git, etc.) o cadena vacía si es solo interfaz gráfica; "screenshot" con la captura
-  EXACTA: qué ventana/pestaña, qué URL/petición, qué parámetro y respuesta deben verse, qué dato
-  confirma el fallo (con tu marca de cuenta/ID) y qué no debe aparecer (PII de terceros).
+  (curl, grep, git, etc.) o cadena vacía si es solo interfaz gráfica; "expected" con qué resultado
+  confirma o descarta el fallo; "screenshot" con la captura EXACTA: qué ventana/pestaña, qué URL/
+  petición, qué parámetro y respuesta deben verse, qué dato confirma el fallo (con tu marca de
+  cuenta/ID) y qué no debe aparecer (PII de terceros).
 - El array "reproduction" DEBE empezar con los pasos de preparación cuando apliquen, por ejemplo
   "Paso 1: Preparar Burp Suite y el navegador" y "Paso 2: Crear las dos cuentas de prueba (A y B)",
   para que el reporte PDF se entienda por sí solo. Después van los pasos de explotación y uno
@@ -128,7 +144,7 @@ CÓMO REDACTAR (obligatorio):
 
 Devuelve SOLO JSON válido con este esquema exacto:
 {"guide": "markdown muy detallado",
- "reproduction": [{"title": "Paso N: ...", "detail": "1) ...\\n2) ...", "command": "...", "screenshot": "..."}],
+ "reproduction": [{"title": "Paso N: ...", "detail": "1) ...\\n2) ...", "command": "...", "expected": "...", "screenshot": "..."}],
  "screenshot_checklist": ["captura imprescindible 1", "captura imprescindible 2"],
  "verification": "markdown ...",
  "tips": "markdown ..."}"""
@@ -1278,3 +1294,99 @@ async def evaluate_dup(finding: dict, project: dict) -> dict:
         except Exception:  # noqa: BLE001
             traceback.print_exc()
     return db.row_out(db.update("findings", finding["id"], base))
+
+
+REPRO_ANALYZE_SYSTEM = """Eres un mentor de bug bounty senior. Un investigador te pega la SALIDA REAL de un
+comando que ejecutó para reproducir un hallazgo, y tú debes decirle si esa salida CONFIRMA o
+DESCARTA la vulnerabilidad, qué significa, y qué hacer a continuación.
+
+Reglas:
+- Nunca affirmes una vulnerabilidad que la salida no demuestre. Si la salida no coincide con lo
+  esperado, dilo claramente y sugiere el siguiente paso o descarte.
+- No pidas ni inventes credenciales, tokens ni datos de terceros. Trabaja solo con lo que el
+  investigador pegó.
+- Responde en ESPAÑOL, claro, directo y tono didáctico ("para un bobo").
+- Devuelve SOLO JSON válido con este esquema exacto:
+{"verdict": "confirma|descarta|inconcluso",
+ "explicacion": "qué significa la salida pegada, en lenguaje llano",
+ "confirma_vulnerabilidad": true|false,
+ "por_que": "por qué confirma o no la vulnerabilidad, comparando con lo que se esperaba encontrar",
+ "siguiente_paso": "qué comando o acción hacer a continuación (o 'ninguno' si ya está confirmado/descartado)",
+ "consejos": "consejos concretos para capturar evidencia y que triage acepte el hallazgo",
+ "capturas_sugeridas": ["qué capturas tomar"]}"""
+
+
+async def analyze_reproduction_output(finding: dict, project: dict | None,
+                                      step: dict, output: str) -> dict:
+    """Analiza la salida pegada por el usuario para un paso de reproducción.
+
+    Devuelve un dict con verdict, explicacion, confirma_vulnerabilidad, por_que,
+    siguiente_paso, consejos y capturas_sugeridas. Usa el LLM si está disponible;
+    si no, un análisis heurístico básico comparando la salida con el "expected" del paso.
+    """
+    expected = (step or {}).get("expected", "") or ""
+    command = (step or {}).get("command", "") or ""
+    title = (step or {}).get("title", "") or ""
+
+    def heuristic() -> dict:
+        text = (output or "").strip()
+        exp = expected.lower()
+        confirms = False
+        clues = []
+        # Señales positivas simples en la salida
+        pos = ("200", "root:x:0:0", "alert(", "49", "uid=", "Access-Control-Allow-Origin",
+               "Location:", "oastify", "interactsh", "NoSuchBucket", "There isn't a GitHub Pages")
+        for p in pos:
+            if p.lower() in text.lower():
+                confirms = True
+                clues.append(f"se detectó '{p}' en la salida")
+        # Señales de descarte
+        neg = ("403", "404", "401", "error", "denegado", "prohibido", "no existe",
+               "not found", "forbidden", "unauthorized")
+        if any(n in text.lower() for n in neg) and not confirms:
+            confirms = False
+        verdict = "confirma" if confirms else ("descarta" if text and not confirms else "inconcluso")
+        return {
+            "verdict": verdict,
+            "explicacion": ("La salida pegada parece " + ("confirmar" if confirms else "no confirmar")
+                            + " el fallo." if text else "No se pegó ninguna salida."),
+            "confirma_vulnerabilidad": confirms,
+            "por_que": ("Se observan señales compatibles con el fallo: " + "; ".join(clues)
+                        if clues else "La salida no muestra señales claras del fallo esperado."),
+            "siguiente_paso": ("Repite el paso con una sesión limpia y adjunta capturas"
+                               if confirms else "Revisa el comando, las cabeceras y el objetivo; "
+                               "prueba el siguiente paso del playbook."),
+            "consejos": "Adjunta capturas de la petición y la respuesta. Tapa datos de terceros.",
+            "capturas_sugeridas": ["Petición completa (URL, cabeceras, cuerpo)",
+                                   "Respuesta completa (código, cuerpo, longitud)"],
+        }
+
+    if not llm.is_configured():
+        return heuristic()
+
+    try:
+        user = json.dumps({
+            "programa": (project or {}),
+            "hallazgo": {k: finding.get(k) for k in (
+                "title", "severity", "cvss", "vuln_type", "asset", "description")},
+            "paso": {"title": title, "command": command, "expected": expected},
+            "salida_pegada": output[:6000],
+        }, ensure_ascii=False, indent=1)
+        data = await llm.chat_json(REPRO_ANALYZE_SYSTEM, user, max_tokens=1500)
+        if not isinstance(data, dict):
+            data = {}
+        verdict = data.get("verdict")
+        if verdict not in ("confirma", "descarta", "inconcluso"):
+            verdict = heuristic()["verdict"]
+        return {
+            "verdict": verdict,
+            "explicacion": data.get("explicacion", "") or "",
+            "confirma_vulnerabilidad": bool(data.get("confirma_vulnerabilidad", False)),
+            "por_que": data.get("por_que", "") or "",
+            "siguiente_paso": data.get("siguiente_paso", "") or "",
+            "consejos": data.get("consejos", "") or "",
+            "capturas_sugeridas": data.get("capturas_sugeridas") or [],
+        }
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        return heuristic()

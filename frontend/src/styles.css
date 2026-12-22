@@ -10,6 +10,7 @@
   --accent2: #38bdf8;
   --danger: #f87171;
   --warn: #fbbf24;
+  --ok: #2dd4a7;
   --crit: #e879f9;
   --mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
 }
@@ -326,4 +327,30 @@ a.res-tool:hover { border-color: var(--accent); transform: translateY(-1px); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .perm-fields { width: 100%; border-collapse: collapse; margin: 8px 0; }
 .perm-fields td { padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+
+/* Tour guiado: pestaña activa/resaltada */
+.tab.tour-current { border-left: 4px solid var(--accent2); background: rgba(56, 189, 248, .12); position: relative; }
+.tab.tour-done { opacity: .9; }
+.tab.tour-done.tour-current { border-left-color: var(--accent); background: rgba(45, 212, 167, .16); }
+
+/* Barra de progreso del tour */
+.tour-progress-bar { background: var(--panel); height: 8px; borderRadius: 4; overflow: hidden; border: 1px solid var(--border); }
+
+/* Animación del panel del tour */
+@keyframes tourFadeIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Indicador de paso actual en pestañas del tour */
+.tab.tour-current::after {
+  content: '▶';
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--accent2);
+  font-size: 10px;
+}
+.tab.tour-done.tour-current::after { color: var(--accent); }
 .perm-fields td:first-child { width: 35%; word-break: break-word; }

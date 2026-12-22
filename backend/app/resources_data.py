@@ -51,6 +51,10 @@ _CATEGORY_GROUPS = {
     "race": ("Race Condition",),
     "takeover": ("Subdomain Takeover", "Subdomain Enumeration"),
     "secrets": ("Secrets", "Git", "Links"),
+    "jwt": ("JSON Web Token",),
+    "business_logic": ("Business Logic",),
+    "insecure_deserialization": ("Insecure Deserialization",),
+    "auth_reset": ("JSON Web Token", "Passwords"),
 }
 
 

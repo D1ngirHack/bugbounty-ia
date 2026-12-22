@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { api } from '../api'
 import { Badge } from './ui'
 
@@ -42,7 +42,13 @@ function mergeEntries(existing, incoming) {
   return out
 }
 
-export default function ScopeTab({ project, onSaved, showToast }) {
+export default function ScopeTab({ project, onSaved, showToast, tourFocus, onSectionDone }) {
+  useEffect(() => {
+    if (tourFocus === 'scope') {
+      const el = document.getElementById('scope-section')
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [tourFocus])
   const [form, setForm] = useState({
     name: project.name, platform: project.platform, program_url: project.program_url,
     description: project.description, report_language: project.report_language,
@@ -84,6 +90,7 @@ export default function ScopeTab({ project, onSaved, showToast }) {
     try {
       await api.put(`/api/projects/${project.id}`, cleanForm())
       onSaved()
+      onSectionDone?.()
       showToast('Scope guardado ✓')
     } catch (e) { showToast(e.message, true) }
     setSaving(false)
@@ -98,7 +105,7 @@ export default function ScopeTab({ project, onSaved, showToast }) {
   }
 
   return (
-    <div>
+    <div id="scope-section">
       <div className="alert info">
         Copia aquí el scope <strong>tal cual lo define el programa</strong>. El motor de scope bloquea
         automáticamente cualquier comando que apunte a un activo excluido o no incluido.

@@ -46,7 +46,7 @@ function ChecklistItems({ items, onToggle }) {
   )
 }
 
-function HypothesisCard({ hyp, onUpdate, onDelete, onConvert }) {
+function HypothesisCard({ hyp, onUpdate, onDelete, onConvert, onFocus }) {
   const [open, setOpen] = useState(hyp.priority === 'high')
   const done = hyp.checklist.filter((c) => c.done).length
 
@@ -56,8 +56,8 @@ function HypothesisCard({ hyp, onUpdate, onDelete, onConvert }) {
   }
 
   return (
-    <div className="step">
-      <div className="step-head" onClick={() => setOpen(!open)}>
+    <div className="step" id={`hyp-${hyp.id}`}>
+      <div className="step-head" onClick={() => setOpen(!open)} onMouseDown={onFocus}>
         <span className="step-title grow">{hyp.title}</span>
         <Badge kind={PRIORITY_KIND[hyp.priority]}>{PRIORITY_LABEL[hyp.priority]}</Badge>
         <Badge kind="platform">{HYP_CATEGORIES[hyp.category] || hyp.category}</Badge>
@@ -91,7 +91,7 @@ function HypothesisCard({ hyp, onUpdate, onDelete, onConvert }) {
   )
 }
 
-function WstgCard({ cl, onUpdate, onDelete }) {
+function WstgCard({ cl, onUpdate, onDelete, onFocus }) {
   const [open, setOpen] = useState(false)
   const done = cl.items.filter((i) => i.done).length
   const toggle = (i) => {
@@ -99,8 +99,8 @@ function WstgCard({ cl, onUpdate, onDelete }) {
     onUpdate(cl.id, { items })
   }
   return (
-    <div className="step">
-      <div className="step-head" onClick={() => setOpen(!open)}>
+    <div className="step" id={`wstg-${cl.id}`}>
+      <div className="step-head" onClick={() => setOpen(!open)} onMouseDown={onFocus}>
         <span className="step-title grow">{cl.title}</span>
         <div style={{ width: 160 }} onClick={(e) => e.stopPropagation()}>
           <ProgressBar done={done} total={cl.items.length} />
@@ -120,7 +120,7 @@ function WstgCard({ cl, onUpdate, onDelete }) {
   )
 }
 
-export default function MethodologyTab({ project, onChanged, showToast, gotoFindings }) {
+export default function MethodologyTab({ project, onChanged, showToast, gotoFindings, tourFocus, tourFocusId, onSectionDone, onHypothesisFocus, onChecklistFocus }) {
   const [hyps, setHyps] = useState(null)
   const [checklists, setChecklists] = useState([])
   const [templates, setTemplates] = useState([])
@@ -140,6 +140,24 @@ export default function MethodologyTab({ project, onChanged, showToast, gotoFind
     if (first) setAsset('https://' + first.replace('*.', ''))
   }, [load])
 
+  useEffect(() => {
+    if (tourFocus === 'methodology') {
+      const el = document.getElementById('methodology-section')
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [tourFocus])
+
+  useEffect(() => {
+    if (tourFocus === 'hypothesis') {
+      const el = document.getElementById(`hyp-${tourFocusId}`)
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+    if (tourFocus === 'checklist') {
+      const el = document.getElementById(`wstg-${tourFocusId}`)
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [tourFocus, tourFocusId])
+
   const triage = async () => {
     setTriaging(true)
     try {
@@ -148,6 +166,7 @@ export default function MethodologyTab({ project, onChanged, showToast, gotoFind
       showToast(r.created > 0
         ? `${r.created} hipótesis nuevas (${r.source === 'ai' ? 'triaje IA' : 'heurístico'}) 🧭`
         : 'Sin hipótesis nuevas: ya están todas generadas')
+      onSectionDone?.()
     } catch (e) { showToast(e.message, true) }
     setTriaging(false)
   }
@@ -174,6 +193,7 @@ export default function MethodologyTab({ project, onChanged, showToast, gotoFind
       await api.post(`/api/projects/${project.id}/checklists`, { template: tpl, asset })
       await load()
       showToast('Checklist WSTG creada ✓')
+      onSectionDone?.()
     } catch (e) { showToast(e.message, true) }
   }
   const updateCl = async (id, patch) => {
@@ -186,7 +206,7 @@ export default function MethodologyTab({ project, onChanged, showToast, gotoFind
   }
 
   return (
-    <div>
+    <div id="methodology-section">
       <div className="alert info">
         Aquí vive la parte <strong>profesional</strong> del bug bounty: el triaje de superficie convierte lo
         descubierto por el recon en <strong>hipótesis de ataque manual</strong> (IDOR, auth, lógica…), y los
@@ -240,7 +260,8 @@ export default function MethodologyTab({ project, onChanged, showToast, gotoFind
             Sin hipótesis todavía. Lanza un escaneo (el triaje se genera al analizar) o pulsa «Generar triaje».
           </Empty>
         ) : hyps.map((h) => (
-          <HypothesisCard key={h.id} hyp={h} onUpdate={updateHyp} onDelete={deleteHyp} onConvert={convert} />
+          <HypothesisCard key={h.id} hyp={h} onUpdate={updateHyp} onDelete={deleteHyp} onConvert={convert}
+            onFocus={() => onHypothesisFocus?.(h.id)} />
         ))}
       </div>
 
@@ -271,7 +292,8 @@ export default function MethodologyTab({ project, onChanged, showToast, gotoFind
 
       <div className="mt">
         {checklists.map((cl) => (
-          <WstgCard key={cl.id} cl={cl} onUpdate={updateCl} onDelete={deleteCl} />
+          <WstgCard key={cl.id} cl={cl} onUpdate={updateCl} onDelete={deleteCl}
+            onFocus={() => onChecklistFocus?.(cl.id)} />
         ))}
       </div>
     </div>
