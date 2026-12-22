@@ -33,15 +33,18 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
 ## 📑 Índice
 
 - [Funcionalidades](#-funcionalidades)
+- [Guía para principiantes (PDF "para tontos")](#-guía-para-principiantes-pdf-para-tontos)
+- [Tour guiado por proyecto](#-tour-guiado-por-proyecto)
 - [Capturas](#-capturas)
 - [Metodología profesional](#-metodología-profesional-v11)
+- [Playbooks de vulnerabilidad](#-playbooks-de-vulnerabilidad)
 - [Arquitectura](#-arquitectura)
 - [¿Kali Linux o Windows?](#-kali-linux-o-windows)
 - [Arranque](#-arranque)
 - [Configuración de la IA](#-configuración-de-la-ia)
 - [Flujo de trabajo](#-flujo-de-trabajo)
 - [Barreras de seguridad](#-barreras-de-seguridad-integradas)
-- [Créditos](#-créditos-y-recursos-de-la-comunidad)
+- [Créditos y recursos de la comunidad](#-créditos-y-recursos-de-la-comunidad)
 - [Licencia](#-licencia)
 - [Historial de cambios](CHANGELOG.md)
 
@@ -106,18 +109,26 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   Repeater, cambiar un parámetro y Send, Send to Intruder, Decoder, Collaborator), cómo **crear y
   usar dos cuentas de prueba** (dos perfiles, alias de correo, cuenta A atacante / B víctima), o
   cómo actuar ante un hallazgo de código (clone, archivo y línea, grep, git log -S). Cada paso
-  lleva detalle numerado, comando exacto, resultado esperado y una instrucción explícita de
-  **qué captura de pantalla tomar** (campo `screenshot`). Los pasos de preparación (Burp, dos
-  cuentas) se incluyen como primeros pasos para que el PDF sea autocontenido. Sin IA se genera
-  una guía determinista con estas mismas instrucciones de Burp/cuentas y las capturas requeridas.
+  lleva detalle numerado, comando exacto, **qué esperas encontrar** para confirmar o descartar el
+  fallo y una instrucción explícita de **qué captura de pantalla tomar** (campo `screenshot`). Los
+  pasos de preparación (Burp, dos cuentas) se incluyen como primeros pasos para que el PDF sea
+  autocontenido. Sin IA se genera una guía determinista con estas mismas instrucciones de
+  Burp/cuentas y las capturas requeridas.
+- **Pegar salida de comando y recibir análisis** (`POST /api/findings/{id}/analyze-output`): en
+  cada paso de reproducción hay un cuadro para pegar la salida de la terminal o de Burp. La app te
+  dice si esa salida **confirma o descarta** el fallo, por qué, qué hacer a continuación y qué
+  capturas tomar. Funciona con IA (Ollama/OpenAI) y con análisis heurístico si no hay IA
+  configurada.
 - **Playbooks por tipo de vulnerabilidad** (`backend/app/playbooks.py`): cuando un hallazgo no
   trae pasos propios, la app detecta su clase (IDOR/BOLA, BFLA, SSRF, SQLi, XSS, open redirect,
-  SSTI, LFI/traversal, XXE, auth/JWT, CSRF, subida de archivos, RCE, CORS, race condition,
-  subdomain takeover, secretos) e inyecta un guion de explotación concreto: qué pestaña/botón de
-  Burp usar (Repeater, Intruder, Collaborator), el payload exacto, el comando `curl`/`sqlmap`/
-  `jwt_tool` equivalente y la captura a tomar en cada paso. Para IDOR calcula incluso el ID de la
-  «víctima» (tu ID + 1) en el comando de PoC. Con IA, ese mismo playbook se pasa al modelo como
-  referencia que debe **ampliar y adaptar** al hallazgo real, nunca reducir.
+  SSTI, LFI/traversal, XXE, auth/JWT, reset de contraseña, CSRF, subida de archivos, RCE, CORS,
+  race condition, subdomain takeover, secretos, lógica de negocio, deserialización insegura) e
+  inyecta un guion de explotación concreto: qué pestaña/botón de Burp usar (Repeater, Intruder,
+  Collaborator), el payload exacto, el comando `curl`/`sqlmap`/`jwt_tool` equivalente **con todas
+  las cabeceras necesarias**, la captura a tomar en cada paso y **qué esperas encontrar** para
+  confirmar el fallo. Para IDOR calcula incluso el ID de la «víctima» (tu ID + 1) en el comando de
+  PoC. Con IA, ese mismo playbook se pasa al modelo como referencia que debe **ampliar y adaptar**
+  al hallazgo real, nunca reducir.
 - **¿Merece la pena enviarlo? + pago orientativo P1–P5**: cada hallazgo muestra una recomendación
   (✅ envíalo / 🤔 revísalo / 🚫 no lo envíes), su prioridad P1–P5 derivada del CVSS, un rango de
   pago orientativo por plataforma (HackerOne, Bugcrowd, Intigriti, YesWeHack, Synack o genérico) y
@@ -143,6 +154,11 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   reales de la UI, descargable desde el menú lateral o en `GET /api/user-guide.pdf`. Incluye un
   caso práctico real: *The Hackers Labs — VDP (Secur0)*, cuyo proyecto ya viene preconfigurado en
   la base de datos. Se regenera con `backend/.venv/bin/python backend/scripts/build_user_guide.py`.
+- **[Guía para principiantes en PDF](docs/Guia-Profesional-Para-Tontos.pdf)**: guía de 9 páginas
+  escrita para alguien que nunca ha usado la herramienta: cómo instalar y configurar Kali Linux,
+  cómo crear dos cuentas de navegador, cómo configurar Burp Suite, cómo levantar la app, ejemplos
+  claros de comandos con qué esperar encontrar en cada caso, y reglas de oro. Se regenera con
+  `backend/.venv/bin/python backend/scripts/build_guide_tontos.py`.
 - **📚 Recursos (catálogo de la comunidad)**: sección propia en el menú lateral con un **arsenal de
   415+ herramientas** de bug bounty organizadas por fase y tipo de vulnerabilidad (recon,
   explotación, misc.) y las **87 skills + 17 comandos** de *Claude BugHunter* para Claude Code, todo
@@ -155,15 +171,33 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   (`httpx-toolkit` en Kali), katana, gau, waybackurls, katana+jsluice, nuclei (exposures),
   secretfinder, linkfinder, nmap, nuclei, nikto, ffuf, gobuster, dalfox, arjun, sqlmap, testssl.sh.
 
+## 🎯 Tour guiado por proyecto
+
+Desde la página de cada proyecto puedes iniciar un **tour guiado** que te lleva paso a paso por las
+5 secciones de la aplicación:
+
+1. **🎯 Scope** — define el alcance (qué probar y qué excluir).
+2. **🤖 Escaneos IA** — lanza reconocimiento solo dentro del scope.
+3. **🧭 Metodología** — aplica checklists WSTG y triaje manual (Burp + dos cuentas).
+4. **🐞 Vulnerabilidades** — revisa cada hallazgo: ¿merece enviarse y cuánto podría pagar?
+5. **📄 Reportes PDF** — genera el reporte y envíalo al programa.
+
+El tour tiene **barra de progreso**, detecta automáticamente qué pasos ya completaste según los
+datos del proyecto, te permite marcar pasos como hechos, y ofrece botones para saltar
+directamente a la primera hipótesis de Metodología, la primera checklist WSTG o el primer
+hallazgo de Vulnerabilidades. Cada sección hace scroll real para que no tengas que buscar dónde
+clicar. El progreso se guarda en el navegador (`localStorage`) por proyecto.
+
 ## 📸 Capturas
 
 | Scope estricto y probador | Escaneo con IA (modo híbrido) |
 |---|---|
-| ![Scope](docs/guia-assets/02-scope-top.png) | ![Escaneos](docs/guia-assets/12-scans.png) |
+| ![Scope](docs/guia-assets/01-dashboard.png) | ![Escaneos](docs/guia-assets/12-scans.png) |
 | **Vulnerabilidad con guía y pago P1–P5** | **Ajustes: proveedor de IA y reglas** |
 | ![Hallazgo](docs/guia-assets/07-finding-detail-top.png) | ![Ajustes](docs/guia-assets/19-settings-rules.png) |
 
-> Más capturas y un recorrido completo en la [guía de uso en PDF](docs/Guia-Uso-BugBounty-AI.pdf).
+> Más capturas y un recorrido completo en la [guía de uso en PDF](docs/Guia-Uso-BugBounty-AI.pdf)
+> y en la [guía para principiantes](docs/Guia-Profesional-Para-Tontos.pdf).
 
 ## 🧭 Metodología profesional (v1.1)
 
@@ -187,6 +221,35 @@ Además del pipeline automático, la app implementa el workflow completo de un h
    plataforma; los programas VDP se marcan sin recompensa económica. La reevaluación con IA es
    opcional y las cifras son solo una referencia.
 
+## 📖 Playbooks de vulnerabilidad
+
+Los playbooks (`backend/app/playbooks.py`) son guiones de explotación paso a paso por tipo de
+vulnerabilidad. Cada paso incluye:
+
+- **Título** corto con verbo de acción.
+- **Detalle** con sub-pasos numerados (clics exactos de Burp, qué escribir, qué resultado esperar).
+- **Comando** completo listo para copiar y pegar, con todas las cabeceras necesarias
+  (`Authorization`, `Content-Type`, `User-Agent`, `X-Secur0-*`, etc.) y placeholders entre `< >`
+  (`<TOKEN_DE_A>`, `<TU-ID>.oastify.com`, `<tu-usuario>`, etc.).
+- **¿Qué esperas encontrar?** (`expected`): código HTTP, texto en la respuesta, alert del
+  navegador, etc. Si la salida no coincide, el paso descarta el fallo.
+- **Captura que debes tomar**: qué ventana, URL, parámetro y respuesta deben verse.
+
+Categorías disponibles (21): `auth`, `auth_reset` (reset de contraseña con Host header injection),
+`bfla`, `business_logic`, `cors`, `csrf`, `idor`, `insecure_deserialization`, `jwt`, `lfi`,
+`open_redirect`, `race`, `rce`, `secrets`, `sqli`, `ssrf`, `ssti`, `takeover`, `upload`, `xss`, `xxe`.
+
+Ejemplo de comando completo (cabeceras Secur0):
+```bash
+curl -s -i 'https://heraai.onrender.com/firebase-applet-config.json' \
+  -A 'Secur0-<tu-usuario>-BugBountyAI' \
+  -H 'X-Secur0-<tu-usuario>: <tu-token>' \
+  -H 'X-Secur0-Username: <tu-usuario>' | head -n 30
+```
+
+Cada playbook se puede analizar paso a paso pegando la salida real en el cuadro «Analizar salida»
+de la interfaz: la app te dice si confirma o descarta el fallo, por qué y qué hacer a continuación.
+
 ## 🏗 Arquitectura
 
 ```
@@ -209,13 +272,15 @@ bugbounty-ai/
 │   │   ├── data/          # resources.json (catálogo de recursos embebido)
 │   │   └── routers/       # projects, scans, findings, methodology, settings, reports, resources
 │   ├── scripts/
-│   │   └── build_user_guide.py  # Genera docs/Guia-Uso-BugBounty-AI.pdf
+│   │   ├── build_user_guide.py      # Genera docs/Guia-Uso-BugBounty-AI.pdf
+│   │   └── build_guide_tontos.py    # Genera docs/Guia-Profesional-Para-Tontos.pdf
 │   ├── tests/             # Tests de regresión (unittest, sin red)
 │   └── data/              # app.db + reports/*.pdf + screenshots/* (se crea solo)
 ├── docs/
 │   ├── Guia-Uso-BugBounty-AI.pdf              # Guía de uso paso a paso (se sirve en /api/user-guide.pdf)
+│   ├── Guia-Profesional-Para-Tontos.pdf       # Guía para principiantes (PDF "para tontos")
 │   ├── Ejemplo-Reporte-Example-Corp.pdf       # Muestra del reporte profesional generado
-│   └── guia-assets/                           # Capturas reales usadas por la guía
+│   └── guia-assets/                           # Capturas reales usadas por la guía y el README
 └── frontend/              # React 18 + Vite
     └── src/
         ├── pages/         # Dashboard, Proyecto, Recursos, Ajustes
@@ -230,6 +295,10 @@ bugbounty-ai/
   `http://localhost:8000/api/user-guide.pdf`. Si cambias la interfaz, vuelve a capturar las
   pantallas en `docs/guia-assets/` y ejecuta
   `backend/.venv/bin/python backend/scripts/build_user_guide.py` (requiere ReportLab y Pillow).
+- **[Guía para principiantes](docs/Guia-Profesional-Para-Tontos.pdf) (PDF, 9 páginas)**. Guía
+  "para tontos" con cómo instalar Kali, crear dos cuentas, configurar Burp, levantar la app y
+  ejemplos de comandos. Se regenera con
+  `backend/.venv/bin/python backend/scripts/build_guide_tontos.py`.
 - **Ejemplo de reporte profesional**: `docs/Ejemplo-Reporte-Example-Corp.pdf` (11 páginas,
   dos hallazgos demostrativos con CVSS desglosado y capturas incrustadas). Example Corp es un
   programa ficticio: los hallazgos no corresponden a ningún sistema real. El proyecto **The Hackers Labs — VDP (Secur0)** queda
@@ -365,17 +434,20 @@ PDF (sección 4.2) explica el proceso paso a paso.
 2. **Scope** → pega el texto del programa y pulsa «Extraer scope del texto» (IA/heurística), o
    añade los activos a mano. Revisa in-scope / out-of-scope y reglas. Usa «Probar el scope» para
    verificar cualquier objetivo antes de lanzar nada.
-3. **Escaneos IA** → elige fases y lanza. La IA planifica, ejecuta (o te guía), pivota sobre los
+3. **🧭 Iniciar tour guiado** (opcional) → te lleva por las 5 secciones con barra de progreso,
+   marcado de pasos y botones para ir a la primera hipótesis/checklist/hallazgo.
+4. **Escaneos IA** → elige fases y lanza. La IA planifica, ejecuta (o te guía), pivota sobre los
    activos descubiertos y analiza los resultados. Si necesita algo de ti, se abre la ventana «Te toca
    a ti» con las instrucciones.
-4. **Metodología** → revisa hipótesis de ataque y checklists WSTG; convierte una hipótesis
+5. **Metodología** → revisa hipótesis de ataque y checklists WSTG; convierte una hipótesis
    confirmada en hallazgo.
-5. **Vulnerabilidades** → revisa cada hallazgo, consulta la tarjeta **💰 ¿Merece la pena
-   enviarlo?** (recomendación, prioridad P1–P5 y pago orientativo; ojo a VDP sin recompensa y a
+6. **Vulnerabilidades** → revisa cada hallazgo, consulta la tarjeta **💰 ¿Merece la
+   pena enviarlo?** (recomendación, prioridad P1–P5 y pago orientativo; ojo a VDP sin recompensa y a
    los avisos de fuera de scope), genera su guía paso a paso (cada paso indica qué captura
    tomar), sube las capturas en *Evidencia visual* con su pie de foto y paso, calcula el
-   CVSS v3.1 y márcalo «verificado».
-6. **Reportes PDF** → selecciona hallazgos, idioma (inglés para triage; español si el programa lo
+   CVSS v3.1 y márcalo «verificado». En cada paso puedes pegar la salida de la terminal y la app te
+   dirá si confirma o descarta el fallo.
+7. **Reportes PDF** → selecciona hallazgos, idioma (inglés para triage; español si el programa lo
    acepta, como The Hackers Labs / Secur0) y descarga el PDF para enviarlo a la plataforma.
 
 > **Repositorios de código en el scope**: al importar el scope, las URLs de GitHub, GitLab,
