@@ -223,7 +223,8 @@ def build():
         ("10", "¿Merece la pena enviarlo? (P1-P5 y pago orientativo)"),
         ("11", "Generar el reporte PDF y enviarlo al programa"),
         ("12", "Ejemplos concretos con comandos y qué esperar"),
-        ("13", "Reglas de oro y glosario rápido"),
+        ("13", "¿De dónde saco cada valor? (guía paso a paso para tontos)"),
+        ("14", "Reglas de oro y glosario rápido"),
     ]
     for num, t in toc:
         story.append(Paragraph(f"<b>{num}.</b>&nbsp;&nbsp;{t}", S_BULLET))
@@ -448,7 +449,93 @@ def build():
                    "Si responde sin error, el endpoint está accesible con esas cabeceras."))
 
     # ============ 13 ============
-    story.append(SECTION(13, "Reglas de oro y glosario rápido"))
+    story.append(SECTION(13, "¿De dónde saco cada valor? (guía paso a paso para tontos)"))
+    story.append(P(
+        "En los comandos verás valores entre < > que debes sustituir por los tuyos. Aquí te digo "
+        "exactamente dónde encontrar cada uno, paso a paso, como si fueras un principiante absoluto."))
+
+    story.append(Paragraph("<b>1) <token-de-a> (token de tu Cuenta A / atacante)</b>", S_H2))
+    story.append(P(
+        "Es el token o cookie de sesión de tu cuenta de prueba A (la que ataca). Lo sacas así:"))
+    story.append(B("1. Abre Chromium o Firefox con el <b>perfil de la Cuenta A</b> y el proxy de Burp activo."))
+    story.append(B("2. Inicia sesión en la web del programa con tu Cuenta A."))
+    story.append(B("3. Abre las Herramientas de Desarrollador (F12) y ve a la pestaña <b>Network</b> (Red)."))
+    story.append(B("4. Haz cualquier petición en la web (por ejemplo, recarga la página o abre tu perfil)."))
+    story.append(B("5. Clic en esa petición y busca la cabecera <b>Authorization</b> o la cookie <b>Cookie</b>."))
+    story.append(B("6. Copia el valor completo (ej. <code>Bearer abc123def456</code> o <code>session=xyz789</code>)."))
+    story.append(B("7. En el comando, reemplaza <code><TOKEN_DE_A></code> por ese valor, incluyendo la palabra <code>Bearer</code> si va delante."))
+    story.append(CODE("curl -s -i 'https://app.objetivo.com/api/users/43' \\"))
+    story.append(CODE("  -H 'Authorization: Bearer abc123def456' \\"))
+    story.append(CODE("  -H 'User-Agent: juan-BugBountyAI' | head -n 40"))
+
+    story.append(Paragraph("<b>2) <token-de-b> (token de la Cuenta B / víctima)</b>", S_H2))
+    story.append(P(
+        "Es el token de la cuenta B, la que es la \"víctima\" en tu prueba. Lo sacas exactamente igual que "
+        "el de A, pero desde el <b>perfil de la Cuenta B</b> (navegador distinto o perfil distinto)."))
+    story.append(B("1. Abre el perfil de la Cuenta B en el navegador."))
+    story.append(B("2. Inicia sesión con tu cuenta B."))
+    story.append(B("3. F12 > Network > busca la cabecera Authorization o Cookie > copia el valor."))
+    story.append(B("4. Úsalo cuando el playbook te pida <TOKEN_DE_B>."))
+
+    story.append(Paragraph("<b>3) <tu-usuario> (tu apodo en el programa)</b>", S_H2))
+    story.append(P(
+        "Es tu nombre de usuario o alias en el programa de bug bounty (HackerOne, Bugcrowd, etc.). "
+        "Se usa en la cabecera User-Agent para que el programa sepa quién eres y no te confunda con "
+        "un atacante real."))
+    story.append(B("1. Entra en tu perfil del programa (HackerOne, Bugcrowd…)."))
+    story.append(B("2. Copia tu nombre de usuario. Ejemplo: si tu perfil es hackerone.com/users/juanperez, tu usuario es <code>juanperez</code>."))
+    story.append(B("3. En el comando, reemplaza <code><tu-usuario></code> por <code>juanperez</code>."))
+    story.append(CODE("  -A 'Secur0-juanperez-BugBountyAI' \\"))
+    story.append(CODE("  -H 'X-Secur0-Username: juanperez' | head -n 30"))
+
+    story.append(Paragraph("<b>4) <tu-token> (token de API del programa, si lo pide)</b>", S_H2))
+    story.append(P(
+        "Algunos programas (como Secur0) exigen un token personal en una cabecera. Lo sacas de la "
+        "página de tu perfil o de los ajustes de la cuenta en la plataforma del programa."))
+    story.append(B("1. Ve a los ajustes de tu cuenta en el programa."))
+    story.append(B("2. Busca «API token», «Personal token» o «Access token»."))
+    story.append(B("3. Copia el valor y pégalo donde diga <code><tu-token></code>."))
+    story.append(WARN("<b>Nunca compartas este token con nadie.</b> Es como tu contraseña."))
+
+    story.append(Paragraph("<b>5) <tu-id>.oastify.com (tu dominio de Burp Collaborator)</b>", S_H2))
+    story.append(P(
+        "Es un subdominio único que tú controlas para detectar si el servidor del objetivo hace "
+        "peticiones hacia afuera (SSRF). Lo sacas de Burp Suite."))
+    story.append(B("1. Abre Burp Suite Community."))
+    story.append(B("2. Ve a la pestaña <b>Collaborator</b> (arriba, junto a Target, Proxy…)."))
+    story.append(B("3. Haz clic en «Copy to clipboard» para copiar un subdominio único "
+                   "(ej. <code>a1b2c3d4.oastify.com</code>)."))
+    story.append(B("4. En el comando, reemplaza <code><TU-ID></code> por esa parte: <code>a1b2c3d4</code>."))
+    story.append(CODE("  -d '{\"url\":\"http://a1b2c3d4.oastify.com\"}' | head -n 40"))
+    story.append(B("5. Luego, en Burp Collaborator, pulsa «Poll now» para ver si el servidor del objetivo te visitó."))
+
+    story.append(Paragraph("<b>6) <id-de-mi-objeto> y <id-de-b> (IDs de tus objetos de prueba)</b>", S_H2))
+    story.append(P(
+        "Para IDOR necesitas dos IDs: uno de tu objeto (Cuenta A) y otro del objeto de B. Los sacas así:"))
+    story.append(B("1. Con la cuenta A, abre un objeto tuyo (un perfil, un pedido, un mensaje…)."))
+    story.append(B("2. En la URL verás un número: ese es <b>tu ID</b> (ej. 42). Anótalo."))
+    story.append(B("3. Con la cuenta B, abre un objeto equivalente suyo. Anota su ID (ej. 43)."))
+    story.append(B("4. En el comando, usa tu ID (42) para la petición propia y el de B (43) para probar el IDOR."))
+    story.append(CODE("curl -s -i 'https://app.objetivo.com/api/users/43' \\"))
+    story.append(CODE("  -H 'Authorization: Bearer <TOKEN_DE_A>'"))
+
+    story.append(Paragraph("<b>7) <archivo-request.txt> (petición guardada de Burp)</b>", S_H2))
+    story.append(P(
+        "Para sqlmap necesitas guardar la petición vulnerable desde Burp en un archivo."))
+    story.append(B("1. En Burp > HTTP history, clic derecho sobre la petición vulnerable."))
+    story.append(B("2. Elige «Copy to file» o «Save item» y guárdalo como <code>request.txt</code>."))
+    story.append(B("3. Lanza sqlmap: <code>sqlmap -r request.txt -p id --batch --banner</code>."))
+
+    story.append(Spacer(1, 4 * mm))
+    story.append(OK(
+        "<b>Resumen rápido:</b> <token-de-a> y <token-de-b> los sacas de F12 > Network en cada "
+        "perfil de navegador. <tu-usuario> es tu nombre de perfil en HackerOne/Bugcrowd. "
+        "<tu-token> lo saca del perfil de la plataforma. <tu-id>.oastify.com lo sacas de Burp > "
+        "Collaborator. Los IDs los sacas de las URLs de tus objetos de prueba. Y request.txt lo "
+        "guardas con clic derecho > Copy to file en Burp."))
+
+    # ============ 14 ============
+    story.append(SECTION(14, "Reglas de oro y glosario rápido"))
     story.append(table(
         ["Término", "Qué significa"],
         [
