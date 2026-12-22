@@ -1,12 +1,13 @@
 import io
+import json
 import re
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from .. import agent, cvss, db, methodology
+from .. import agent, cvss, db, methodology, notify, scope
 
 router = APIRouter(prefix="/api", tags=["findings"])
 
@@ -137,6 +138,11 @@ def _approval_check(finding: dict, action: str, detail: str, approval_id: str | 
     })
     db.log_exploration(finding["project_id"], "approval_requested", "pending",
                        detail[:300], finding_id=finding["id"])
+    try:
+        notify.send_event("approval_requested", f"Aprobación requerida ({action})",
+                          detail[:500], finding["project_id"])
+    except Exception:  # noqa: BLE001
+        pass
     return db.row_out(a)
 
 
@@ -191,6 +197,11 @@ def create_finding(pid: str, body: FindingIn):
         **data, **dup, **advice, "screenshots": [], "project_id": pid, "source": "manual",
     })
     db.log_exploration(pid, "finding_created", "draft", data.get("title", ""), finding_id=row["id"])
+    try:
+        notify.send_event("finding_created", data.get("title", ""),
+                          f"{data.get('severity', '')} · {data.get('asset', '')}", pid)
+    except Exception:  # noqa: BLE001
+        pass
     return db.row_out(row)
 
 
@@ -435,6 +446,110 @@ async def import_burp_evidence(fid: str, body: BurpImportIn):
     db.log_exploration(finding["project_id"], "evidence_burp", "http_exchange",
                        data["title"][:300], finding_id=fid)
     return saved
+
+
+@router.post("/findings/{fid}/evidence/from-har")
+async def import_har_evidence(fid: str, file: UploadFile = File(...)):
+    """Importa evidencias HTTP desde un fichero HAR (Burp > Export > HAR)."""
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    finding = db.row_out(row)
+    raw = await file.read(10 * 1024 * 1024 + 1)
+    if len(raw) > 10 * 1024 * 1024:
+        raise HTTPException(413, "El HAR supera 10 MB.")
+    try:
+        data = json.loads(raw.decode("utf-8", errors="replace"))
+    except ValueError:
+        raise HTTPException(400, "El fichero no es un JSON HAR válido.")
+    entries = (((data or {}).get("log") or {}).get("entries")) or []
+    if not isinstance(entries, list):
+        raise HTTPException(400, "HAR sin lista log.entries.")
+    project = db.row_out(db.get("projects", finding["project_id"])) if finding.get("project_id") else {}
+    has_network_scope = any((e.get("type") or "").lower() in scope.NETWORK_TYPES
+                            for e in (project.get("in_scope") or []))
+    imported, skipped = 0, 0
+    saved = []
+    for entry in entries[:150]:
+        try:
+            req = entry.get("request") or {}
+            resp = entry.get("response") or {}
+            url = str(req.get("url") or "")
+            if not url:
+                skipped += 1
+                continue
+            if has_network_scope and not scope.is_in_scope(url, project):
+                skipped += 1
+                continue
+            method = str(req.get("method") or "GET")
+            http_v = str(req.get("httpVersion") or "1.1")
+            req_headers = "\n".join(f"{h.get('name')}: {h.get('value')}" for h in (req.get("headers") or []))
+            post_text = ((req.get("postData") or {}).get("text") or "")
+            req_text = f"{method} {url} HTTP/{http_v}\n{req_headers}\n\n{post_text}".strip()
+            status = resp.get("status")
+            try:
+                status_code = int(status) if status is not None else None
+            except (TypeError, ValueError):
+                status_code = None
+            resp_headers = "\n".join(f"{h.get('name')}: {h.get('value')}" for h in (resp.get("headers") or []))
+            content = ((resp.get("content") or {}).get("text") or "")
+            resp_text = f"HTTP/{http_v} {status or ''} {resp.get('statusText') or ''}\n{resp_headers}\n\n{content}".strip()
+            rec = {
+                "kind": "http_exchange",
+                "title": f"HAR: {method} {url}"[:200],
+                "method": method, "url": url, "status_code": status_code,
+                "request": req_text[:12000], "response": resp_text[:12000],
+                "output": "", "source": "har",
+            }
+            saved.append(_save_evidence(fid, finding["project_id"], rec))
+            imported += 1
+        except Exception:  # noqa: BLE001
+            skipped += 1
+            continue
+    if imported:
+        db.log_exploration(finding["project_id"], "evidence_har", "http_exchange",
+                           f"{imported} entradas desde HAR", finding_id=fid)
+    return {"imported": imported, "skipped": skipped, "evidence": saved[:50]}
+
+
+@router.get("/findings/{fid}/evidence/export")
+def export_har_evidence(fid: str, format: str = "har"):
+    """Exporta las evidencias HTTP del hallazgo como HAR 1.2."""
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    if format.lower() != "har":
+        raise HTTPException(400, "Formato no soportado (har)")
+    evs = db.query("SELECT * FROM finding_evidence WHERE finding_id = ? ORDER BY created_at ASC", (fid,))
+    entries = []
+    for ev in evs:
+        ev = db.row_out(ev)
+        if ev.get("kind") != "http_exchange":
+            continue
+        req = {
+            "method": ev.get("method") or "GET", "url": ev.get("url") or "",
+            "httpVersion": "HTTP/1.1", "cookies": [], "headers": [],
+            "queryString": [], "headersSize": -1, "bodySize": -1,
+        }
+        if ev.get("request"):
+            req["postData"] = {"mimeType": "text/plain", "text": ev["request"]}
+        resp = {
+            "status": ev.get("status_code") or 0, "statusText": "", "httpVersion": "HTTP/1.1",
+            "cookies": [], "headers": [],
+            "content": {"size": len(ev.get("response") or ""), "mimeType": "text/plain",
+                        "text": ev.get("response") or ""},
+            "redirectURL": "", "headersSize": -1, "bodySize": -1,
+        }
+        entries.append({
+            "startedDateTime": ev.get("created_at") or db.now(), "time": 0,
+            "request": req, "response": resp, "cache": {},
+            "timings": {"send": 0, "wait": 0, "receive": 0},
+        })
+    har = {"log": {"version": "1.2",
+                   "creator": {"name": "BugBounty AI", "version": "1.3"},
+                   "entries": entries}}
+    return Response(json.dumps(har, ensure_ascii=False, indent=2), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="finding-{fid}-evidence.har"'})
 
 
 @router.post("/findings/{fid}/analyze-output")

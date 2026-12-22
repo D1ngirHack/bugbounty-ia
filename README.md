@@ -164,6 +164,15 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   (hallazgos, verificados, hipótesis confirmadas/descartadas, checklists) y registro de eventos
   (creación de hallazgos, hipótesis convertidas, verificaciones, retests, evidencias, code-review).
   Exportación a **JSON / Markdown / CSV** con `GET /api/projects/{id}/export?format=...`.
+- **HAR import/export y Burp MCP**: importa un HAR de Burp (`POST /api/findings/{id}/evidence/from-har`,
+  filtrando por scope) como evidencias HTTP, expórtalas como HAR 1.2
+  (`GET /api/findings/{id}/evidence/export?format=har`) o adjunta entradas del historial de Burp MCP.
+- **Cliente MCP genérico** (`/api/mcp/servers`, `/api/mcp/{name}/tools`, `/api/mcp/{name}/call`):
+  conecta cualquier servidor MCP HTTP/SSE (JSON-RPC 2.0) y lista/llama sus herramientas.
+- **Notificaciones por webhook** (`/api/settings/notifications`, `/api/notifications/test`):
+  eventos `finding_created`, `approval_requested`, `scan_completed` (o `BUGBOUNTY_WEBHOOK_URL`).
+- **Noise governor por host** (`backend/app/noise.py`): ritmo mínimo + jitter antes de cada paso y
+  backoff exponencial ante 429/503.
 - **Evidencia visual incrustada**: sube varias capturas por hallazgo (PNG/JPG/WEBP, máx. 10 MB y
   12 por hallazgo, validadas con Pillow), asígnales pie de foto y paso de reproducción, y el PDF
   las incrusta con pie de figura «Figura N · Paso X · pie». Se guardan en

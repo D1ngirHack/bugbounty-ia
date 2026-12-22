@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { Badge, CopyBtn, Spinner } from './ui'
 
@@ -13,6 +13,7 @@ export default function EvidenceCard({ finding, refreshKey, showToast }) {
   const [burpOpen, setBurpOpen] = useState(false)
   const [burpBusy, setBurpBusy] = useState(false)
   const [burpHistory, setBurpHistory] = useState(null)
+  const fileRef = useRef(null)
 
   const load = async () => {
     try { setItems(await api.get(`/api/findings/${finding.id}/evidence`)) }
@@ -68,6 +69,21 @@ export default function EvidenceCard({ finding, refreshKey, showToast }) {
     setBurpBusy(false)
   }
 
+  const importHar = async (e) => {
+    const file = e.target.files && e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    setBurpBusy(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const res = await api.upload(`/api/findings/${finding.id}/evidence/from-har`, fd)
+      showToast(`HAR importado: ${res.imported} evidencias (${res.skipped} saltadas) ✓`)
+      await load()
+    } catch (err) { showToast(err.message, true) }
+    setBurpBusy(false)
+  }
+
   return (
     <div className="card mt" style={{ background: 'var(--bg2)' }}>
       <div className="row spread wrap" style={{ alignItems: 'center' }}>
@@ -79,6 +95,9 @@ export default function EvidenceCard({ finding, refreshKey, showToast }) {
             </Badge>
           )}
           <button className="btn sm" onClick={loadBurp} disabled={burpBusy}>📥 Importar de Burp MCP</button>
+          <button className="btn sm" onClick={() => fileRef.current && fileRef.current.click()} disabled={burpBusy}>📥 Importar HAR</button>
+          <a className="btn sm" href={`/api/findings/${finding.id}/evidence/export?format=har`} target="_blank" rel="noreferrer">📤 Exportar HAR</a>
+          <input ref={fileRef} type="file" accept=".har,.json,application/json" style={{ display: 'none' }} onChange={importHar} />
           <button className="btn sm" onClick={() => setOpen(!open)}>{open ? 'Cerrar' : '＋ Añadir evidencia'}</button>
         </div>
       </div>

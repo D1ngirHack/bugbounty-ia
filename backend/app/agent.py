@@ -19,7 +19,7 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from . import command_policy, db, llm, methodology, playbooks, resources_data, runner, scope, tools
+from . import command_policy, db, llm, methodology, noise, notify, playbooks, resources_data, runner, scope, tools
 
 MAX_STEPS = 16
 FOLLOWUP_MAX_STEPS = 8
@@ -319,12 +319,20 @@ async def execute_step(step: dict):
                                     "command": shlex.join(argv)})
     timeout = max(10, int(settings.get("command_timeout") or 300))
     try:
+        host = step.get("target") or ""
+        if not host:
+            m = re.search(r"https?://([^/\s'\"]+)", step.get("command") or "")
+            host = m.group(1).split(":")[0] if m else "default"
+        # Noise governor por host: ritmo mínimo + jitter antes de lanzar la herramienta.
+        await noise.acquire(host, project.get("rate_limit") or 10, jitter=0.15)
         with tempfile.TemporaryDirectory(prefix="bugbounty-", ignore_cleanup_errors=True) as cwd:
             for name, content in decision["files"].items():
                 Path(cwd, name).write_text(content, encoding="utf-8")
             result = await runner.run(
                 [binary, *argv[1:]], cwd, timeout,
                 lambda text: db.update("steps", step["id"], {"output": text}))
+        # Backoff si la salida sugiere 429/503
+        noise.observe(host, result.get("output") or "")
     except asyncio.CancelledError:
         finish("cancelled", reason="Escaneo parado. Se conserva la salida que hubo hasta ese momento.")
         raise
@@ -364,6 +372,11 @@ async def analyze_scan(scan_id: str):
                    "Ajustes para un análisis inteligente completo.")
         _save_findings(project, scan_id, findings, summary)
         db.update("scans", scan_id, {"status": "completed", "summary": summary, "finished_at": db.now()})
+        try:
+            notify.send_event("scan_completed", f"Escaneo completado: {project.get('name', '')}",
+                              summary[:500], project.get("id", ""))
+        except Exception:  # noqa: BLE001
+            pass
         await _auto_triage(project, scan_id)
         return
     db.update("scans", scan_id, {"status": "analyzing", "error": ""})
