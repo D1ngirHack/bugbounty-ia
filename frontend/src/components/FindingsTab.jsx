@@ -351,6 +351,22 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
     setReproAnalyzing(null)
   }
 
+  const runGated = async (path, payload) => {
+    let res = await api.post(path, payload)
+    if (res && res.requires_approval) {
+      const a = res.approval || {}
+      const ok = window.confirm(
+        `🔐 Aprobación humana requerida\n\nAcción: ${a.action || 'ejecución'}\nDetalle: ${a.detail || ''}\n\n¿Aprobar la ejecución?`
+      )
+      try {
+        await api.post(`/api/approvals/${a.id}/decide`, { decision: ok ? 'approved' : 'rejected' })
+      } catch (e) { showToast(e.message, true); return null }
+      if (!ok) { showToast('Ejecución rechazada y registrada'); return null }
+      res = await api.post(path, { ...payload, approval_id: a.id })
+    }
+    return res
+  }
+
   const verifyStep = async (i) => {
     const s = (f.reproduction || [])[i]
     if (!s) return
@@ -359,10 +375,11 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
     }
     setReproAnalyzing(i)
     try {
-      const res = await api.post(`/api/findings/${f.id}/verify`, {
+      const res = await runGated(`/api/findings/${f.id}/verify`, {
         step_index: i,
         command: s.command,
       })
+      if (!res) { setReproAnalyzing(null); return }
       setReproAnalysis({ ...reproAnalysis, [i]: res })
       if (res.evidence) setEvidenceKey((k) => k + 1)
       if (res.comando_ejecutado) {
@@ -377,7 +394,8 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
     if (!s) return
     setReproAnalyzing(i)
     try {
-      const res = await api.post(`/api/findings/${f.id}/retest`, { step_index: i, command: s.command })
+      const res = await runGated(`/api/findings/${f.id}/retest`, { step_index: i, command: s.command })
+      if (!res) { setReproAnalyzing(null); return }
       setReproAnalysis({ ...reproAnalysis, [i]: res.retest })
       if (res.finding) {
         setF((prev) => ({

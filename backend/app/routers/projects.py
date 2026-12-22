@@ -38,6 +38,10 @@ class ProjectSessionIn(BaseModel):
     headers: dict = {}
 
 
+class ApprovalSettingIn(BaseModel):
+    require_approval: bool = False
+
+
 @router.post("/scope/parse")
 async def parse_scope_text(body: ScopeTextIn):
     """Extract in/out-of-scope entries from pasted program scope text (AI or heuristic)."""
@@ -209,3 +213,21 @@ def set_project_session(pid: str, body: ProjectSessionIn):
             "updated_at": now_ts,
         })
     return {"ok": True, "cookies": body.cookies, "headers": body.headers}
+
+
+@router.get("/{pid}/approval-setting")
+def get_approval_setting(pid: str):
+    row = db.get("projects", pid)
+    if not row:
+        raise HTTPException(404, "Proyecto no encontrado")
+    p = db.row_out(row)
+    return {"require_approval": bool(p.get("require_approval"))}
+
+
+@router.post("/{pid}/approval-setting")
+def set_approval_setting(pid: str, body: ApprovalSettingIn):
+    row = db.get("projects", pid)
+    if not row:
+        raise HTTPException(404, "Proyecto no encontrado")
+    db.update("projects", pid, {"require_approval": 1 if body.require_approval else 0})
+    return {"ok": True, "require_approval": bool(body.require_approval)}

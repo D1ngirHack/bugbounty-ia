@@ -10,6 +10,9 @@ export default function EvidenceCard({ finding, refreshKey, showToast }) {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(EMPTY)
   const [busy, setBusy] = useState(false)
+  const [burpOpen, setBurpOpen] = useState(false)
+  const [burpBusy, setBurpBusy] = useState(false)
+  const [burpHistory, setBurpHistory] = useState(null)
 
   const load = async () => {
     try { setItems(await api.get(`/api/findings/${finding.id}/evidence`)) }
@@ -38,6 +41,33 @@ export default function EvidenceCard({ finding, refreshKey, showToast }) {
     catch (e) { showToast(e.message, true) }
   }
 
+  const loadBurp = async () => {
+    setBurpBusy(true)
+    setBurpOpen(true)
+    try {
+      const st = await api.get('/api/burp-mcp/status')
+      if (!st.available) {
+        setBurpHistory({ available: false })
+        return
+      }
+      const hist = await api.get('/api/burp-mcp/history')
+      setBurpHistory(hist)
+    } catch (e) {
+      setBurpHistory({ available: false, error: e.message })
+    }
+    setBurpBusy(false)
+  }
+
+  const attachBurp = async (entry) => {
+    setBurpBusy(true)
+    try {
+      await api.post(`/api/findings/${finding.id}/evidence/from-burp`, { entry })
+      showToast('Evidencia importada de Burp ✓')
+      await load()
+    } catch (e) { showToast(e.message, true) }
+    setBurpBusy(false)
+  }
+
   return (
     <div className="card mt" style={{ background: 'var(--bg2)' }}>
       <div className="row spread wrap" style={{ alignItems: 'center' }}>
@@ -48,9 +78,37 @@ export default function EvidenceCard({ finding, refreshKey, showToast }) {
               Último retest: {finding.last_retest_verdict} ({finding.retest_count || 0})
             </Badge>
           )}
+          <button className="btn sm" onClick={loadBurp} disabled={burpBusy}>📥 Importar de Burp MCP</button>
           <button className="btn sm" onClick={() => setOpen(!open)}>{open ? 'Cerrar' : '＋ Añadir evidencia'}</button>
         </div>
       </div>
+      {burpOpen && (
+        <div style={{ marginTop: 8, padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
+          <div className="row spread">
+            <strong>📥 Historial de Burp MCP</strong>
+            <button className="btn sm ghost" onClick={() => setBurpOpen(false)}>Cerrar</button>
+          </div>
+          {burpBusy && !burpHistory ? <div className="mt"><Spinner /> Consultando Burp…</div> : !burpHistory?.available ? (
+            <p className="small muted" style={{ marginTop: 6 }}>
+              Servidor MCP de Burp no disponible. Instala/activa la extensión MCP en Burp y configura
+              BUGBOUNTY_BURP_MCP_URL si su URL no es http://127.0.0.1:1337.
+            </p>
+          ) : (
+            <div style={{ marginTop: 6 }}>
+              <p className="small muted">Entradas de HTTP history ({burpHistory.count || (burpHistory.history || []).length}):</p>
+              {(burpHistory.history || []).slice(0, 25).map((entry, idx) => (
+                <div key={idx} className="row spread" style={{ gap: 8, marginBottom: 4, alignItems: 'center' }}>
+                  <span className="small mono grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {entry.method || '?'} {entry.url || entry.path || JSON.stringify(entry).slice(0, 80)}
+                    {entry.status || entry.status_code ? ` · ${entry.status || entry.status_code}` : ''}
+                  </span>
+                  <button className="btn sm" onClick={() => attachBurp(entry)} disabled={burpBusy}>Adjuntar</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {finding.last_retest_at && (
         <div className="small muted" style={{ marginTop: 4 }}>Último retest: {finding.last_retest_at}</div>
       )}

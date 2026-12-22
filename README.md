@@ -156,7 +156,10 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   guarda una **bitácora de evidencias** (petición/respuesta HTTP, comando/salida o nota) que se
   rellena automáticamente al usar `⚡ Verificar automáticamente` / `🔁 Retest` y también a mano.
   El retest vuelve a ejecutar el paso, guarda nueva evidencia y actualiza `retest_count` y
-  `last_retest_verdict`.
+  `last_retest_verdict`. También se puede **importar una entrada de HTTP history de Burp MCP**
+  (`POST /api/findings/{id}/evidence/from-burp`). Con la opción **«Pedir aprobación humana»** del
+  proyecto activada, `verify`/`retest` devuelven una solicitud pendiente que se aprueba o rechaza
+  con `POST /api/approvals/{id}/decide` y queda auditada en `GET /api/projects/{id}/approvals`.
 - **Cobertura y bitácora de exploración** (`GET /api/projects/{id}/coverage`): resumen por activo
   (hallazgos, verificados, hipótesis confirmadas/descartadas, checklists) y registro de eventos
   (creación de hallazgos, hipótesis convertidas, verificaciones, retests, evidencias, code-review).

@@ -58,6 +58,16 @@ class EvidenceIn(BaseModel):
     source: str = "manual"
 
 
+class ApprovalDecision(BaseModel):
+    decision: str = "approved"  # approved | rejected
+    decided_by: str = "operator"
+
+
+class BurpImportIn(BaseModel):
+    index: int | None = None
+    entry: dict | None = None
+
+
 def _save_evidence(fid: str, project_id: str, data: dict) -> dict:
     row = db.insert("finding_evidence", {"finding_id": fid, "project_id": project_id, **data})
     return db.row_out(row)
@@ -99,6 +109,35 @@ def _evidence_from_analysis(finding: dict, result: dict, source: str = "verify")
         return _save_evidence(finding["id"], finding["project_id"], rec)
     except Exception:  # noqa: BLE001
         return None
+
+
+def _approval_check(finding: dict, action: str, detail: str, approval_id: str | None = None):
+    """Gate de aprobación humana si el proyecto lo requiere.
+
+    Devuelve un dict de aprobación pendiente (para responder requires_approval)
+    o None si no se requiere aprobación / ya está aprobada.
+    """
+    if not finding.get("project_id"):
+        return None
+    proj_row = db.get("projects", finding["project_id"])
+    if not proj_row:
+        return None
+    project = db.row_out(proj_row)
+    if not project.get("require_approval"):
+        return None
+    if approval_id:
+        a = db.get("approval_log", approval_id)
+        if a and a["project_id"] == finding["project_id"] and a["finding_id"] == finding["id"] \
+                and a["status"] == "approved":
+            return None
+        raise HTTPException(403, "La aprobación no es válida, no pertenece a este hallazgo o no está aprobada.")
+    a = db.insert("approval_log", {
+        "project_id": finding["project_id"], "finding_id": finding["id"],
+        "action": action, "detail": (detail or "")[:500], "status": "pending",
+    })
+    db.log_exploration(finding["project_id"], "approval_requested", "pending",
+                       detail[:300], finding_id=finding["id"])
+    return db.row_out(a)
 
 
 def _apply_cvss(data: dict) -> dict:
@@ -242,6 +281,10 @@ async def verify_finding(fid: str, body: dict):
     step_index = body.get("step_index")
     command = body.get("command")
     output = body.get("output")
+    detail = f"verify paso {step_index}: {(command or '')[:200]}"
+    gate = _approval_check(finding, "verify", detail, body.get("approval_id"))
+    if gate:
+        return {"requires_approval": True, "approval": gate}
     result = await agent.verify_reproduction_step(finding, project, step_index, command, output)
     evidence = _evidence_from_analysis(finding, result, source="verify")
     if evidence:
@@ -294,8 +337,13 @@ async def retest_finding(fid: str, body: dict):
         raise HTTPException(404, "Hallazgo no encontrado")
     finding = db.row_out(row)
     project = db.row_out(db.get("projects", finding["project_id"])) if finding.get("project_id") else None
+    step_index = body.get("step_index")
+    detail = f"retest paso {step_index}: {(body.get('command') or '')[:200]}"
+    gate = _approval_check(finding, "retest", detail, body.get("approval_id"))
+    if gate:
+        return {"requires_approval": True, "approval": gate}
     result = await agent.verify_reproduction_step(
-        finding, project, body.get("step_index"), body.get("command"), body.get("output"))
+        finding, project, step_index, body.get("command"), body.get("output"))
     evidence = _evidence_from_analysis(finding, result, source="retest")
     count = int(finding.get("retest_count") or 0) + 1
     verdict = result.get("verdict") or ""
@@ -306,6 +354,87 @@ async def retest_finding(fid: str, body: dict):
                        (result.get("explicacion") or "")[:300], finding_id=fid)
     result["evidence"] = evidence
     return {"retest": result, "evidence": evidence, "finding": db.row_out(updated)}
+
+
+@router.post("/approvals/{aid}/decide")
+def decide_approval(aid: str, body: ApprovalDecision):
+    """Aprueba o rechaza una ejecución sensible (gate de aprobación humana)."""
+    a = db.get("approval_log", aid)
+    if not a:
+        raise HTTPException(404, "Aprobación no encontrada")
+    if body.decision not in ("approved", "rejected"):
+        raise HTTPException(400, "Decisión inválida (approved|rejected)")
+    if a["status"] != "pending":
+        raise HTTPException(409, "La aprobación ya fue decidida")
+    updated = db.update("approval_log", aid, {
+        "status": body.decision, "decided_by": (body.decided_by or "operator")[:60],
+        "decided_at": db.now(),
+    })
+    db.log_exploration(a["project_id"], "approval", body.decision,
+                       a.get("detail", "")[:300], finding_id=a.get("finding_id", ""))
+    return db.row_out(updated)
+
+
+@router.get("/projects/{pid}/approvals")
+def list_approvals(pid: str):
+    if not db.get("projects", pid):
+        raise HTTPException(404, "Proyecto no encontrado")
+    rows = db.query("SELECT * FROM approval_log WHERE project_id = ? ORDER BY created_at DESC, rowid DESC", (pid,))
+    return [db.row_out(r) for r in rows]
+
+
+def _pick(entry: dict, keys: tuple):
+    for k in keys:
+        v = entry.get(k)
+        if v:
+            return v
+    return ""
+
+
+@router.post("/findings/{fid}/evidence/from-burp")
+async def import_burp_evidence(fid: str, body: BurpImportIn):
+    """Importa una entrada del historial de Burp Suite (MCP) como evidencia HTTP."""
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    finding = db.row_out(row)
+    entry = body.entry
+    if entry is None:
+        history = await agent.burp_mcp_send_history()
+        if not history:
+            raise HTTPException(400, "Servidor MCP de Burp no disponible o historial vacío.")
+        idx = body.index if body.index is not None else 0
+        if idx < 0 or idx >= len(history):
+            raise HTTPException(400, "Índice de historial fuera de rango.")
+        entry = history[idx]
+    if not isinstance(entry, dict):
+        raise HTTPException(400, "Entrada de Burp inválida.")
+    method = str(_pick(entry, ("method", "http_method", "request_method")) or "")
+    url = str(_pick(entry, ("url", "request_url", "path", "request_uri")) or "")
+    status_raw = entry.get("status") or entry.get("status_code") or entry.get("response_status")
+    try:
+        status_code = int(status_raw) if status_raw is not None and str(status_raw).strip() != "" else None
+    except (TypeError, ValueError):
+        status_code = None
+    req = _pick(entry, ("request", "request_raw", "raw_request", "request_text"))
+    resp = _pick(entry, ("response", "response_raw", "raw_response", "response_text"))
+    if isinstance(req, (dict, list)):
+        req = json.dumps(req, ensure_ascii=False)
+    if isinstance(resp, (dict, list)):
+        resp = json.dumps(resp, ensure_ascii=False)
+    if not req:
+        req = json.dumps(entry, ensure_ascii=False)[:8000]
+    data = {
+        "kind": "http_exchange",
+        "title": f"Burp: {method} {url}".strip()[:200] or "Burp MCP",
+        "method": method, "url": url, "status_code": status_code,
+        "request": str(req or "")[:12000], "response": str(resp or "")[:12000],
+        "output": "", "source": "burp-mcp",
+    }
+    saved = _save_evidence(fid, finding["project_id"], data)
+    db.log_exploration(finding["project_id"], "evidence_burp", "http_exchange",
+                       data["title"][:300], finding_id=fid)
+    return saved
 
 
 @router.post("/findings/{fid}/analyze-output")

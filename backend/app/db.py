@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS projects (
     out_scope TEXT DEFAULT '[]',
     rules TEXT DEFAULT '',
     rate_limit INTEGER DEFAULT 10,
+    require_approval INTEGER DEFAULT 0,
     created_at TEXT,
     updated_at TEXT
 );
@@ -182,6 +183,18 @@ CREATE TABLE IF NOT EXISTS exploration_log (
     created_at TEXT
 );
 CREATE INDEX IF NOT EXISTS exploration_log_project ON exploration_log (project_id, created_at);
+CREATE TABLE IF NOT EXISTS approval_log (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    finding_id TEXT DEFAULT '',
+    action TEXT DEFAULT '',
+    detail TEXT DEFAULT '',
+    status TEXT DEFAULT 'pending',
+    decided_by TEXT DEFAULT '',
+    created_at TEXT,
+    decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS approval_log_project ON approval_log (project_id, created_at);
 CREATE TABLE IF NOT EXISTS hypotheses (
     id TEXT PRIMARY KEY,
     project_id TEXT NOT NULL,
@@ -286,7 +299,7 @@ CREATE TABLE IF NOT EXISTS kv (
 
 # Columns added after v1.0 — migrated automatically on startup.
 MIGRATIONS = {
-    "projects": [("rate_limit", "INTEGER DEFAULT 10")],
+    "projects": [("rate_limit", "INTEGER DEFAULT 10"), ("require_approval", "INTEGER DEFAULT 0")],
     "steps": [("reason", "TEXT DEFAULT ''"), ("needs", "TEXT DEFAULT '[]'")],
     "findings": [
         ("dup_score", "INTEGER"),

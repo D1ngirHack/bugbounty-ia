@@ -16,6 +16,7 @@ export default function SessionConfig({ project, showToast }) {
   const [newCookieVal, setNewCookieVal] = useState('')
   const [newHeaderKey, setNewHeaderKey] = useState('')
   const [newHeaderVal, setNewHeaderVal] = useState('')
+  const [requireApproval, setRequireApproval] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -23,6 +24,8 @@ export default function SessionConfig({ project, showToast }) {
       const data = await api.get(`/api/projects/${project.id}/session`)
       setCookies(data.cookies || {})
       setHeaders(data.headers || {})
+      const ap = await api.get(`/api/projects/${project.id}/approval-setting`).catch(() => null)
+      setRequireApproval(!!(ap && ap.require_approval))
     } catch (e) { showToast(e.message, true) }
     setLoading(false)
   }
@@ -33,7 +36,8 @@ export default function SessionConfig({ project, showToast }) {
     setSaving(true)
     try {
       await api.post(`/api/projects/${project.id}/session`, { cookies, headers })
-      showToast('Sesión guardada ✓')
+      await api.post(`/api/projects/${project.id}/approval-setting`, { require_approval: requireApproval })
+      showToast('Sesión y configuración guardadas ✓')
     } catch (e) { showToast(e.message, true) }
     setSaving(false)
   }
@@ -120,6 +124,15 @@ export default function SessionConfig({ project, showToast }) {
           <p className="small muted" style={{ marginTop: 8 }}>
             Arriba hay <b>{Object.keys(cookies).length}</b> cookies y <b>{Object.keys(headers).length}</b> headers configurados.
             No guardes aquí contraseñas de terceros ni tokens ajenos: solo tus cuentas de prueba.
+          </p>
+          <label className="row" style={{ gap: 8, marginTop: 10, alignItems: 'center' }}>
+            <input type="checkbox" checked={requireApproval}
+              onChange={(e) => setRequireApproval(e.target.checked)} style={{ width: 'auto' }} />
+            <span>🔐 Pedir aprobación humana antes de ejecutar verificaciones/retest (gate de aprobación)</span>
+          </label>
+          <p className="small muted" style={{ marginTop: 4 }}>
+            Si está activo, al pulsar ⚡/🔁 se te pedirá confirmar la ejecución y quedará registro en la
+            bitácora de aprobaciones.
           </p>
         </>
       )}
