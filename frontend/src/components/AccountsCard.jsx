@@ -12,6 +12,14 @@ export default function AccountsCard({ project, showToast }) {
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
 
+  const autoCreate = async () => {
+    try {
+      const res = await api.post(`/api/projects/${project.id}/accounts/auto`)
+      showToast(res.message || 'Cuentas creadas ✓')
+      load()
+    } catch (e) { showToast(e.message, true) }
+  }
+
   const load = useCallback(async () => {
     setAccounts(await api.get(`/api/projects/${project.id}/accounts`))
   }, [project.id])
@@ -42,7 +50,9 @@ export default function AccountsCard({ project, showToast }) {
   return (
     <div className="card" style={{ marginBottom: 14 }}>
       <div className="row spread" style={{ cursor: 'pointer' }} onClick={() => setOpen(!open)}>
-        <h2 style={{ margin: 0 }}>👥 Cuentas de prueba {accounts.length > 0 && <span className="small muted">({accounts.length})</span>}</h2>
+        <h2 style={{ margin: 0 }}>👥 Cuentas de prueba {accounts.length > 0 && <span className="small muted">({accounts.length})</span>}
+          <button className="btn sm" onClick={autoCreate}>🤖 Auto-crear A y B</button>
+        </h2>
         <span className="muted">{open ? '▾' : '▸'}</span>
       </div>
       {open && (

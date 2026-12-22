@@ -143,3 +143,32 @@ def get_capture(session_id: str, name: str):
     if not row or not name.endswith(".png") or not name[:-4].isdigit() or not path.is_file():
         raise HTTPException(404, "Captura no encontrada")
     return FileResponse(str(path), media_type="image/png")
+
+
+@router.post("/projects/{pid}/accounts/auto")
+def auto_create_accounts(pid: str):
+    """Crea automáticamente las cuentas de prueba A y B desde los ajustes del programa.
+
+    El email se genera con la plantilla de la plataforma (p. ej. Secur0:
+    [alias]@imnotahacker.com) o con el buzón de pruebas configurado en Ajustes.
+    La contraseña se genera de forma segura. No sobrescribe cuentas existentes.
+    """
+    project = db.get("projects", pid)
+    if not project:
+        raise HTTPException(404, "Proyecto no encontrado")
+    existing = {a["name"].lower() for a in browser.accounts(pid, reveal=False)}
+    created = []
+    for name in ("A", "B"):
+        if name.lower() in existing:
+            continue
+        try:
+            account = browser.new_account(project, name)
+            created.append(_public(account))
+        except browser.InvalidAccountName:
+            continue
+    if not created:
+        return {"ok": True, "created": 0, "accounts": [],
+                "message": "Las cuentas A y B ya existen en este proyecto."}
+    return {"ok": True, "created": len(created), "accounts": created,
+            "message": f"Cuentas creadas: {', '.join(a['name'] for a in created)}. "
+                       "El navegador autónomo las usará para registrarse en la web del programa."}
