@@ -348,6 +348,26 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
     setReproAnalyzing(null)
   }
 
+  const verifyStep = async (i) => {
+    const s = (f.reproduction || [])[i]
+    if (!s) return
+    if (!(s.command || '').trim()) {
+      return showToast('Este paso no tiene comando para verificar automáticamente', true)
+    }
+    setReproAnalyzing(i)
+    try {
+      const res = await api.post(`/api/findings/${f.id}/verify`, {
+        step_index: i,
+        command: s.command,
+      })
+      setReproAnalysis({ ...reproAnalysis, [i]: res })
+      if (res.comando_ejecutado) {
+        showToast(res.verdict === 'confirma' ? '✅ El comando confirmó el fallo' : 'Verificación completada')
+      }
+    } catch (e) { showToast(e.message, true) }
+    setReproAnalyzing(null)
+  }
+
   const payload = () => ({
     ...f,
     cvss: f.cvss === '' || f.cvss == null ? null : parseFloat(f.cvss),
@@ -504,6 +524,12 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
                               disabled={reproAnalyzing === i || !(reproOutputs[i] || '').trim()}>
                               {reproAnalyzing === i ? <><Spinner /> Analizando…</> : 'Analizar salida'}
                             </button>
+                            {s.command && (
+                              <button className="btn sm" onClick={() => verifyStep(i)}
+                                disabled={reproAnalyzing === i}>
+                                {reproAnalyzing === i ? <><Spinner /> Verificando…</> : '⚡ Verificar automáticamente'}
+                              </button>
+                            )}
                             <button className="btn sm ghost" onClick={() => {
                               setReproOutputs({ ...reproOutputs, [i]: '' })
                               setReproAnalysis({ ...reproAnalysis, [i]: undefined })
@@ -514,6 +540,12 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
                               <div className="small" style={{ fontWeight: 700, marginBottom: 4 }}>
                                 Resultado del análisis
                               </div>
+                              {analyzed.comando_ejecutado && (
+                                <div className="small muted" style={{ marginBottom: 4 }}>
+                                  <strong>Comando ejecutado:</strong>{' '}
+                                  <code style={{ fontSize: 11 }}>{analyzed.comando_ejecutado}</code>
+                                </div>
+                              )}
                               <div className="small muted">{analyzed.explicacion}</div>
                               <div className="small" style={{ marginTop: 4 }}><strong>Por qué:</strong> {analyzed.por_que}</div>
                               {analyzed.siguiente_paso && (
@@ -526,6 +558,12 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
                                 <div className="small muted" style={{ marginTop: 4 }}>
                                   <strong>Capturas sugeridas:</strong> {analyzed.capturas_sugeridas.join(', ')}
                                 </div>
+                              )}
+                              {analyzed.salida_cruda && (
+                                <details style={{ marginTop: 6 }}>
+                                  <summary className="small muted" style={{ cursor: 'pointer' }}>Ver salida cruda del comando</summary>
+                                  <pre className="code" style={{ marginTop: 4, fontSize: 11 }}>{analyzed.salida_cruda}</pre>
+                                </details>
                               )}
                             </div>
                           )}

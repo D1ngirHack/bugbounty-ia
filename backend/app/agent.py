@@ -1397,7 +1397,7 @@ async def analyze_reproduction_output(finding: dict, project: dict | None,
 # si la salida confirma o descarta la vulnerabilidad.
 # --------------------------------------------------------------------------
 
-_REPRO_UNSAFE_RE = re.compile(r"[|&;<>$()`\n\r]")
+_REPRO_UNSAFE_RE = re.compile(r"[|&<>$()`\n\r]")
 
 
 def _safe_curl_argv(command: str) -> list[str] | None:
@@ -1478,8 +1478,33 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
             "capturas_sugeridas": [],
         }
 
-    # Validar seguridad del comando.
-    argv = _safe_curl_argv(step_command)
+    # Obtener configuración de sesión del proyecto (cookies y headers personalizados).
+    session_cookies = {}
+    session_headers = {}
+    if project:
+        try:
+            sess = db.query_one(
+                "SELECT cookies, headers FROM project_sessions WHERE project_id = ?",
+                (project["id"],))
+            if sess:
+                import json as _json
+                session_cookies = _json.loads(sess["cookies"] or "{}")
+                session_headers = _json.loads(sess["headers"] or "{}")
+        except Exception:  # noqa: BLE001
+            pass
+
+    # Reemplazar placeholders simples (sin punto y coma) en el comando.
+    expanded_command = step_command
+    if session_cookies:
+        expanded_command = expanded_command.replace("<COOKIE_DE_A>", "")
+        expanded_command = expanded_command.replace("<COOKIE_DE_B>", "")
+        expanded_command = expanded_command.replace("<COOKIES>", "")
+    if session_headers:
+        for k, v in session_headers.items():
+            expanded_command = expanded_command.replace(f"<{k.upper()}>", str(v))
+
+    # Validar seguridad del comando (curl simple).
+    argv = _safe_curl_argv(expanded_command)
     if argv is None:
         return {
             "verdict": "inconcluso",
@@ -1492,8 +1517,20 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
             "capturas_sugeridas": [],
         }
 
+    # Inyectar cookies y headers de sesión como argumentos -H adicionales.
+    extra_args = []
+    if session_cookies:
+        cookie_parts = []
+        for k, v in session_cookies.items():
+            cookie_parts.append(f"{k}={v}")
+        if cookie_parts:
+            extra_args += ["-H", f"Cookie: {'; '.join(cookie_parts)}"]
+    if session_headers:
+        for k, v in session_headers.items():
+            extra_args += ["-H", f"{k}: {v}"]
+
     # Validar que la URL esté dentro del scope.
-    url_match = re.search(r"https?://[^\s'\"<>]+", step_command)
+    url_match = re.search(r"https?://\S+", expanded_command)
     target_url = url_match.group(0) if url_match else ""
     if target_url and project:
         try:
@@ -1513,8 +1550,9 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
         except Exception:  # noqa: BLE001
             pass
 
-    # Ejecutar el comando.
-    result = await _run_curl(argv)
+    # Ejecutar el comando con cookies/headers inyectados.
+    full_argv = argv + extra_args
+    result = await _run_curl(full_argv)
     exec_output = result.get("output", "")
     exit_code = result.get("exit_code", -1)
     timed_out = result.get("timed_out", False)
@@ -1529,7 +1567,7 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
             "siguiente_paso": "Revisa que el objetivo esté accesible y vuelve a intentar.",
             "consejos": "Prueba con un timeout más largo o verifica la conectividad.",
             "capturas_sugeridas": [],
-            "comando_ejecutado": step_command,
+            "comando_ejecutado": " ".join(full_argv),
             "salida_cruda": "",
             "exit_code": exit_code,
             "timed_out": True,
@@ -1546,7 +1584,7 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
             "siguiente_paso": "Ejecuta el comando manualmente en tu terminal para ver el error completo.",
             "consejos": "Comprueba que la URL es correcta y que tienes conexión a internet.",
             "capturas_sugeridas": [],
-            "comando_ejecutado": step_command,
+            "comando_ejecutado": " ".join(full_argv),
             "salida_cruda": exec_output[:2000] if exec_output else "",
             "exit_code": exit_code,
             "timed_out": False,
@@ -1554,19 +1592,13 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
 
     # Analizar la salida ejecutada.
     analysis = await analyze_reproduction_output(finding, project, step, exec_output)
-    analysis["comando_ejecutado"] = step_command
+    analysis["comando_ejecutado"] = " ".join(full_argv)
     analysis["salida_cruda"] = exec_output[:2000]
     analysis["salida_truncada"] = len(exec_output) > 2000
     analysis["exit_code"] = exit_code
     analysis["timed_out"] = False
     return analysis
 
-
-# --------------------------------------------------------------------------
-# Cliente opcional para Burp Suite MCP (si el servidor MCP de Burp está disponible)
-# --------------------------------------------------------------------------
-
-BURP_MCP_DEFAULT_URL = "http://127.0.0.1:1337"  # Puerto común del Burp MCP server
 
 
 async def burp_mcp_available() -> bool:

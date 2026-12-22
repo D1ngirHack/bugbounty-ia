@@ -7,6 +7,7 @@ import ScansTab from '../components/ScansTab'
 import FindingsTab from '../components/FindingsTab'
 import ReportsTab from '../components/ReportsTab'
 import MethodologyTab from '../components/MethodologyTab'
+import SessionConfig from '../components/SessionConfig'
 
 const TABS = [
   ['scope', '🎯 Scope'],
@@ -145,6 +146,8 @@ export default function Project() {
           </div>
         )}
       </div>
+
+      <SessionConfig project={project} showToast={showToast} />
 
       {tour > 0 && tour <= TOUR_STEPS.length && (
         <div className="card mt" style={{

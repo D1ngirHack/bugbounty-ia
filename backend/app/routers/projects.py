@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from .. import browser, db, runner, scope, scope_parser
+import json
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -30,6 +31,11 @@ class ScopeCheck(BaseModel):
 
 class ScopeTextIn(BaseModel):
     text: str = Field(min_length=1, max_length=40000)
+
+
+class ProjectSessionIn(BaseModel):
+    cookies: dict = {}
+    headers: dict = {}
 
 
 @router.post("/scope/parse")
@@ -145,6 +151,7 @@ async def delete_project(pid: str):
     db.execute("DELETE FROM findings WHERE project_id = ?", (pid,))
     db.execute("DELETE FROM hypotheses WHERE project_id = ?", (pid,))
     db.execute("DELETE FROM checklists WHERE project_id = ?", (pid,))
+    db.execute("DELETE FROM project_sessions WHERE project_id = ?", (pid,))
     db.delete("projects", pid)
     return {"ok": True}
 
@@ -156,3 +163,49 @@ def check_scope(pid: str, body: ScopeCheck):
         raise HTTPException(404, "Proyecto no encontrado")
     p = db.row_out(row)
     return scope.check_target(body.target, p["in_scope"], p["out_scope"])
+
+
+# ---------------- Project session (cookies / headers) ----------------
+
+@router.get("/{pid}/session")
+def get_project_session(pid: str):
+    """Devuelve cookies y headers configurados para el proyecto."""
+    row = db.get("projects", pid)
+    if not row:
+        raise HTTPException(404, "Proyecto no encontrado")
+    sess = db.query_one(
+        "SELECT cookies, headers FROM project_sessions WHERE project_id = ?", (pid,))
+    if not sess:
+        return {"cookies": {}, "headers": {}}
+    return {"cookies": json.loads(sess["cookies"] or "{}"),
+            "headers": json.loads(sess["headers"] or "{}")}
+
+
+@router.post("/{pid}/session")
+def set_project_session(pid: str, body: ProjectSessionIn):
+    """Guarda cookies y headers que se inyectarán automáticamente en los
+    comandos curl del verificador de reproducción."""
+    row = db.get("projects", pid)
+    if not row:
+        raise HTTPException(404, "Proyecto no encontrado")
+    now_ts = db.now()
+    existing = db.query_one(
+        "SELECT id FROM project_sessions WHERE project_id = ?", (pid,))
+    cookies_json = json.dumps(body.cookies or {}, ensure_ascii=False)
+    headers_json = json.dumps(body.headers or {}, ensure_ascii=False)
+    if existing:
+        db.execute(
+            "UPDATE project_sessions SET cookies = ?, headers = ?, updated_at = ? "
+            "WHERE project_id = ?",
+            (cookies_json, headers_json, now_ts, pid))
+    else:
+        db.insert("project_sessions", {
+            "id": db.new_id(),
+            "project_id": pid,
+            "name": row.get("name", ""),
+            "cookies": cookies_json,
+            "headers": headers_json,
+            "created_at": now_ts,
+            "updated_at": now_ts,
+        })
+    return {"ok": True, "cookies": body.cookies, "headers": body.headers}

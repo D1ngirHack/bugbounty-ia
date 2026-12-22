@@ -187,6 +187,15 @@ CREATE TABLE IF NOT EXISTS accounts (
     notes TEXT DEFAULT '',
     created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS project_sessions (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    name TEXT DEFAULT '',
+    cookies TEXT DEFAULT '{}',
+    headers TEXT DEFAULT '{}',
+    created_at TEXT,
+    updated_at TEXT
+);
 CREATE TABLE IF NOT EXISTS browser_sessions (
     id TEXT PRIMARY KEY,
     scan_id TEXT NOT NULL,
