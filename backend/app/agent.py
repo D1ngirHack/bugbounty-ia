@@ -750,6 +750,16 @@ async def _run_browser_phase(scan_id: str):
     try:
         db.update("scans", scan_id, {"status": "browsing"})
         message = (await browser_agent.run(scan_id) or "").strip()
+        # Puente navegador -> auto-probe: exporta las cookies capturadas a las sesiones A/B.
+        try:
+            exported = browser.export_project_sessions(scan["project_id"])
+            if exported.get("ok"):
+                message = (message + "\n🍪 Cookies de sesión exportadas: "
+                           f"A={exported['a']['account']} ({exported['a']['count']}), "
+                           + (f"B={exported['b']['account']} ({exported['b']['count']})"
+                              if exported.get("b") else "B sin cookies")).strip()
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
         prev = (scan["summary"] or "").strip()
         summary = prev
         if message:

@@ -392,6 +392,8 @@ class Session:
                 "url": self.clean(event["url"])[:2000], "status": event["status"],
                 "content_type": event["content_type"][:100], "size": event["size"],
                 "location": self.clean(event["location"])[:2000], "body": self.clean(event["body"])})
+        elif kind == "cookies":
+            _store_browser_cookies(self.project_id, self.id, event)
         elif kind == "blocked":
             host = event["host"]
             if host in self.blocked or len(self.blocked) < 50:
@@ -532,3 +534,88 @@ def mark_interrupted():
 
 async def close_all():
     await asyncio.gather(*(s.close("La app se ha cerrado.", "interrupted") for s in list(_sessions.values())))
+
+
+# --------------------------------------------------------------------- session cookies
+
+def _store_browser_cookies(project_id: str, session_id: str, event: dict) -> None:
+    """Guarda/fusiona las cookies vistas por el navegador para una cuenta y host."""
+    import json as _json
+    account = str(event.get("account") or "").strip()
+    host = str(event.get("host") or "").strip().lower()
+    incoming = event.get("cookies") or {}
+    if not account or not host or not isinstance(incoming, dict) or not incoming:
+        return
+    row = db.query_one(
+        "SELECT id, cookies FROM browser_cookies WHERE project_id = ? AND account = ? AND host = ?",
+        (project_id, account, host))
+    try:
+        current = _json.loads(row["cookies"]) if row else {}
+    except (TypeError, ValueError):
+        current = {}
+    merged = {**current, **{str(k): str(v) for k, v in incoming.items()}}
+    data = _json.dumps(merged, ensure_ascii=False)
+    now_ts = db.now()
+    if row:
+        db.execute("UPDATE browser_cookies SET cookies = ?, session_id = ?, updated_at = ? WHERE id = ?",
+                   (data, session_id, now_ts, row["id"]))
+    else:
+        db.insert("browser_cookies", {
+            "id": db.new_id(), "project_id": project_id, "session_id": session_id,
+            "account": account, "host": host, "cookies": data,
+            "created_at": now_ts, "updated_at": now_ts,
+        })
+
+
+def export_project_sessions(project_id: str) -> dict:
+    """Copia las cookies capturadas por el navegador a las sesiones A/B del proyecto.
+
+    Elige, por orden de número de cookies, la cuenta con más cookies como A
+    (atacante) y la siguiente como B (víctima). Devuelve un resumen.
+    """
+    import json as _json
+    rows = db.query(
+        "SELECT account, host, cookies FROM browser_cookies WHERE project_id = ? "
+        "ORDER BY updated_at DESC", (project_id,))
+    per_account = {}
+    for r in rows:
+        try:
+            jar = _json.loads(r["cookies"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(jar, dict) or not jar:
+            continue
+        acc = r["account"]
+        if acc not in per_account or len(jar) > len(per_account[acc]["cookies"]):
+            per_account[acc] = {"host": r["host"], "cookies": jar}
+    ranked = sorted(per_account.items(), key=lambda kv: len(kv[1]["cookies"]), reverse=True)
+    if not ranked:
+        return {"ok": False, "reason": "El navegador no ha capturado cookies todavía."}
+    now_ts = db.now()
+    a = ranked[0]
+    b = ranked[1] if len(ranked) > 1 else None
+    data = {
+        "cookies": a[1]["cookies"], "headers": {},
+        "cookies_b": (b[1]["cookies"] if b else {}), "headers_b": {},
+    }
+    row = db.query_one("SELECT id FROM project_sessions WHERE project_id = ?", (project_id,))
+    if row:
+        db.execute(
+            "UPDATE project_sessions SET cookies = ?, cookies_b = ?, updated_at = ? WHERE project_id = ?",
+            (_json.dumps(data["cookies"], ensure_ascii=False),
+             _json.dumps(data["cookies_b"], ensure_ascii=False), now_ts, project_id))
+    else:
+        db.insert("project_sessions", {
+            "id": db.new_id(), "project_id": project_id, "name": "",
+            "cookies": _json.dumps(data["cookies"], ensure_ascii=False),
+            "headers": "{}",
+            "cookies_b": _json.dumps(data["cookies_b"], ensure_ascii=False),
+            "headers_b": "{}", "created_at": now_ts, "updated_at": now_ts,
+        })
+    db.log_exploration(project_id, "browser_cookies", "exported",
+                       f"A={a[0]} ({len(a[1]['cookies'])} cookies, {a[1]['host']})"
+                       + (f" · B={b[0]} ({len(b[1]['cookies'])} cookies)" if b else " · B vacía"))
+    binfo = {"account": b[0], "host": b[1]["host"], "count": len(b[1]["cookies"])} if b else None
+    return {"ok": True,
+            "a": {"account": a[0], "host": a[1]["host"], "count": len(a[1]["cookies"])},
+            "b": binfo}

@@ -264,3 +264,15 @@ def set_automation_setting(pid: str, body: AutomationSettingIn):
         raise HTTPException(404, "Proyecto no encontrado")
     db.update("projects", pid, {"auto_pipeline": 1 if body.auto_pipeline else 0})
     return {"ok": True, "auto_pipeline": bool(body.auto_pipeline)}
+
+
+@router.post("/{pid}/session/from-browser")
+def session_from_browser(pid: str):
+    """Copia las cookies capturadas por el navegador autónomo a las sesiones A/B del proyecto."""
+    row = db.get("projects", pid)
+    if not row:
+        raise HTTPException(404, "Proyecto no encontrado")
+    result = browser.export_project_sessions(pid)
+    if not result.get("ok"):
+        raise HTTPException(400, result.get("reason", "No hay cookies que exportar."))
+    return result

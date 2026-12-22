@@ -93,6 +93,15 @@ export default function SessionConfig({ project, showToast }) {
 
   useEffect(() => { if (open) load() }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const importFromBrowser = async () => {
+    try {
+      const res = await api.post(`/api/projects/${project.id}/session/from-browser`)
+      showToast(`Cookies importadas del navegador: A=${res.a.account} (${res.a.count})` +
+        (res.b ? ` · B=${res.b.account} (${res.b.count})` : ' · B sin cookies') + ' ✓')
+      load()
+    } catch (e) { showToast(e.message, true) }
+  }
+
   const save = async () => {
     setSaving(true)
     try {
@@ -121,6 +130,7 @@ export default function SessionConfig({ project, showToast }) {
       <div className="row spread" style={{ marginBottom: 8 }}>
         <strong>🔐 Sesión del proyecto (Cuentas A y B)</strong>
         <div className="row wrap" style={{ gap: 6 }}>
+          <button className="btn sm" onClick={importFromBrowser}>🍪 Importar del navegador</button>
           <button className="btn sm" onClick={save} disabled={saving}>
             {saving ? 'Guardando…' : '💾 Guardar sesión'}
           </button>

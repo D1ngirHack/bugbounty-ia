@@ -20,6 +20,15 @@ BLOCKED_HEADER = "x-bugbounty-bloqueado"  # tells the browser side that the refu
 PAGES = ("document", "iframe", "frame", "object", "embed")
 
 
+def _parse_cookie_header(raw: str) -> dict:
+    out = {}
+    for part in (raw or "").split(";"):
+        if "=" in part:
+            name, _, value = part.partition("=")
+            out[name.strip()] = value.strip()
+    return out
+
+
 class Gate:
     """mitmproxy addon. `config` is read on every request, so changes apply at once."""
     name = "gate"
@@ -121,6 +130,11 @@ class Gate:
                 name, _, value = line.partition(":")
                 req.headers[name.strip()] = value.strip()
         self._approved.setdefault(flow.client_conn.id, set()).add((req.host, req.port))
+        if kind == "scope":
+            raw = req.headers.get("cookie", "")
+            if raw:
+                self.record({"type": "cookies", "account": account, "host": req.host,
+                             "cookies": _parse_cookie_header(raw), "source": "request"})
 
     # Second lock: whatever the protocol, no connection is opened without an approved request.
     def server_connect(self, data):
@@ -142,6 +156,20 @@ class Gate:
             flow.response.stream = True
 
     def response(self, flow):
+        if "id" in flow.metadata:
+            try:
+                set_cookies = flow.response.headers.get_all("set-cookie") or []
+            except Exception:  # noqa: BLE001
+                set_cookies = []
+            jar = {}
+            for line in set_cookies:
+                pair = line.split(";", 1)[0]
+                if "=" in pair:
+                    name, _, value = pair.partition("=")
+                    jar[name.strip()] = value.strip()
+            if jar:
+                self.record({"type": "cookies", "account": flow.metadata["account"],
+                            "host": flow.request.host, "cookies": jar, "source": "set-cookie"})
         if "bloqueado" not in flow.metadata:
             flow.response.headers.pop(BLOCKED_HEADER, None)  # a web cannot pretend to be the proxy
         if "id" not in flow.metadata:

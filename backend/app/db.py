@@ -173,6 +173,17 @@ CREATE TABLE IF NOT EXISTS finding_evidence (
     created_at TEXT
 );
 CREATE INDEX IF NOT EXISTS finding_evidence_finding ON finding_evidence (finding_id, created_at);
+CREATE TABLE IF NOT EXISTS browser_cookies (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    session_id TEXT DEFAULT '',
+    account TEXT DEFAULT '',
+    host TEXT DEFAULT '',
+    cookies TEXT DEFAULT '{}',
+    created_at TEXT,
+    updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS browser_cookies_project ON browser_cookies (project_id, updated_at);
 CREATE TABLE IF NOT EXISTS exploration_log (
     id TEXT PRIMARY KEY,
     project_id TEXT NOT NULL,
