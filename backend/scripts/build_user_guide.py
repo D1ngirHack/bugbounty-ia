@@ -1015,6 +1015,28 @@ ollama pull qwen2.5-coder:7b  # Qwen orientado a programación
         "disco pueda conservar: si te preocupa, cambia las claves y contraseñas. Sin la clave original no se pueden "
         "recuperar los ajustes cifrados: guarda una copia protegida. Un programa que pueda leer a la vez "
         "la base de datos y la clave también puede descifrarlos.", "warn"))
+    s.append(H2("4.8 MCP de Burp Suite (opcional)"))
+    s.append(P(
+        "BugBounty AI puede hablar con un servidor **MCP de Burp Suite** para leer si está disponible y "
+        "traer el historial de peticiones de Burp. Es opcional: sin él, la app funciona igual.", "body"))
+    s.extend(bullets([
+        "**Instalar la extensión:** en Burp Suite ve a **Extensions > BApp Store**, busca "
+        "**MCP Server** (PortSwigger) e instálala.",
+        "**Activar el servidor MCP:** abre la pestaña/panel **MCP** de Burp, actívala y copia la URL/puerto "
+        "que muestra (por ejemplo `http://127.0.0.1:1337` o el puerto que indique la extensión).",
+        "**Conectar la app:** si la URL/puerto no es `http://127.0.0.1:1337`, arranca el backend con "
+        "`BUGBOUNTY_BURP_MCP_URL=http://127.0.0.1:<puerto>` delante de `uvicorn`.",
+        "**Comprobar:** `GET /api/burp-mcp/status` devuelve `{\"available\": true, \"url\": \"...\"}`; "
+        "`POST /api/burp-mcp/history` intenta traer el historial de Burp.",
+    ]))
+    s.append(code(
+        "BUGBOUNTY_BURP_MCP_URL=http://127.0.0.1:9876 \\\n"
+        "  uvicorn app.main:app --host 127.0.0.1 --port 8000\n"
+        "curl http://127.0.0.1:8000/api/burp-mcp/status"))
+    s.append(callout(
+        "Si no tienes Burp MCP",
+        "No pasa nada: `/api/burp-mcp/status` devolverá `{\"available\": false}` y el resto de la app "
+        "(guías, verificador, payloads, reportes) funciona igual.", "tip"))
     s.append(PageBreak())
     return s
 
@@ -1714,6 +1736,44 @@ def sec_11() -> list:
         "**Repeater** (Ctrl+R) y a **Intruder** (Ctrl+I), inyectar el User-Agent y las cabeceras "
         "obligatorias con **Match and Replace**, y preparar **dos cuentas** para IDOR. Resuelve el "
         "«no sé cómo llegar».", "tip"))
+    s.append(H2("11.4 Cuándo activar el proxy de Burp"))
+    s.append(P(
+        "El proxy del navegador (127.0.0.1:8080, activado con FoxyProxy o en la configuración de red) "
+        "debe estar **activo siempre que quieras que Burp vea tus peticiones**. Actívalo en estos casos:", "body"))
+    s.extend(bullets([
+        "**Antes de navegar por la web del objetivo** para capturar la petición en Proxy > HTTP history.",
+        "**Antes de iniciar sesión con la Cuenta A o B** si vas a copiar el token/cookie de sesión.",
+        "**Antes de subir un fichero, enviar un formulario o editar tu perfil** para interceptar esa petición.",
+        "**En cualquier paso de la guía que muestre el aviso «🌐 PROXY DE BURP: activa el proxy…»** — "
+        "las guías y los playbooks marcan con el campo `proxy: true` los pasos que lo necesitan y la "
+        "interfaz muestra la etiqueta «🌐 Activa el proxy de Burp».",
+        "**No hace falta** el proxy activo para lanzar `curl` en terminal ni para Repeater una vez "
+        "copiada la petición. Si no ves tráfico en HTTP history, revisa que el proxy esté en ON.",
+    ]))
+    s.append(H2("11.5 Verificar automáticamente y sesión del proyecto"))
+    s.append(P(
+        "Junto a cada paso de reproducción está el botón **⚡ Verificar automáticamente**: ejecuta el "
+        "comando `curl` del paso (de forma segura, solo si está dentro del scope) y analiza si la "
+        "salida confirma o descarta el fallo. También puedes pegar una salida con **Analizar salida**.", "body"))
+    s.extend(bullets([
+        "**Sesión del proyecto:** en la página del proyecto pulsa **🔐 Configurar sesión del proyecto** "
+        "y añade tus cookies y headers (por ejemplo `session` de tu cuenta de prueba). Se inyectan "
+        "automáticamente como cabeceras `-H` en los comandos `curl` del verificador.",
+        "**Placeholder `<COOKIES>`:** si en un paso escribes `-H 'Cookie: <COOKIES>'`, se sustituye por "
+        "todas las cookies configuradas.",
+        "**Comprobación de seguridad:** solo se ejecutan comandos `curl` simples (sin pipes, redirecciones "
+        "ni shell) y solo contra objetivos in-scope.",
+    ]))
+    s.append(H2("11.6 Galería de payloads"))
+    s.append(P(
+        "En cada proyecto hay una pestaña **🧪 Payloads** con payloads de bug bounty por tipo de "
+        "vulnerabilidad (XSS, SQLi, SSRF, LFI, SSTI, XXE, RCE, open redirect, CORS, CSRF, JWT, subida, "
+        "reset, lógica de negocio y deserialización). Cada tarjeta muestra dónde se prueba, qué esperar y "
+        "tiene botón de copiar. También por API: `GET /api/payloads` y `GET /api/payloads/{categoria}`.", "body"))
+    s.append(callout(
+        "Payloads solo como PoC",
+        "Son pruebas mínimas e inocuas (alert, id, sleep…). Úsalos únicamente en programas autorizados y "
+        "dentro del scope; nunca con payloads destructivos ni exfiltración de datos de terceros.", "warn"))
     s.append(PageBreak())
     return s
 

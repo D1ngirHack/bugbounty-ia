@@ -718,6 +718,28 @@ PLAYBOOKS: dict[str, list[dict]] = {
 }
 
 
+_PROXY_HINTS = (
+    "http history", "repeater", "intruder", "collaborator", "proxy", "navega",
+    "navegador", "burp", "intercept", "intercepta", "decoder", "captura la petición",
+    "captura una petición", "captura una peticion", "localiza la petición",
+    "localiza la peticion", "cookie", "sesión", "sesion",
+)
+
+
+def step_needs_proxy(step: dict) -> bool:
+    """True si el paso necesita el proxy de Burp activo en el navegador."""
+    if isinstance(step, dict) and step.get("proxy") is True:
+        return True
+    blob = " ".join(str(step.get(k) or "") for k in ("title", "detail", "screenshot", "expected")
+                    if isinstance(step, dict)).lower()
+    return any(h in blob for h in _PROXY_HINTS)
+
+
+PROXY_NOTE = ("\n\n🌐 PROXY DE BURP: activa el proxy del navegador (127.0.0.1:8080) antes de este "
+              "paso (FoxyProxy > activado, o Configuración > Red > Proxy manual). Sin el proxy "
+              "activo no verás la petición en Burp > Proxy > HTTP history.")
+
+
 def instantiate(category: str, finding: dict) -> list[dict]:
     """Return the playbook steps for a category, with {asset}/{host}/{asset_b} filled in."""
     from . import scope  # local import to avoid cycles
@@ -742,12 +764,17 @@ def instantiate(category: str, finding: dict) -> list[dict]:
 
     out = []
     for st in steps:
+        proxy = step_needs_proxy(st)
+        detail = fill(st.get("detail", ""))
+        if proxy and "PROXY DE BURP" not in detail.upper():
+            detail = detail + PROXY_NOTE
         out.append({
             "title": st["title"],
-            "detail": fill(st.get("detail", "")),
+            "detail": detail,
             "command": fill(st.get("command", "")),
             "screenshot": fill(st.get("screenshot", "")),
             "expected": fill(st.get("expected", "")),
+            "proxy": proxy,
         })
     return out
 
@@ -782,11 +809,23 @@ def reference_text(category: str, finding: dict) -> str:
     if not steps:
         return ""
     lines = [f"PLAYBOOK DE REFERENCIA ({category}) — amplíalo y adáptalo al hallazgo real, "
-             "sin reducir el nivel de detalle ni omitir pasos de Burp/cuentas:"]
+             "sin reducir el nivel de detalle ni omitir pasos de Burp/cuentas. Si un paso necesita "
+             "el proxy de Burp, dilo explícitamente y marca `\"proxy\": true`:"]
     for i, st in enumerate(steps, 1):
         lines.append(f"{i}. {st['title']}\n{st['detail']}")
         if st.get("expected"):
             lines.append(f"   esperas encontrar: {st['expected']}")
         if st.get("command"):
             lines.append(f"   comando: {st['command']}")
+        if st.get("proxy"):
+            lines.append("   proxy: SÍ — activa el proxy de Burp (127.0.0.1:8080) en el navegador")
+    try:
+        from . import payloads as _payloads
+        pcs = _payloads.by_category(category)
+        if pcs:
+            lines.append("PAYLOADS DE REFERENCIA (usa los que apliquen y adáptalos):")
+            for p in pcs[:8]:
+                lines.append(f"   - {p['title']}: {p['payload']}")
+    except Exception:  # noqa: BLE001
+        pass
     return "\n".join(lines)

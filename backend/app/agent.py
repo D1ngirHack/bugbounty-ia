@@ -12,6 +12,7 @@ import asyncio
 import ipaddress
 import difflib
 import json
+import os
 import re
 import shlex
 import tempfile
@@ -127,6 +128,10 @@ CÓMO REDACTAR (obligatorio):
   confirma o descarta el fallo; "screenshot" con la captura EXACTA: qué ventana/pestaña, qué URL/
   petición, qué parámetro y respuesta deben verse, qué dato confirma el fallo (con tu marca de
   cuenta/ID) y qué no debe aparecer (PII de terceros).
+- Cada paso de "reproduction" debe incluir el campo booleano "proxy": true cuando para ejecutarlo
+  haya que activar el proxy de Burp Suite en el navegador (proxy manual 127.0.0.1:8080 o FoxyProxy),
+  y false cuando no. Si es true, el "detail" debe decir EXPLÍCITAMENTE «Activa el proxy de Burp
+  (127.0.0.1:8080) en el navegador antes de este paso». Indícalo en todos los pasos que lo necesiten.
 - El array "reproduction" DEBE empezar con los pasos de preparación cuando apliquen, por ejemplo
   "Paso 1: Preparar Burp Suite y el navegador" y "Paso 2: Crear las dos cuentas de prueba (A y B)",
   para que el reporte PDF se entienda por sí solo. Después van los pasos de explotación y uno
@@ -144,7 +149,7 @@ CÓMO REDACTAR (obligatorio):
 
 Devuelve SOLO JSON válido con este esquema exacto:
 {"guide": "markdown muy detallado",
- "reproduction": [{"title": "Paso N: ...", "detail": "1) ...\\n2) ...", "command": "...", "expected": "...", "screenshot": "..."}],
+ "reproduction": [{"title": "Paso N: ...", "detail": "1) ...\\n2) ...", "command": "...", "expected": "...", "proxy": false, "screenshot": "..."}],
  "screenshot_checklist": ["captura imprescindible 1", "captura imprescindible 2"],
  "verification": "markdown ...",
  "tips": "markdown ..."}"""
@@ -747,7 +752,7 @@ def _as_text(value) -> str:
 
 
 def _enrich_reproduction(finding: dict, reproduction) -> list:
-    """Ensure every reproduction step carries an explicit screenshot instruction."""
+    """Ensure every reproduction step carries screenshot + proxy instructions."""
     if isinstance(reproduction, dict):
         reproduction = [reproduction]
     out = []
@@ -757,13 +762,21 @@ def _enrich_reproduction(finding: dict, reproduction) -> list:
         if not isinstance(step, dict):
             continue
         step = dict(step)
-        for key in ("title", "detail", "command", "screenshot"):
+        for key in ("title", "detail", "command", "screenshot", "expected"):
             if key in step and not isinstance(step[key], str):
                 step[key] = _as_text(step[key])
         if not (step.get("screenshot") or "").strip():
             step["screenshot"] = default_screenshot_hint(finding, step, i)
         if not (step.get("title") or "").strip():
             step["title"] = f"Paso {i}"
+        # Marca cuándo hay que activar el proxy de Burp (si un paso web lo necesita).
+        proxy = bool(step.get("proxy")) if "proxy" in step else playbooks.step_needs_proxy(step)
+        if not proxy and _is_web_finding(finding):
+            proxy = playbooks.step_needs_proxy(step) or "burp" in (
+                (step.get("detail") or "") + " " + (step.get("screenshot") or "")).lower()
+        step["proxy"] = bool(proxy)
+        if step["proxy"] and "PROXY DE BURP" not in (step.get("detail") or "").upper():
+            step["detail"] = (step.get("detail") or "") + playbooks.PROXY_NOTE
         out.append(step)
     return out
 
@@ -1599,6 +1612,11 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
     analysis["timed_out"] = False
     return analysis
 
+
+
+# URL del servidor MCP de Burp Suite. Configurable con BUGBOUNTY_BURP_MCP_URL.
+# La extensión oficial «MCP Server» de Burp (BApp Store) muestra su URL/puerto al activarla.
+BURP_MCP_DEFAULT_URL = os.environ.get("BUGBOUNTY_BURP_MCP_URL", "http://127.0.0.1:1337")
 
 
 async def burp_mcp_available() -> bool:

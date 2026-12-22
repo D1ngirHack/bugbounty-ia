@@ -489,10 +489,13 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
                     <div className="step-body" style={{ borderTop: 'none' }}>
                       <div className="row spread">
                         <strong>{i + 1}. {s.title}</strong>
-                        {analyzed && <Badge kind={analyzed.confirma_vulnerabilidad ? 'ok' : 'mut'}>
-                          {analyzed.verdict === 'confirma' ? '✅ Confirma el fallo' :
-                           analyzed.verdict === 'descarta' ? '🚫 Descarta el fallo' : '⚪ Inconcluso'}
-                        </Badge>}
+                        <span className="row" style={{ gap: 6 }}>
+                          {s.proxy && <Badge kind="warn">🌐 Activa el proxy de Burp</Badge>}
+                          {analyzed && <Badge kind={analyzed.confirma_vulnerabilidad ? 'ok' : 'mut'}>
+                            {analyzed.verdict === 'confirma' ? '✅ Confirma el fallo' :
+                             analyzed.verdict === 'descarta' ? '🚫 Descarta el fallo' : '⚪ Inconcluso'}
+                          </Badge>}
+                        </span>
                       </div>
                       {s.detail && <Markdown text={s.detail} />}
                       {s.expected && (

@@ -224,7 +224,9 @@ def build():
         ("11", "Generar el reporte PDF y enviarlo al programa"),
         ("12", "Ejemplos concretos con comandos y qué esperar"),
         ("13", "¿De dónde saco cada valor? (guía paso a paso para tontos)"),
-        ("14", "Reglas de oro y glosario rápido"),
+        ("14", "Instalar y arrancar el MCP de Burp Suite"),
+        ("15", "Galería de payloads integrada"),
+        ("16", "Reglas de oro y glosario rápido"),
     ]
     for num, t in toc:
         story.append(Paragraph(f"<b>{num}.</b>&nbsp;&nbsp;{t}", S_BULLET))
@@ -291,6 +293,23 @@ def build():
                    "normalmente; las peticiones aparecerán en <b>Proxy > HTTP history</b>."))
     story.append(B("6. Para enviar una petición a Repeater: clic derecho > «Send to Repeater» "
                    "(Ctrl+R), cambia un parámetro, pulsa «Send» (Ctrl+Enter) y compara respuestas."))
+    story.append(Spacer(1, 2 * mm))
+    story.append(Paragraph("¿Cuándo tengo que activar el proxy de Burp?", S_H2))
+    story.append(P("El proxy se activa (FoxyProxy > perfil «Burp» en ON, o Configuración > Red > "
+                   "Proxy manual 127.0.0.1:8080) SIEMPRE que quieras que Burp vea tus peticiones. "
+                   "En concreto, actívalo en estos momentos:"))
+    story.append(B("<b>Antes de navegar por la web del objetivo</b> para capturar la petición en "
+                   "<b>Proxy > HTTP history</b> (p. ej. para copiarla a Repeater). Sin proxy activo, "
+                   "la petición no aparece en Burp."))
+    story.append(B("<b>Antes de iniciar sesión con la Cuenta A o B</b> si quieres ver/copiar el token "
+                   "o la cookie de sesión desde HTTP history."))
+    story.append(B("<b>Antes de subir un fichero, enviar un formulario o editar tu perfil</b> para "
+                   "interceptar esa petición concreta."))
+    story.append(B("<b>En cualquier paso de la guía que lleve el aviso «🌐 PROXY DE BURP: activa el "
+                   "proxy…»</b>. La guía te lo dice en los pasos que lo necesitan."))
+    story.append(B("<b>No hace falta</b> tenerlo activo para lanzar comandos <code>curl</code> desde "
+                   "terminal ni para usar Repeater una vez copiada la petición (Repeater envía directo). "
+                   "Si navegas y no ves tráfico en HTTP history, revisa que el proxy esté en ON."))
     story.append(Spacer(1, 3 * mm))
     story.append(TIP("Siempre prueba con tus dos cuentas propias. Nunca uses datos reales de otros usuarios."))
 
@@ -535,7 +554,59 @@ def build():
         "guardas con clic derecho > Copy to file en Burp."))
 
     # ============ 14 ============
-    story.append(SECTION(14, "Reglas de oro y glosario rápido"))
+    story.append(SECTION(14, "Instalar y arrancar el MCP de Burp Suite"))
+    story.append(P(
+        "El <b>MCP de Burp Suite</b> es una extensión oficial de Burp (BApp Store) que expone Burp "
+        "a herramientas externas (como BugBounty AI) para leer el historial de peticiones. Es "
+        "<b>opcional</b>: la app funciona sin él, pero si lo activas puedes consultar si está "
+        "disponible y traer el historial de Burp desde la API."))
+    story.append(Paragraph("Instalar la extensión en Burp", S_H2))
+    story.append(B("1. Abre <b>Burp Suite</b> (Community o Pro) con tu proyecto habitual."))
+    story.append(B("2. Ve a la pestaña <b>Extensions > BApp Store</b>."))
+    story.append(B("3. En la barra de búsqueda escribe <b>MCP Server</b> (extensión de PortSwigger) y pulsa <b>Install</b>."))
+    story.append(B("4. Cuando termine, aparecerá una pestaña/panel <b>MCP</b> en Burp. Actívala y "
+                   "copia la URL y el puerto que muestra (por ejemplo <code>http://127.0.0.1:1337</code> "
+                   "o el puerto que indique la extensión)."))
+    story.append(Spacer(1, 2 * mm))
+    story.append(Paragraph("Arrancar / conectar BugBounty AI con el MCP de Burp", S_H2))
+    story.append(B("5. Deja Burp abierto con la extensión MCP activa."))
+    story.append(B("6. Si la URL/puerto de Burp es distinto de <code>http://127.0.0.1:1337</code>, "
+                   "arranca el backend indicando la URL en la variable de entorno:"))
+    story.append(CODE("BUGBOUNTY_BURP_MCP_URL=http://127.0.0.1:9876 \\"))
+    story.append(CODE("  uvicorn app.main:app --host 127.0.0.1 --port 8000"))
+    story.append(B("7. Comprueba desde otra terminal que la app lo detecta:"))
+    story.append(CODE("curl http://127.0.0.1:8000/api/burp-mcp/status"))
+    story.append(CODE("# Respuesta esperada: {\"available\": true, \"url\": \"http://127.0.0.1:...\"}"))
+    story.append(B("8. Para traer el historial de peticiones de Burp:"))
+    story.append(CODE("curl -X POST http://127.0.0.1:8000/api/burp-mcp/history"))
+    story.append(Spacer(1, 2 * mm))
+    story.append(TIP(
+        "<b>Si no tienes Burp MCP:</b> no pasa nada. <code>/api/burp-mcp/status</code> devolverá "
+        "<code>{\"available\": false}</code> y el resto de la app (guías, verificador, payloads, "
+        "reportes) funciona igual. El MCP solo añade la lectura automática del historial de Burp."))
+
+    # ============ 15 ============
+    story.append(SECTION(15, "Galería de payloads integrada"))
+    story.append(P(
+        "En cada proyecto tienes una pestaña <b>🧪 Payloads</b> con una galería de payloads de bug "
+        "bounty por tipo de vulnerabilidad, lista para copiar y pegar en Burp Repeater/Intruder o "
+        "en <code>curl</code>."))
+    story.append(B("Categorías incluidas: XSS, SQLi, SSRF, LFI, SSTI, XXE, RCE / Command Injection, "
+                   "Open Redirect, CORS, CSRF, JWT, subida de archivos, reset de contraseña / Host "
+                   "header, lógica de negocio y deserialización insegura."))
+    story.append(B("Cada payload muestra: <b>dónde se prueba</b> (parámetro, cabecera, cookie…) y "
+                   "<b>qué esperar</b> para saber si confirma el fallo."))
+    story.append(B("Puedes filtrar por categoría y buscar por texto; cada tarjeta tiene un botón "
+                   "de copiar."))
+    story.append(B("También por API: <code>GET /api/payloads</code> y "
+                   "<code>GET /api/payloads/{categoria}</code> (p. ej. <code>/api/payloads/xss</code>)."))
+    story.append(Spacer(1, 2 * mm))
+    story.append(WARN(
+        "Los payloads son PoC mínimos e inocuos (alert, id, sleep…). Úsalos solo en programas "
+        "autorizados y dentro del scope. Nunca uses payloads destructivos ni exfiltres datos de terceros."))
+
+    # ============ 16 ============
+    story.append(SECTION(16, "Reglas de oro y glosario rápido"))
     story.append(table(
         ["Término", "Qué significa"],
         [

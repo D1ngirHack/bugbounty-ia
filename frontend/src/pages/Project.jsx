@@ -8,12 +8,14 @@ import FindingsTab from '../components/FindingsTab'
 import ReportsTab from '../components/ReportsTab'
 import MethodologyTab from '../components/MethodologyTab'
 import SessionConfig from '../components/SessionConfig'
+import PayloadsTab from '../components/PayloadsTab'
 
 const TABS = [
   ['scope', '🎯 Scope'],
   ['scans', '🤖 Escaneos IA'],
   ['methodology', '🧭 Metodología'],
   ['findings', '🐞 Vulnerabilidades'],
+  ['payloads', '🧪 Payloads'],
   ['reports', '📄 Reportes PDF'],
 ]
 
@@ -270,7 +272,8 @@ export default function Project() {
       {tab === 'scope' && <ScopeTab project={project} onSaved={load} showToast={showToast} tourFocus={tourFocus} onSectionDone={() => markDone('scope')} />}
       {tab === 'scans' && <ScansTab project={project} onChanged={load} showToast={showToast} gotoFindings={() => setTab('findings')} tourFocus={tourFocus} onSectionDone={() => markDone('scans')} />}
       {tab === 'methodology' && <MethodologyTab project={project} onChanged={load} showToast={showToast} gotoFindings={() => setTab('findings')} tourFocus={tourFocus} tourFocusId={tourFocusId} onSectionDone={() => markDone('methodology')} onHypothesisFocus={(id) => { setTab('methodology'); setTourFocus('hypothesis'); setTourFocusId(id) }} onChecklistFocus={(id) => { setTab('methodology'); setTourFocus('checklist'); setTourFocusId(id) }} />}
-      {tab === 'findings' && <FindingsTab project={project} onChanged={load} showToast={showToast} tourFocus={tourFocus} tourFocusId={tourFocusId} onSectionDone={() => markDone('findings')} onFindingFocus={(id) => { setTab('findings'); setTourFocus('finding'); setTourFocusId(id); setDetail(findings.find((f) => f.id === id) || null) }} />}
+      {tab === 'findings' && <FindingsTab project={project} onChanged={load} showToast={showToast} tourFocus={tourFocus} tourFocusId={tourFocusId} onSectionDone={() => markDone('findings')} onFindingFocus={(id) => { setTab('findings'); setTourFocus('finding'); setTourFocusId(id) }} />}
+      {tab === 'payloads' && <PayloadsTab tourFocus={tourFocus} />}
       {tab === 'reports' && <ReportsTab project={project} showToast={showToast} tourFocus={tourFocus} onSectionDone={() => markDone('reports')} />}
     </div>
   )
