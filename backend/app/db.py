@@ -148,6 +148,7 @@ CREATE TABLE IF NOT EXISTS findings (
     payout_table TEXT DEFAULT '[]',
     program_type TEXT DEFAULT '',
     asset_scope TEXT DEFAULT '',
+    owasp TEXT DEFAULT '',
     created_at TEXT,
     updated_at TEXT
 );
@@ -272,6 +273,7 @@ MIGRATIONS = {
         ("payout_table", "TEXT DEFAULT '[]'"),
         ("program_type", "TEXT DEFAULT ''"),
         ("asset_scope", "TEXT DEFAULT ''"),
+        ("owasp", "TEXT DEFAULT ''"),
     ],
 }
 

@@ -1785,6 +1785,20 @@ def sec_11() -> list:
         "Payloads solo como PoC",
         "Son pruebas mínimas e inocuas (alert, id, sleep…). Úsalos únicamente en programas autorizados y "
         "dentro del scope; nunca con payloads destructivos ni exfiltración de datos de terceros.", "warn"))
+    s.append(H2("11.8 Revisión de código OWASP Top 10 y verificación con comandos Linux"))
+    s.append(P(
+        "Para scopes que son un **repositorio de código** (Otro activo), la pestaña **🧑‍💻 Código** "
+        "permite lanzar `POST /api/projects/{id}/code-review`: clona el repo in-scope en local (solo "
+        "lectura) y aplica reglas OWASP Top 10 2021 (A01 control de acceso, A02 criptografía, A03 "
+        "inyección, A04 diseño inseguro, A05 misconfiguración, A06 componentes antiguos, A07 auth/JWT, "
+        "A08 deserialización, A09 logging, A10 SSRF) más secretos, creando hallazgos borrador con "
+        "evidencia y pasos `grep`.", "body"))
+    s.append(P(
+        "El botón **⚡ Verificar automáticamente** ejecuta pasos de código con comandos Linux seguros de "
+        "solo lectura: `grep`, `git` (log/show/blame/grep/diff/clone del repo in-scope), `sed`, `cat`, "
+        "`head`, `tail`, `find`, `ls`, `pwd`, `wc`, `sort`, `uniq`, `cut`, `tr`, `diff` y `cd` dentro "
+        "del espacio de trabajo. Rechaza pipes, redirecciones, `$()`, `rm` y opciones peligrosas; solo "
+        "clona repositorios declarados como Otro activo in-scope.", "body"))
     s.append(PageBreak())
     return s
 

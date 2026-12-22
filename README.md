@@ -119,6 +119,21 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   dice si esa salida **confirma o descarta** el fallo, por qué, qué hacer a continuación y qué
   capturas tomar. Funciona con IA (Ollama/OpenAI) y con análisis heurístico si no hay IA
   configurada.
+- **Revisión de código con OWASP Top 10 (2021)** (`POST /api/projects/{id}/code-review` y pestaña
+  **🧑‍💻 Código**): para repositorios declarados como «Otro activo» en el scope, clona el repo
+  in-scope (solo lectura) y busca patrones de A01–A10: control de acceso (AllowAny, fields=`__all__`,
+  IDOR), criptografía (SECRET_KEY hardcodeada, MD5/SHA1, verify=False), inyección (SQL crudo,
+  eval/exec, shell=True, SSTI, deserialización), diseño inseguro (DEBUG=True por defecto, flujos de
+  simulación), misconfiguración (ALLOWED_HOSTS `*`, CORS abierto, cookies inseguras, secretos
+  expuestos), componentes desactualizados (requirements/package.json), autenticación (JWT sin
+  verificar), integridad (pickle/yaml), logging (A09 informativo) y SSRF. Crea hallazgos borrador
+  con evidencia y pasos `grep`.
+- **Verificación automática de pasos con comandos Linux seguros** (`POST /api/findings/{id}/verify`):
+  además de `curl` (con cookies/headers del proyecto y validación de scope), ahora ejecuta comandos
+  de **solo lectura** para pasos de código o sistema: `grep`, `git` (log/show/blame/grep/diff/clone
+  del repo in-scope), `sed`, `cat`, `head`, `tail`, `find`, `ls`, `pwd`, `wc`, `sort`, `uniq`,
+  `cut`, `tr`, `diff` y `cd` dentro del espacio de trabajo del repo. Rechaza pipes, redirecciones,
+  `$()`, `rm`, `shell`, opciones peligrosas de `find`/`sed`/`git` y cualquier URL fuera del scope.
 - **Playbooks por tipo de vulnerabilidad** (`backend/app/playbooks.py`): cuando un hallazgo no
   trae pasos propios, la app detecta su clase (IDOR/BOLA, BFLA, SSRF, SQLi, XSS, open redirect,
   SSTI, LFI/traversal, XXE, auth/JWT, reset de contraseña, CSRF, subida de archivos, RCE, CORS,

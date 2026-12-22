@@ -262,6 +262,18 @@ def check_target(target: str, in_scope: list, out_scope: list, ports: list = Non
         else:
             matches.append(e)
     if not matches:
+        if not hint:
+            raw_target = (target or "").strip().lower()
+            for entry in in_scope or []:
+                etype = (entry.get("type") or "").lower()
+                raw = (entry.get("value") or "").strip()
+                if not raw or etype in NETWORK_TYPES:
+                    continue
+                if (host_of(raw) and host_of(raw) == label) or raw.lower() in raw_target \
+                        or raw_target.rstrip("/") in raw.lower():
+                    hint = (f"«{label}» figura como Otro activo ({raw[:90]}): está en el programa "
+                            "pero no autoriza escaneo de red (revisión manual/código).")
+                    break
         res["reason"] = hint or f"«{label}» no aparece en los activos in-scope del programa."
         return res
     whole = [e for e in matches if e["path"] == "/"]

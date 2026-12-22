@@ -29,6 +29,8 @@ CATEGORY_LABELS = {
     "bfla": "BFLA (autorización por función)",
     "takeover": "Subdomain Takeover",
     "race": "Race Condition",
+    "secrets": "Secretos y claves expuestas",
+    "misconfig": "Configuración insegura / ficheros expuestos",
 }
 
 PAYLOADS: list[dict] = [
@@ -273,6 +275,38 @@ PAYLOADS: list[dict] = [
      "payload": "En Repeater: seleccionar peticiones → «Send group in parallel (single-packet attack)»",
      "where": "Burp Suite Pro",
      "note": "Lanza varias peticiones en el mismo instante para reducir la ventana de carrera."},
+
+    # ---------------- Secretos expuestos ----------------
+    {"category": "secrets", "title": "Buscar secretos en un JS público",
+     "payload": "curl -s 'https://objetivo.com/assets/app.js' | grep -niE '(api[_-]?key|secret|token|bearer|AIza|sk_live_|AKIA|password)' | head -30",
+     "where": "Bundles JS, source maps (.map) y respuestas de API",
+     "note": "Cualquier clave real (Google/Firebase, Stripe live, AWS) debe validarse con una llamada mínima."},
+    {"category": "secrets", "title": "Buscar secretos en un repositorio in-scope",
+     "payload": "grep -rniE '(secret_key|api_key|apikey|password|token|AIza|sk_live_|AKIA|BEGIN .*PRIVATE KEY)' --include='*.py' --include='*.js' --include='*.env' --include='*.yml' .",
+     "where": "Revisión de código (repo «Otro activo» in-scope)",
+     "note": "Revisa también el historial: git log -S 'password' o trufflehog/gitleaks."},
+    {"category": "secrets", "title": "Secretos en configuraciones Django",
+     "payload": "grep -nE 'SECRET_KEY\\s*=|DEBUG\\s*=|ALLOWED_HOSTS|CORS_ALLOW_ALL|COOKIE_SECURE' config/settings.py",
+     "where": "settings.py / config.py de proyectos Django/Flask",
+     "note": "Una SECRET_KEY hardcodeada o DEBUG=True por defecto son hallazgos típicos."},
+
+    # ---------------- Configuración insegura / ficheros expuestos ----------------
+    {"category": "misconfig", "title": "Ficheros sensibles expuestos",
+     "payload": "/.env · /.git/config · /.git/HEAD · /config.json · /firebase-applet-config.json · /swagger.json · /openapi.json · /.DS_Store · /backup.zip · /server-status · /actuator/env",
+     "where": "Rutas del sitio web in-scope (GET directo)",
+     "note": "Un .env o .git/config accesible puede filtrar credenciales y código fuente. Un 200 vacío/HTML no cuenta."},
+    {"category": "misconfig", "title": "Endpoints de depuración y paneles",
+     "payload": "/debug · /__debug__ · /console · /admin · /actuator · /metrics · /health · /graphql · /api/docs",
+     "where": "Rutas de la app web",
+     "note": "Si responden sin autenticación o exponen configuración, es misconfiguración/información."},
+    {"category": "misconfig", "title": "CORS abierto con credenciales",
+     "payload": "curl -s -i 'https://objetivo.com/api/me' -H 'Origin: https://evil.example' | grep -i '^access-control'",
+     "where": "Cualquier endpoint autenticado",
+     "note": "Refleja tu Origin y devuelve Access-Control-Allow-Credentials: true → CORS explotable."},
+    {"category": "misconfig", "title": "Host header / cabeceras de proxy",
+     "payload": "curl -s -i 'https://objetivo.com/' -H 'X-Forwarded-Host: attacker.example' -H 'X-Forwarded-For: 127.0.0.1'",
+     "where": "Páginas que generan enlaces (reset) o confían en la IP",
+     "note": "Si los enlaces salen hacia tu dominio o se evade la restricción de IP, es misconfiguración."},
 ]
 
 
@@ -307,12 +341,18 @@ def detect_categories(text: str) -> list[str]:
         "jwt": ("jwt", "json web token"),
         "upload": ("upload", "subida de archivo", "unrestricted upload"),
         "auth_reset": ("reset", "forgot password", "host header"),
-        "business_logic": ("business logic", "lógica", "workflow"),
+        "business_logic": ("business logic", "lógica", "logica", " logic", "workflow"),
         "insecure_deserialization": ("deserializ", "pickle", "serializ"),
-        "idor": ("idor", "bola", "broken object", "insecure direct object"),
-        "bfla": ("bfla", "broken function", "escalada de privilegios", "privilege escalation"),
+        "idor": ("idor", "bola", "broken object", "insecure direct object", "control de acceso", "access control"),
+        "bfla": ("bfla", "broken function", "escalada de privilegios", "privilege escalation",
+                 "allowany", "control de acceso", "access control", "permisos", "authorization", "autorizacion"),
         "takeover": ("takeover", "cname colgante", "subdomain takeover", "dangling"),
         "race": ("race condition", "condición de carrera", "condicion de carrera"),
+        "secrets": ("secret", "secreto", "credencial", "api key", "api_key", "exposición de información",
+                    "exposicion de informacion", "sensitive", "clave", "token expuesto", "hardcoded"),
+        "misconfig": ("misconfig", "configuración insegura", "configuracion insegura", "insecure default",
+                      "default configuration", "exposición", "exposicion", "debug=true", "debug",
+                      "security misconfiguration"),
     }
     found = []
     for cat, kws in mapping.items():

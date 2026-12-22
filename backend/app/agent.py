@@ -760,6 +760,35 @@ def mark_interrupted():
         _close_unfinished(scan["id"], "interrupted", "La app se cerró durante el escaneo.")
 
 
+def backfill_findings():
+    """Completa hallazgos antiguos: pasos con expected/proxy/screenshot y consejo de envío.
+
+    Best-effort y sin tocar lo que el usuario haya rellenado a mano.
+    """
+    try:
+        rows = db.query("SELECT * FROM findings")
+    except Exception:  # noqa: BLE001
+        return
+    for row in rows:
+        try:
+            f = db.row_out(row)
+            project = db.row_out(db.get("projects", f["project_id"])) if f.get("project_id") else None
+            patch = {}
+            repro = f.get("reproduction") or []
+            if repro:
+                enriched = _enrich_reproduction(f, repro)
+                if enriched != repro:
+                    patch["reproduction"] = enriched
+            if project and not f.get("report_worthy"):
+                dup = methodology.dup_heuristic(f, project)
+                advice = methodology.submission_advice({**f, **dup}, project)
+                patch.update({**dup, **advice})
+            if patch:
+                db.update("findings", f["id"], patch)
+        except Exception:  # noqa: BLE001
+            continue
+
+
 def default_screenshot_hint(finding: dict, step: dict, index: int) -> str:
     """Deterministic camera instruction when the guide was not written by the LLM."""
     asset = finding.get("asset") or "el activo afectado"
@@ -1538,6 +1567,211 @@ async def _run_curl(argv: list[str], timeout: float = 30.0) -> dict:
         return {"output": f"Error ejecutando comando: {e}", "exit_code": -1, "timed_out": False}
 
 
+# --------------------------------------------------------------------------
+# Verificación de pasos de CÓDIGO con comandos Linux seguros de solo lectura
+# (grep, git, sed, cat, head, tail, find, ls, pwd, wc, sort, uniq, cut, tr, diff).
+# --------------------------------------------------------------------------
+
+_SAFE_READ_BINARIES = {
+    "grep", "egrep", "fgrep", "rg", "sed", "cat", "head", "tail", "find", "ls", "pwd",
+    "wc", "sort", "uniq", "cut", "tr", "diff", "git", "echo", "cd",
+}
+_GIT_SAFE_SUBCOMMANDS = {"log", "show", "blame", "grep", "status", "diff", "rev-parse",
+                         "ls-files", "branch", "remote", "cat-file", "describe", "clone"}
+_GIT_UNSAFE_OPTS = ("--upload-pack", "--exec", "-c", "--config")
+_CMD_UNSAFE_RE = re.compile(r"[|<>$()`\n\r]")
+
+
+def _split_chained(command: str) -> list[str] | None:
+    """Divide un comando en segmentos por && o ; fuera de comillas. None si es inseguro."""
+    if not command or _CMD_UNSAFE_RE.search(command):
+        return None
+    parts, buf, quote, i = [], [], None, 0
+    cmd = command
+    while i < len(cmd):
+        ch = cmd[i]
+        if quote:
+            buf.append(ch)
+            if ch == quote and (i == 0 or cmd[i - 1] != "\\"):
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == "&" and i + 1 < len(cmd) and cmd[i + 1] == "&":
+            parts.append("".join(buf).strip())
+            buf = []
+            i += 2
+            continue
+        if ch == ";":
+            parts.append("".join(buf).strip())
+            buf = []
+            i += 1
+            continue
+        if ch == "&":
+            return None
+        buf.append(ch)
+        i += 1
+    if quote:
+        return None
+    parts.append("".join(buf).strip())
+    return [p for p in parts if p]
+
+
+def _parse_safe_segments(command: str) -> list[list[str]] | None:
+    """Valida y trocea un comando Linux de solo lectura. None si no es seguro."""
+    parts = _split_chained(command)
+    if not parts:
+        return None
+    segs = []
+    for part in parts:
+        try:
+            argv = shlex.split(part)
+        except ValueError:
+            return None
+        if not argv:
+            continue
+        bin_ = argv[0]
+        if bin_ not in _SAFE_READ_BINARIES:
+            return None
+        if bin_ == "git":
+            sub = next((a for a in argv[1:] if not a.startswith("-")), "")
+            if sub not in _GIT_SAFE_SUBCOMMANDS:
+                return None
+            if any(a in _GIT_UNSAFE_OPTS or a.startswith("--upload-pack") for a in argv):
+                return None
+        if bin_ == "find":
+            if any(a in ("-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0") for a in argv):
+                return None
+        if bin_ == "sed":
+            if any(a == "-i" or a.startswith("-i") or a == "--in-place" for a in argv):
+                return None
+            script = next((a for a in argv[1:] if not a.startswith("-")), "")
+            if re.search(r"(?:^|[;\s])[ewW]\s|/[gIp0-9]*[ewW]\b", script):
+                return None
+        if bin_ == "echo":
+            # permitido solo para separadores; sin contenido peligroso
+            continue
+        segs.append(argv)
+    return segs or None
+
+
+def _repo_url_allowed(url: str, project: dict | None) -> bool:
+    """True si la URL de git clone corresponde a un 'Otro activo' del scope."""
+    if not project:
+        return False
+    low = (url or "").strip().lower()
+    for e in project.get("in_scope") or []:
+        if (e.get("type") or "").lower() != "other":
+            continue
+        raw = (e.get("value") or "").strip().lower()
+        if not raw:
+            continue
+        # comparar host + owner/repo (sin esquema ni .git)
+        m = re.search(r"([a-z0-9.-]+\.[a-z]{2,})/([^/\s#?]+)/([^/\s#?]+)", raw)
+        if m:
+            host, owner, repo = m.group(1), m.group(2), m.group(3).replace(".git", "")
+            if f"{host}/{owner}/{repo}" in low.replace(".git", ""):
+                return True
+    return False
+
+
+def _resolve_repo_paths(argv: list[str], cwd: Path, repo_dir: Path | None) -> list[str]:
+    """Si un argumento con pinta de ruta no existe desde cwd, lo busca por sufijo en el repo."""
+    if not repo_dir or not repo_dir.exists():
+        return argv
+    out = list(argv)
+    for i, a in enumerate(argv):
+        if i == 0 or not a or a.startswith("-") or "://" in a:
+            continue
+        if "/" not in a and "." not in a:
+            continue
+        try:
+            if (cwd / a).exists():
+                continue
+        except OSError:
+            continue
+        name = Path(a).name
+        if not name:
+            continue
+        matches = []
+        try:
+            for p in repo_dir.rglob(name):
+                pp = str(p).replace("\\", "/")
+                if pp.endswith("/" + a.replace("\\", "/")) or pp.endswith(a):
+                    matches.append(p)
+                    if len(matches) > 1:
+                        break
+        except OSError:
+            continue
+        if len(matches) == 1:
+            try:
+                out[i] = str(matches[0].relative_to(cwd))
+            except ValueError:
+                out[i] = str(matches[0])
+    return out
+
+
+async def _run_safe_commands(segments: list[list[str]], project: dict | None,
+                             timeout: float = 40.0) -> dict:
+    """Ejecuta comandos Linux seguros en el espacio de trabajo del repo in-scope."""
+    from . import code_analysis
+
+    needs_repo = any(s[0] == "git" or s[0] in ("grep", "egrep", "fgrep", "rg", "sed", "cat", "head",
+                                               "tail", "find", "ls", "diff") for s in segments)
+    ws = code_analysis.repo_workspace(project) if (needs_repo and project) else None
+    if ws:
+        base = ws["base"]
+    else:
+        base = Path(tempfile.mkdtemp(prefix="bugbounty-cmd-"))
+    base = base.resolve()
+    repo_dir = ws["repo_dir"].resolve() if ws else None
+    cwd = repo_dir if repo_dir and repo_dir.exists() else base
+    outputs, last_code = [], 0
+    for argv in segments:
+        bin_ = argv[0]
+        if bin_ == "echo":
+            outputs.append(" ".join(argv[1:]))
+            continue
+        if bin_ == "cd":
+            target = argv[1] if len(argv) > 1 else str(base)
+            try:
+                if ws and target == ws["repo_name"]:
+                    cwd = repo_dir
+                    continue
+                if ws and target.startswith(ws["repo_name"] + "/"):
+                    p = (repo_dir / target[len(ws["repo_name"]) + 1:]).resolve()
+                else:
+                    p = (cwd / target).resolve() if not os.path.isabs(target) else Path(target).resolve()
+            except Exception:  # noqa: BLE001
+                return {"output": "cd inválido", "exit_code": 1, "timed_out": False}
+            if not (p == base or p == repo_dir or base in p.parents
+                    or (repo_dir and (p == repo_dir or repo_dir in p.parents))):
+                return {"output": "cd fuera del espacio de trabajo permitido", "exit_code": 1, "timed_out": False}
+            if p.exists():
+                cwd = p
+            continue
+        if bin_ == "git" and next((a for a in argv[1:] if not a.startswith("-")), "") == "clone":
+            if ws and ws["repo_dir"].exists():
+                outputs.append(f"(repositorio ya clonado en {ws['repo_dir'].name})")
+                continue
+        run_argv = _resolve_repo_paths(argv, cwd, repo_dir)
+        try:
+            res = await runner.run(run_argv, cwd=str(cwd), timeout=timeout, on_output=lambda _c: None)
+        except Exception as e:  # noqa: BLE001
+            return {"output": f"Error ejecutando comando: {e}", "exit_code": -1, "timed_out": False}
+        if res.get("output"):
+            outputs.append(res["output"])
+        last_code = res.get("exit_code", 0)
+        if res.get("timed_out"):
+            return {"output": "\n".join(outputs), "exit_code": -1, "timed_out": True}
+    return {"output": "\n".join(o for o in outputs if o).strip(),
+            "exit_code": last_code if last_code is not None else 0, "timed_out": False}
+
+
 async def verify_reproduction_step(finding: dict, project: dict | None,
                                    step_index: int, command: str | None = None,
                                    output: str | None = None) -> dict:
@@ -1599,6 +1833,94 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
         for k, v in session_headers.items():
             expanded_command = expanded_command.replace(f"<{k.upper()}>", str(v))
 
+    is_curl = expanded_command.strip().startswith("curl")
+    if not is_curl:
+        # Pasos de CÓDIGO: comandos Linux seguros de solo lectura (grep, git, sed, cat...).
+        segments = _parse_safe_segments(expanded_command)
+        if segments is None:
+            return {
+                "verdict": "inconcluso",
+                "explicacion": "El comando no se puede ejecutar automáticamente. Solo se permiten "
+                               "comandos de lectura seguros: curl, grep, git (log/show/blame/grep/diff/clone), "
+                               "sed, cat, head, tail, find, ls, pwd, wc, sort, uniq, cut, tr, diff.",
+                "confirma_vulnerabilidad": False,
+                "por_que": "Comando no ejecutable de forma automática segura.",
+                "siguiente_paso": "Ejecuta el comando manualmente y pega la salida en 'Analizar salida'.",
+                "consejos": "Usa comandos de solo lectura sin pipes, redirecciones ni sustitución de shell.",
+                "capturas_sugeridas": [],
+            }
+        for seg in segments:
+            joined = " ".join(seg)
+            for m in re.finditer(r"https?://\S+", joined):
+                url = m.group(0).strip("'\"")
+                if seg[0] == "git" and "clone" in seg:
+                    if not _repo_url_allowed(url, project):
+                        return {
+                            "verdict": "descarta",
+                            "explicacion": "El clonado apunta a un repositorio que no está como «Otro activo» in-scope.",
+                            "confirma_vulnerabilidad": False,
+                            "por_que": f"El repositorio {url} no está autorizado en el scope.",
+                            "siguiente_paso": "Revisa el scope del proyecto o usa el repo in-scope.",
+                            "consejos": "Solo se clonan repositorios declarados en el scope.",
+                            "capturas_sugeridas": [],
+                        }
+                elif seg[0] == "curl" and project:
+                    try:
+                        vs = scope.check_target(url, project.get("in_scope") or [], project.get("out_scope") or [])
+                        if not vs.get("allowed"):
+                            return {
+                                "verdict": "descarta",
+                                "explicacion": "El objetivo del comando está fuera del scope autorizado.",
+                                "confirma_vulnerabilidad": False,
+                                "por_que": f"El objetivo {url} no está dentro del scope del programa.",
+                                "siguiente_paso": "Revisa el scope del proyecto o usa un objetivo in-scope.",
+                                "consejos": "Solo se pueden ejecutar comandos contra objetivos in-scope.",
+                                "capturas_sugeridas": [],
+                            }
+                    except Exception:  # noqa: BLE001
+                        pass
+        result = await _run_safe_commands(segments, project)
+        exec_output = result.get("output", "")
+        exit_code = result.get("exit_code", -1)
+        timed_out = result.get("timed_out", False)
+        cmd_shown = " && ".join(" ".join(s) for s in segments)
+        if timed_out:
+            return {
+                "verdict": "inconcluso",
+                "explicacion": "El comando tardó demasiado y se canceló (timeout).",
+                "confirma_vulnerabilidad": False,
+                "por_que": "El comando no terminó a tiempo.",
+                "siguiente_paso": "Ejecuta el comando manualmente y pega la salida.",
+                "consejos": "Prueba con un comando más acotado.",
+                "capturas_sugeridas": [],
+                "comando_ejecutado": cmd_shown,
+                "salida_cruda": "",
+                "exit_code": exit_code,
+                "timed_out": True,
+            }
+        if not exec_output.strip():
+            return {
+                "verdict": "inconcluso" if exit_code in (0, 1) else "descarta",
+                "explicacion": ("El comando se ejecutó pero no devolvió coincidencias "
+                                f"(código de salida {exit_code})."),
+                "confirma_vulnerabilidad": False,
+                "por_que": "No hay salida que demuestre el fallo con este comando.",
+                "siguiente_paso": "Revisa la ruta/patrón o pega la salida manualmente en 'Analizar salida'.",
+                "consejos": "Comprueba que la ruta y el patrón son correctos.",
+                "capturas_sugeridas": [],
+                "comando_ejecutado": cmd_shown,
+                "salida_cruda": "",
+                "exit_code": exit_code,
+                "timed_out": False,
+            }
+        analysis = await analyze_reproduction_output(finding, project, step, exec_output)
+        analysis["comando_ejecutado"] = cmd_shown
+        analysis["salida_cruda"] = exec_output[:2000]
+        analysis["salida_truncada"] = len(exec_output) > 2000
+        analysis["exit_code"] = exit_code
+        analysis["timed_out"] = False
+        return analysis
+
     # Validar seguridad del comando (curl simple).
     argv = _safe_curl_argv(expanded_command)
     if argv is None:
@@ -1646,14 +1968,11 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
         except Exception:  # noqa: BLE001
             pass
 
-    # Ejecutar el comando con cookies/headers inyectados.
     full_argv = argv + extra_args
     result = await _run_curl(full_argv)
     exec_output = result.get("output", "")
     exit_code = result.get("exit_code", -1)
     timed_out = result.get("timed_out", False)
-
-    # Si el comando falló o no produjo salida, decirlo claramente.
     if timed_out:
         return {
             "verdict": "inconcluso",
@@ -1668,7 +1987,6 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
             "exit_code": exit_code,
             "timed_out": True,
         }
-
     if exit_code != 0 or not exec_output.strip():
         return {
             "verdict": "descarta",
@@ -1685,8 +2003,6 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
             "exit_code": exit_code,
             "timed_out": False,
         }
-
-    # Analizar la salida ejecutada.
     analysis = await analyze_reproduction_output(finding, project, step, exec_output)
     analysis["comando_ejecutado"] = " ".join(full_argv)
     analysis["salida_cruda"] = exec_output[:2000]

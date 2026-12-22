@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import agent, browser, db, runner
 from .routers import browser as browser_api
-from .routers import findings, methodology, projects, reports, resources, scans, settings_api
+from .routers import code, findings, methodology, projects, reports, resources, scans, settings_api
 
 
 @asynccontextmanager
@@ -28,6 +28,11 @@ async def lifespan(app: FastAPI):
     try:
         for row in db.query("SELECT name FROM projects"):
             db.ensure_project_dirs(row["name"])
+    except Exception:  # noqa: BLE001
+        pass
+    # Backfill old findings: pasos con expected/proxy/screenshot y consejo de envío si faltaba.
+    try:
+        agent.backfill_findings()
     except Exception:  # noqa: BLE001
         pass
     yield
@@ -89,6 +94,7 @@ app.include_router(methodology.router)
 app.include_router(settings_api.router)
 app.include_router(reports.router)
 app.include_router(resources.router)
+app.include_router(code.router)
 
 # In production (built frontend), serve the SPA from the same process.
 DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"

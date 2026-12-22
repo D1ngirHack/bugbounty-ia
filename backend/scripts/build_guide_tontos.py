@@ -613,6 +613,20 @@ def build():
         "source maps expuestos."))
     story.append(CODE("curl -X POST http://127.0.0.1:8000/api/scans/<SCAN_ID>/parse-js"))
     story.append(Spacer(1, 2 * mm))
+    story.append(Paragraph("🧑‍💻 Código (OWASP Top 10) y comandos Linux seguros", S_H2))
+    story.append(P(
+        "Si el scope es un <b>repositorio de código</b> (Otro activo, p. ej. github.com/usuario/repo), "
+        "ve a la pestaña <b>🧑‍💻 Código</b> y pulsa <b>Analizar código (OWASP Top 10)</b>: clona el "
+        "repo in-scope en local (solo lectura) y busca patrones de A01–A10 (control de acceso, "
+        "criptografía, inyección, diseño inseguro, misconfiguración, dependencias antiguas, auth/JWT, "
+        "deserialización, logging y SSRF), además de secretos. Crea hallazgos borrador con evidencia "
+        "y pasos <code>grep</code>."))
+    story.append(P(
+        "El botón <b>⚡ Verificar automáticamente</b> de un paso ya no se limita a <code>curl</code>: "
+        "también ejecuta comandos Linux de solo lectura como <code>grep</code>, <code>git</code> "
+        "(log/show/blame/grep/diff/clone del repo in-scope), <code>sed</code>, <code>cat</code>, "
+        "<code>head</code>, <code>tail</code>, <code>find</code>, <code>ls</code>, <code>pwd</code>. "
+        "Siempre sin pipes, redirecciones ni shell y validando el scope."))
     story.append(WARN(
         "Los payloads son PoC mínimos e inocuos (alert, id, sleep…). Úsalos solo en programas "
         "autorizados y dentro del scope. Nunca uses payloads destructivos ni exfiltres datos de terceros."))
