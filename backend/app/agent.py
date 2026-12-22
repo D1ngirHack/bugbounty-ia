@@ -41,6 +41,13 @@ Reglas:
 - Si se adjunta una BASE DE CONOCIMIENTO, úsala para elegir la técnica y la herramienta más
   rentables en cada fase; pero el campo "tool" de cada paso DEBE ser una de la lista permitida
   (las demás herramientas solo valen como referencia para pasos manuales).
+- Si el scope es una URL concreta (p. ej. https://host/ o una ruta), NO propongas nmap ni escaneo
+  de puertos: solo está autorizado ese esquema/puerto. Para descubrir directorios usa ffuf/gobuster
+  con diccionarios pequeños y respetando el rate limit (y solo si el programa no lo prohíbe).
+- Para nuclei usa etiquetas acotadas (p. ej. -tags exposure,misconfig,config,redirect,takeover) y
+  evita lanzar miles de plantillas: máximo unas pocas familias de plantillas por objetivo.
+- En la fase js prioriza katana-js/linkfinder/secretfinder y, si el objetivo tiene un bundle JS,
+  extrae rutas /api/... y source maps (.map).
 Devuelve SOLO JSON con este formato:
 {"steps": [{"phase": "recon|discovery|js|scan|vuln", "title": "...", "tool": "...",
 "command": "comando completo no interactivo", "target": "host objetivo", "purpose": "qué busca y qué resultado sería interesante"}]}
@@ -249,10 +256,32 @@ async def build_plan(project: dict, phases: list, objective: str) -> tuple:
                         "purpose": st.get("purpose", ""),
                     })
             if cleaned:
-                return cleaned, "ai"
+                return _filter_plan_by_scope(project, cleaned), "ai"
         except Exception:  # noqa: BLE001
             traceback.print_exc()
     return tools.builtin_plan(project, phases), "builtin"
+
+
+def _filter_plan_by_scope(project: dict, steps: list) -> list:
+    """Quita pasos que el scope no permite (p. ej. nmap si solo hay una URL concreta)."""
+    entries = project.get("in_scope") or []
+    url_only = bool(entries) and all(
+        (e.get("type") or "").lower() in ("url", "other") for e in entries)
+    targets = tools.scope_targets(project)
+    out = []
+    for st in steps:
+        tool = st.get("tool", "")
+        if url_only and tool == "nmap":
+            continue
+        host = (st.get("target") or "").lower()
+        if not host:
+            m = re.search(r"https?://([^/\s'\"]+)", st.get("command", ""))
+            host = m.group(1).split(":")[0].lower() if m else ""
+        match = next((t for t in targets if t["host"].lower() == host), None) if host else None
+        if match is not None and not tools._suits(tool, match):
+            continue
+        out.append(st)
+    return out
 
 
 async def execute_step(step: dict):
@@ -348,15 +377,38 @@ async def analyze_scan(scan_id: str):
     )
     try:
         data = await llm.chat_json(ANALYZE_SYSTEM, user, max_tokens=6000, num_ctx=16384)
-        findings = data.get("findings", [])
-        summary = data.get("summary", "")
+        if not isinstance(data, dict):
+            data = {}
+        findings = data.get("findings") or []
+        summary = _as_text(data.get("summary")).strip()
+        if not summary:
+            summary = _fallback_summary(steps, findings)
         _save_findings(project, scan_id, findings, summary)
         db.update("scans", scan_id, {"status": "completed", "summary": summary, "finished_at": db.now()})
         await _auto_triage(project, scan_id)
     except Exception as e:  # noqa: BLE001
+        summary = _fallback_summary(steps, [])
+        _save_findings(project, scan_id, [], summary)
         db.update("scans", scan_id, {
-            "status": "error", "error": f"Error analizando con IA: {e}", "finished_at": db.now(),
+            "status": "error", "error": f"Error analizando con IA: {e}", "summary": summary,
+            "finished_at": db.now(),
         })
+
+
+def _fallback_summary(steps: list, findings: list) -> str:
+    """Resumen determinista cuando la IA no devuelve texto útil."""
+    executed = [s for s in steps if s.get("output") and not str(s.get("output")).startswith("BLOQUEADO")]
+    errors = [s for s in steps if s.get("status") == "error"]
+    parts = [f"Análisis completado sobre {len(executed)} pasos ejecutados."]
+    if findings:
+        parts.append(f"Se propusieron {len(findings)} hallazgo(s) nuevo(s).")
+    else:
+        parts.append("No hay hallazgos reportables en las salidas actuales.")
+    if errors:
+        names = ", ".join(str(s.get("tool")) for s in errors[:5])
+        parts.append(f"Ojo: {len(errors)} paso(s) fallaron ({names}); revisa sus errores (p. ej. wordlists).")
+    parts.append("Revisa la pestaña Vulnerabilidades y las hipótesis de Metodología.")
+    return " ".join(parts)
 
 
 async def _auto_triage(project: dict, scan_id: str):
@@ -665,8 +717,12 @@ async def _run_browser_phase(scan_id: str):
         return
     try:
         db.update("scans", scan_id, {"status": "browsing"})
-        message = await browser_agent.run(scan_id)
-        db.update("scans", scan_id, {"status": "completed", "summary": (scan["summary"] + "\n" + message).strip(),
+        message = (await browser_agent.run(scan_id) or "").strip()
+        prev = (scan["summary"] or "").strip()
+        summary = prev
+        if message:
+            summary = (prev + "\n🌐 Navegador: " + message).strip() if prev else "🌐 Navegador: " + message
+        db.update("scans", scan_id, {"status": "completed", "summary": summary,
                   "finished_at": db.now()})
     except (browser.MissingData, db.SettingsLocked) as e:
         reason = db.SettingsLocked.MESSAGE if isinstance(e, db.SettingsLocked) else str(e)
@@ -751,6 +807,18 @@ def _as_text(value) -> str:
     return str(value)
 
 
+def default_expected_hint(finding: dict, step: dict, index: int) -> str:
+    """Qué resultado confirma/descarta el paso cuando no lo trae el LLM ni el playbook."""
+    title = (step.get("title") if isinstance(step, dict) else "") or f"paso {index}"
+    command = (step.get("command") if isinstance(step, dict) else "") or ""
+    if command:
+        return (f"Resultado esperado del paso «{title}»: anota el código HTTP, el cuerpo de la "
+                "respuesta y la diferencia frente a una petición normal o de otra cuenta. Si no "
+                "coincide con lo que buscas, el paso descarta el fallo.")
+    return (f"Resultado esperado del paso «{title}»: qué debe verse en pantalla (URL, mensaje, "
+            "dato o cambio de estado) para confirmar el fallo; si no aparece, descártalo.")
+
+
 def _enrich_reproduction(finding: dict, reproduction) -> list:
     """Ensure every reproduction step carries screenshot + proxy instructions."""
     if isinstance(reproduction, dict):
@@ -767,6 +835,8 @@ def _enrich_reproduction(finding: dict, reproduction) -> list:
                 step[key] = _as_text(step[key])
         if not (step.get("screenshot") or "").strip():
             step["screenshot"] = default_screenshot_hint(finding, step, i)
+        if not (step.get("expected") or "").strip():
+            step["expected"] = default_expected_hint(finding, step, i)
         if not (step.get("title") or "").strip():
             step["title"] = f"Paso {i}"
         # Marca cuándo hay que activar el proxy de Burp (si un paso web lo necesita).
@@ -1377,6 +1447,19 @@ async def analyze_reproduction_output(finding: dict, project: dict | None,
     if not llm.is_configured():
         return heuristic()
 
+    # Atajo rápido: si la salida está vacía o es claramente un rechazo (401/403/404
+    # sin señales positivas), no merece la pena llamar al LLM.
+    stripped = (output or "").strip()
+    if not stripped or len(stripped) < 15:
+        return heuristic()
+    low = stripped.lower()
+    positive = ("200 ", "200\n", "root:x:0:0", "alert(", "uid=", "access-control-allow-origin",
+                "location:", "oastify", "interactsh", "nosuchbucket")
+    negative = ("401 ", "403 ", "404 ", "401\n", "403\n", "404\n", "unauthorized",
+                "forbidden", "not found")
+    if not any(p in low for p in positive) and any(n in low for n in negative):
+        return heuristic()
+
     try:
         user = json.dumps({
             "programa": (project or {}),
@@ -1385,7 +1468,7 @@ async def analyze_reproduction_output(finding: dict, project: dict | None,
             "paso": {"title": title, "command": command, "expected": expected},
             "salida_pegada": output[:6000],
         }, ensure_ascii=False, indent=1)
-        data = await llm.chat_json(REPRO_ANALYZE_SYSTEM, user, max_tokens=1500)
+        data = await llm.chat_json(REPRO_ANALYZE_SYSTEM, user, max_tokens=1000)
         if not isinstance(data, dict):
             data = {}
         verdict = data.get("verdict")

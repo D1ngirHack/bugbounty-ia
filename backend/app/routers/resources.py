@@ -29,6 +29,14 @@ def get_payloads():
     return payloads.all_payloads()
 
 
+@router.get("/payloads/suggest")
+def suggest_payloads(text: str = ""):
+    """Sugiere payloads según el tipo/título de un hallazgo."""
+    cats = payloads.detect_categories(text)
+    items = [p for p in payloads.PAYLOADS if p["category"] in cats]
+    return {"categories": cats, "payloads": items}
+
+
 @router.get("/payloads/{category}")
 def get_payloads_by_category(category: str):
     """Payloads concretos de una categoría (xss, sqli, ssrf, lfi, ssti…)."""

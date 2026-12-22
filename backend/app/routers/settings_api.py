@@ -36,4 +36,5 @@ def list_tools():
 
 @router.get("/health")
 def health():
-    return {"ok": True, "llm_configured": llm.is_configured()}
+    return {"ok": True, "llm_configured": llm.is_configured(),
+            "seclists": tools.seclists_installed()}

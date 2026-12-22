@@ -126,7 +126,8 @@ class Agent:
                 continue
             decision = await self._decide(page)
             if decision is None:
-                return "La IA no responde con algo que se entienda (no se entiende su respuesta)."
+                return ("Navegador detenido: el modelo de IA no devolvió una decisión válida "
+                        "(respuesta vacía o JSON inválido). Prueba con otro modelo en Ajustes.")
             if decision is _AI_FAILED:
                 return self.failure
             action = decision.get("accion")

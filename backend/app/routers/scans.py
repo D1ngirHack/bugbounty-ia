@@ -3,7 +3,7 @@ import json
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import agent, browser, db, llm, runner
+from .. import agent, browser, db, js_analysis, llm, runner
 
 router = APIRouter(prefix="/api", tags=["scans"])
 
@@ -152,3 +152,45 @@ def skip_step(step_id: str):
     if _step(step_id)["status"] == "running":
         raise HTTPException(409, "La app está ejecutando este paso.")
     return db.row_out(db.update("steps", step_id, {"status": "skipped", "finished_at": db.now()}))
+
+
+@router.post("/scans/{sid}/parse-js")
+async def parse_js(sid: str):
+    """Analiza el/los bundles JS del objetivo: endpoints, source maps, configs y secretos.
+
+    Busca URLs .js en las salidas del escaneo y, si no hay, en la página raíz in-scope.
+    Crea hipótesis de ataque (deduplicadas) a partir de lo encontrado.
+    """
+    scan = _scan(sid)
+    project = db.row_out(db.get("projects", scan["project_id"]))
+    if not project:
+        raise HTTPException(404, "Proyecto no encontrado")
+    steps = db.query("SELECT output FROM steps WHERE scan_id = ? ORDER BY idx", (sid,))
+    blob = "\n".join((s.get("output") or "") for s in steps)
+    js_urls = js_analysis.extract_js_urls(blob)
+    if not js_urls:
+        try:
+            js_urls = js_analysis.discover_js_urls(project)
+        except Exception:  # noqa: BLE001
+            js_urls = []
+    result = js_analysis.analyze(js_urls, project)
+    created = 0
+    existing_titles = {r["title"] for r in db.query(
+        "SELECT title FROM hypotheses WHERE project_id = ?", (project["id"],))}
+    for h in js_analysis.as_hypotheses(result, project):
+        if h["title"] in existing_titles:
+            continue
+        try:
+            db.insert("hypotheses", {
+                "project_id": project["id"], "scan_id": sid,
+                "title": h["title"], "asset": h.get("asset", ""),
+                "category": h.get("category", "info"), "priority": h.get("priority", "medium"),
+                "rationale": h.get("rationale", ""),
+                "checklist": [dict(c, done=False) for c in (h.get("checklist") or [])],
+                "source": "js",
+            })
+            created += 1
+        except Exception:  # noqa: BLE001
+            continue
+    result["hypotheses_created"] = created
+    return result

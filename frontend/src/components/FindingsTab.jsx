@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { api, DUP_LABEL, FINDING_STATUSES, SEVERITIES } from '../api'
 import { Badge, BurpPrimer, CopyBtn, Empty, Markdown, Modal, SevBadge, Spinner } from './ui'
 import CvssCalc from './CvssCalc'
+import SuggestedPayloads from './SuggestedPayloads'
 
 const EMPTY = {
   title: '', severity: 'medium', cvss: '', cvss_vector: '', cwe: '', asset: '', vuln_type: '',
@@ -470,6 +471,7 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
             onUpdated={(updated) => { applyServer(updated); onSaved() }} />
           <DupCard f={f} showToast={showToast}
             onUpdated={(updated) => { applyServer(updated); onSaved() }} />
+          <SuggestedPayloads finding={f} />
           {f.guide && (
             <div className="card mt" style={{ background: 'var(--bg2)' }}>
               <h3>📖 Guía de reproducción</h3>

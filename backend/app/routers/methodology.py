@@ -89,6 +89,8 @@ def hypothesis_to_finding(hid: str):
         "reproduction": repro,
         "status": "draft",
     }
+    # Completa los pasos: screenshot, expected (qué esperar encontrar) y proxy de Burp.
+    finding["reproduction"] = agent._enrich_reproduction(finding, finding["reproduction"])
     dup = methodology.dup_heuristic({**finding, "source": "manual"}, project)
     advice = methodology.submission_advice({**finding, **dup}, project)
     row = db.insert("findings", {**finding, **dup, **advice, "project_id": hyp["project_id"],

@@ -194,7 +194,7 @@ class LimitTests(AgentCase):
         site = shop()
         self.ai({"accion": "abrir", "url": site.url + "/"}, "no soy json", {"accion": "abrir", "url": site.url + "/catalogo"},
                 "nada", "tampoco")
-        self.assertIn("no se entiende", await self.play(site))
+        self.assertIn("no devolvió una decisión válida", await self.play(site))
         self.assertIn("/catalogo", site.paths())
         self.assertEqual(db.query_one("SELECT status FROM browser_sessions")["status"], "closed")
 

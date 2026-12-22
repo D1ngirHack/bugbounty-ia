@@ -26,6 +26,11 @@ def resolve_paths(text: str) -> str:
     """Replace {seclists} with a real wordlist directory (system or user install)."""
     return (text or "").replace("{seclists}", seclists_dir())
 
+
+def seclists_installed() -> bool:
+    """True si SecLists está instalada con la wordlist web-content común."""
+    return any((base / "Discovery" / "Web-Content" / "common.txt").exists() for base in SECLISTS_DIRS)
+
 # name -> metadata. `install` explains how to get the tool on each platform.
 # `binaries` lists candidate executables in priority order (e.g. on Kali the
 # ProjectDiscovery HTTP prober is `httpx-toolkit`, while a Go install is `httpx`).
@@ -137,8 +142,8 @@ TOOLS = {
         "phase": "scan",
         "desc": "Escáner de vulnerabilidades basado en plantillas.",
         "install": "Kali: apt install nuclei | Go: go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest",
-        "template": "nuclei -u {url} -severity low,medium,high,critical -silent -jsonl",
-        "purpose": "Detectar CVEs, misconfigurations y paneles expuestos con PoC verificables.",
+        "template": "nuclei -u {url} -tags exposure,misconfig,cve,redirect,takeover,panel -severity low,medium,high,critical -silent -jsonl",
+        "purpose": "Detectar CVEs, misconfigurations y paneles expuestos con PoC verificables (etiquetas acotadas).",
     },
     "nikto": {
         "phase": "scan",

@@ -77,6 +77,8 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings, 
   const [phases, setPhases] = useState(['recon', 'discovery', 'js', 'scan'])
   const [starting, setStarting] = useState(false)
   const [stopping, setStopping] = useState(false)
+  const [jsBusy, setJsBusy] = useState(false)
+  const [jsResult, setJsResult] = useState(null)
   const [windowOpen, setWindowOpen] = useState(false)
   const [notify, setNotify] = useState(() => window.Notification?.permission)
   const pollRef = useRef(null)
@@ -191,6 +193,17 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings, 
       await loadDetail(selected.id)
       showToast('Análisis IA en curso…')
     } catch (e) { showToast(e.message, true) }
+  }
+
+  const analyzeJs = async () => {
+    setJsBusy(true)
+    try {
+      const res = await api.post(`/api/scans/${selected.id}/parse-js`)
+      setJsResult(res)
+      showToast(`Análisis JS: ${(res.endpoints || []).length} endpoints, ${(res.sourcemaps || []).length} source maps, ${(res.configs || []).length} configs`)
+      onChanged?.()
+    } catch (e) { showToast(e.message, true) }
+    setJsBusy(false)
   }
 
   const removeScan = async (sid) => {
@@ -313,12 +326,50 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings, 
                     <button className="btn sm" onClick={analyze} disabled={active}>
                       🧠 Analizar con IA
                     </button>
+                    <button className="btn sm" onClick={analyzeJs} disabled={jsBusy || active}>
+                      {jsBusy ? <><Spinner /> Analizando JS…</> : '🔎 Analizar JS'}
+                    </button>
                     <button className="btn sm" onClick={gotoFindings}>🐞 Ver vulnerabilidades</button>
                     <button className="btn sm ghost danger" onClick={() => removeScan(selected.id)}>✕</button>
                   </div>
                 </div>
                 {selected.summary && <div className="alert ok mt">📋 {selected.summary}</div>}
                 {selected.error && <div className="alert err mt">{selected.error}</div>}
+                {jsResult && (
+                  <div className="alert info mt">
+                    <div className="row spread wrap">
+                      <strong>🔎 Análisis JS</strong>
+                      <button className="btn sm ghost" onClick={() => setJsResult(null)}>Ocultar</button>
+                    </div>
+                    <div className="small" style={{ marginTop: 4 }}>
+                      <strong>Endpoints ({jsResult.endpoints?.length || 0}):</strong>{' '}
+                      {(jsResult.endpoints || []).join(', ') || 'ninguno'}
+                    </div>
+                    {(jsResult.sourcemaps || []).length > 0 && (
+                      <div className="small" style={{ marginTop: 4 }}>
+                        <strong>Source maps expuestos:</strong>{' '}
+                        {jsResult.sourcemaps.map((s) => s.url).join(', ')}
+                      </div>
+                    )}
+                    {(jsResult.configs || []).length > 0 && (
+                      <div className="small" style={{ marginTop: 4 }}>
+                        <strong>Configs accesibles:</strong>{' '}
+                        {jsResult.configs.map((c) => c.path).join(', ')}
+                      </div>
+                    )}
+                    {(jsResult.secrets || []).length > 0 && (
+                      <div className="small" style={{ marginTop: 4 }}>
+                        <strong>Posibles secretos:</strong>{' '}
+                        {jsResult.secrets.map((s) => s.type).join(', ')}
+                      </div>
+                    )}
+                    {jsResult.hypotheses_created > 0 && (
+                      <div className="small" style={{ marginTop: 4 }}>
+                        Se crearon {jsResult.hypotheses_created} hipótesis en 🧭 Metodología.
+                      </div>
+                    )}
+                  </div>
+                )}
                 {taskCount > 0 && (
                   <div className="alert warn mt">
                     <div className="row spread wrap">

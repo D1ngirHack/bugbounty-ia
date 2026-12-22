@@ -591,15 +591,27 @@ def build():
         "En cada proyecto tienes una pestaña <b>🧪 Payloads</b> con una galería de payloads de bug "
         "bounty por tipo de vulnerabilidad, lista para copiar y pegar en Burp Repeater/Intruder o "
         "en <code>curl</code>."))
-    story.append(B("Categorías incluidas: XSS, SQLi, SSRF, LFI, SSTI, XXE, RCE / Command Injection, "
+    story.append(B("Categorías incluidas (19): XSS, SQLi, SSRF, LFI, SSTI, XXE, RCE / Command Injection, "
                    "Open Redirect, CORS, CSRF, JWT, subida de archivos, reset de contraseña / Host "
-                   "header, lógica de negocio y deserialización insegura."))
+                   "header, lógica de negocio, deserialización insegura, IDOR/BOLA, BFLA, subdomain "
+                   "takeover y race condition."))
     story.append(B("Cada payload muestra: <b>dónde se prueba</b> (parámetro, cabecera, cookie…) y "
                    "<b>qué esperar</b> para saber si confirma el fallo."))
     story.append(B("Puedes filtrar por categoría y buscar por texto; cada tarjeta tiene un botón "
                    "de copiar."))
-    story.append(B("También por API: <code>GET /api/payloads</code> y "
-                   "<code>GET /api/payloads/{categoria}</code> (p. ej. <code>/api/payloads/xss</code>)."))
+    story.append(B("En el detalle de cada hallazgo aparece <b>🧪 Payloads sugeridos</b> automáticamente "
+                   "según su tipo (IDOR, XSS, SQLi…), sin tener que buscarlos."))
+    story.append(B("También por API: <code>GET /api/payloads</code>, "
+                   "<code>GET /api/payloads/{categoria}</code> y <code>GET /api/payloads/suggest?text=…</code>."))
+    story.append(Spacer(1, 2 * mm))
+    story.append(Paragraph("🔎 Analizar JS: endpoints ocultos y source maps", S_H2))
+    story.append(P(
+        "En la pestaña de escaneos, el botón <b>🔎 Analizar JS</b> descarga el bundle JavaScript del "
+        "objetivo in-scope y extrae endpoints <code>/api/…</code> que el crawl no vio, detecta source "
+        "maps (<code>.js.map</code>) expuestos, ficheros de configuración accesibles (firebase-applet-config.json, "
+        "robots.txt, swagger.json…) y posibles secretos. Crea hipótesis en Metodología y avisa de los "
+        "source maps expuestos."))
+    story.append(CODE("curl -X POST http://127.0.0.1:8000/api/scans/<SCAN_ID>/parse-js"))
     story.append(Spacer(1, 2 * mm))
     story.append(WARN(
         "Los payloads son PoC mínimos e inocuos (alert, id, sleep…). Úsalos solo en programas "

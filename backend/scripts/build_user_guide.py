@@ -1440,7 +1440,9 @@ def sec_9() -> list:
          ["5. Te toca a ti", "Si la app necesita algo, se abre una ventana (sección 9.2). El escaneo sigue "
           "mientras tanto con lo que puede."],
          ["6. Analizar con IA", "La app analiza las salidas al terminar. Si después envías resultados a mano, "
-          "pulsa **🧠 Analizar con IA**: añade lo nuevo sin duplicar ni tocar lo que hayas editado. Después pulsa **🐞 Ver vulnerabilidades**."]],
+          "pulsa **🧠 Analizar con IA**: añade lo nuevo sin duplicar ni tocar lo que hayas editado. Después pulsa **🐞 Ver vulnerabilidades**."],
+         ["7. 🔎 Analizar JS", "Descarga el bundle JS in-scope y extrae endpoints `/api/...`, source maps "
+          "(`.js.map`) expuestos, configs accesibles y secretos; crea hipótesis en Metodología."]],
         [42 * mm, 132 * mm]))
     s.append(H2("9.2 La ventana «Te toca a ti»"))
     s.append(figure("20-te-toca-a-ti.png",
@@ -1768,8 +1770,17 @@ def sec_11() -> list:
     s.append(P(
         "En cada proyecto hay una pestaña **🧪 Payloads** con payloads de bug bounty por tipo de "
         "vulnerabilidad (XSS, SQLi, SSRF, LFI, SSTI, XXE, RCE, open redirect, CORS, CSRF, JWT, subida, "
-        "reset, lógica de negocio y deserialización). Cada tarjeta muestra dónde se prueba, qué esperar y "
-        "tiene botón de copiar. También por API: `GET /api/payloads` y `GET /api/payloads/{categoria}`.", "body"))
+        "reset, lógica de negocio, deserialización, IDOR/BOLA, BFLA, takeover y race condition). Cada "
+        "tarjeta muestra dónde se prueba, qué esperar y tiene botón de copiar. En el detalle de cada "
+        "hallazgo aparecen **payloads sugeridos** según su tipo. También por API: "
+        "`GET /api/payloads`, `GET /api/payloads/{categoria}` y `GET /api/payloads/suggest?text=...`.", "body"))
+    s.append(H2("11.7 Analizar JS: endpoints ocultos, source maps y configs"))
+    s.append(P(
+        "En la pestaña de escaneos, el botón **🔎 Analizar JS** lanza `POST /api/scans/{id}/parse-js`: "
+        "descarga el bundle JavaScript del objetivo in-scope, extrae endpoints `/api/...` que el crawl "
+        "no encontró, detecta source maps (`.js.map`) expuestos, ficheros de configuración accesibles "
+        "(firebase-applet-config.json, robots.txt, swagger.json…) y posibles secretos. Crea hipótesis "
+        "en Metodología (deduplicadas) y marca los source maps expuestos como prioridad alta.", "body"))
     s.append(callout(
         "Payloads solo como PoC",
         "Son pruebas mínimas e inocuas (alert, id, sleep…). Úsalos únicamente en programas autorizados y "
