@@ -165,6 +165,30 @@ async def submit_check(fid: str):
     return await agent.evaluate_submission(finding, project)
 
 
+@router.post("/findings/{fid}/verify")
+async def verify_finding(fid: str, body: dict):
+    """Verifica automáticamente un paso de reproducción.
+
+    Body: { step_index?: int, command?: str, output?: str }
+    - Si se pasa `output`, la analiza sin ejecutar nada.
+    - Si se pasa `command` (y no output), ejecuta el comando curl de forma segura
+      y analiza la salida resultante.
+    - Si no hay ni comando ni output, devuelve 'inconcluso'.
+    Devuelve verdict, explicacion, confirma_vulnerabilidad, por_que, siguiente_paso,
+    consejos, capturas_sugeridas, comando_ejecutado y salida_cruda (si se ejecutó).
+    """
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    finding = db.row_out(row)
+    project = db.row_out(db.get("projects", finding["project_id"])) if finding.get("project_id") else None
+    step_index = body.get("step_index")
+    command = body.get("command")
+    output = body.get("output")
+    result = await agent.verify_reproduction_step(finding, project, step_index, command, output)
+    return result
+
+
 @router.post("/findings/{fid}/analyze-output")
 async def analyze_output(fid: str, body: dict):
     """Analiza la salida pegada por el usuario para un paso de reproducción.
@@ -186,6 +210,25 @@ async def analyze_output(fid: str, body: dict):
         step["command"] = body["command"]
     result = await agent.analyze_reproduction_output(finding, project, step, body.get("output", ""))
     return result
+
+
+# ---------------- Burp Suite MCP (opcional) ----------------
+
+@router.get("/burp-mcp/status")
+async def burp_mcp_status():
+    """Comprueba si hay un servidor MCP de Burp Suite disponible en localhost."""
+    available = await agent.burp_mcp_available()
+    return {"available": available, "url": agent.BURP_MCP_DEFAULT_URL}
+
+
+@router.post("/burp-mcp/history")
+async def burp_mcp_history():
+    """Obtiene el historial de peticiones de Burp Suite vía MCP (si está disponible)."""
+    history = await agent.burp_mcp_send_history()
+    if history is None:
+        return {"available": False, "error": "Servidor MCP de Burp no disponible en "
+                                            f"{agent.BURP_MCP_DEFAULT_URL}"}
+    return {"available": True, "count": len(history), "history": history}
 
 
 # ---------------- Visual evidence (screenshots) ----------------

@@ -1390,3 +1390,214 @@ async def analyze_reproduction_output(finding: dict, project: dict | None,
     except Exception:  # noqa: BLE001
         traceback.print_exc()
         return heuristic()
+
+
+# --------------------------------------------------------------------------
+# Verificador automático de hallazgos: ejecuta el comando del paso y analiza
+# si la salida confirma o descarta la vulnerabilidad.
+# --------------------------------------------------------------------------
+
+_REPRO_UNSAFE_RE = re.compile(r"[|&;<>$()`\n\r]")
+
+
+def _safe_curl_argv(command: str) -> list[str] | None:
+    """Valida que el comando sea un curl simple y seguro para ejecutar.
+
+    Reglas:
+    - Solo se permite curl (ningún otro binario).
+    - No se permiten pipes, redirecciones, fondo, sustitución de shell, etc.
+    - Devuelve la lista argv lista para create_subprocess_exec, o None si no es seguro.
+    """
+    if not command or not command.strip().startswith("curl"):
+        return None
+    if _REPRO_UNSAFE_RE.search(command):
+        return None
+    try:
+        argv = shlex.split(command)
+    except ValueError:
+        return None
+    if not argv or argv[0] != "curl":
+        return None
+    return argv
+
+
+async def _run_curl(argv: list[str], timeout: float = 30.0) -> dict:
+    """Ejecuta un comando curl de forma segura y devuelve su salida."""
+    from .runner import run as _run
+
+    output_parts = []
+
+    def on_output(chunk: str):
+        output_parts.append(chunk)
+
+    try:
+        result = await _run(argv, cwd="/tmp", timeout=timeout, on_output=on_output)
+        return {
+            "output": "".join(output_parts) or result.get("output", ""),
+            "exit_code": result.get("exit_code", -1),
+            "timed_out": result.get("timed_out", False),
+        }
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        return {"output": f"Error ejecutando comando: {e}", "exit_code": -1, "timed_out": False}
+
+
+async def verify_reproduction_step(finding: dict, project: dict | None,
+                                   step_index: int, command: str | None = None,
+                                   output: str | None = None) -> dict:
+    """Verifica automáticamente un paso de reproducción.
+
+    Si se pasa `output`, la analiza sin ejecutar nada (como analyze_reproduction_output).
+    Si se pasa `command` (y no output), ejecuta el comando curl de forma segura y analiza
+    la salida resultante. Devuelve el mismo esquema que analyze_reproduction_output.
+    """
+    reproduction = finding.get("reproduction") or []
+    step = reproduction[int(step_index)] if (isinstance(step_index, int)
+                                             and 0 <= step_index < len(reproduction)) else {}
+    step = dict(step)
+    if command:
+        step["command"] = command
+
+    expected = (step or {}).get("expected", "") or ""
+    step_command = (step or {}).get("command", "") or ""
+    title = (step or {}).get("title", "") or ""
+
+    # Si el usuario ya pegó una salida, solo la analizamos.
+    if output is not None:
+        return await analyze_reproduction_output(finding, project, step, output)
+
+    # Si no hay comando, no podemos verificar automáticamente.
+    if not step_command:
+        return {
+            "verdict": "inconcluso",
+            "explicacion": "No hay comando definido para este paso y no se pegó ninguna salida.",
+            "confirma_vulnerabilidad": False,
+            "por_que": "Falta el comando a ejecutar.",
+            "siguiente_paso": "Añade el comando exacto al paso o pega la salida manualmente.",
+            "consejos": "Edita el paso de reproducción y rellena el campo 'Comando exacto'.",
+            "capturas_sugeridas": [],
+        }
+
+    # Validar seguridad del comando.
+    argv = _safe_curl_argv(step_command)
+    if argv is None:
+        return {
+            "verdict": "inconcluso",
+            "explicacion": "El comando no se puede ejecutar automáticamente (solo se permiten "
+                           "comandos curl simples sin pipes, redirecciones ni sustitución de shell).",
+            "confirma_vulnerabilidad": False,
+            "por_que": "Comando no ejecutable de forma automática segura.",
+            "siguiente_paso": "Ejecuta el comando manualmente y pega la salida en 'Analizar salida'.",
+            "consejos": "Usa solo curl con cabeceras y URL. Evita pipes, redirecciones y variables de shell.",
+            "capturas_sugeridas": [],
+        }
+
+    # Validar que la URL esté dentro del scope.
+    url_match = re.search(r"https?://[^\s'\"<>]+", step_command)
+    target_url = url_match.group(0) if url_match else ""
+    if target_url and project:
+        try:
+            verdict_scope = scope.check_target(target_url,
+                                               project.get("in_scope") or [],
+                                               project.get("out_scope") or [])
+            if not verdict_scope.get("allowed"):
+                return {
+                    "verdict": "descarta",
+                    "explicacion": "El objetivo del comando está fuera del scope autorizado.",
+                    "confirma_vulnerabilidad": False,
+                    "por_que": f"El objetivo {target_url} no está dentro del scope del programa.",
+                    "siguiente_paso": "Revisa el scope del proyecto o usa un objetivo in-scope.",
+                    "consejos": "Solo se pueden ejecutar comandos contra objetivos in-scope.",
+                    "capturas_sugeridas": [],
+                }
+        except Exception:  # noqa: BLE001
+            pass
+
+    # Ejecutar el comando.
+    result = await _run_curl(argv)
+    exec_output = result.get("output", "")
+    exit_code = result.get("exit_code", -1)
+    timed_out = result.get("timed_out", False)
+
+    # Si el comando falló o no produjo salida, decirlo claramente.
+    if timed_out:
+        return {
+            "verdict": "inconcluso",
+            "explicacion": "El comando tardó demasiado y se canceló (timeout).",
+            "confirma_vulnerabilidad": False,
+            "por_que": "El servidor objetivo no respondió a tiempo.",
+            "siguiente_paso": "Revisa que el objetivo esté accesible y vuelve a intentar.",
+            "consejos": "Prueba con un timeout más largo o verifica la conectividad.",
+            "capturas_sugeridas": [],
+            "comando_ejecutado": step_command,
+            "salida_cruda": "",
+            "exit_code": exit_code,
+            "timed_out": True,
+        }
+
+    if exit_code != 0 or not exec_output.strip():
+        return {
+            "verdict": "descarta",
+            "explicacion": ("El comando se ejecutó pero no devolvió respuesta útil "
+                            f"(código de salida {exit_code})."),
+            "confirma_vulnerabilidad": False,
+            "por_que": ("El servidor objetivo podría no estar accesible, "
+                        "la URL podría estar mal o las cabeceras podrían ser incorrectas."),
+            "siguiente_paso": "Ejecuta el comando manualmente en tu terminal para ver el error completo.",
+            "consejos": "Comprueba que la URL es correcta y que tienes conexión a internet.",
+            "capturas_sugeridas": [],
+            "comando_ejecutado": step_command,
+            "salida_cruda": exec_output[:2000] if exec_output else "",
+            "exit_code": exit_code,
+            "timed_out": False,
+        }
+
+    # Analizar la salida ejecutada.
+    analysis = await analyze_reproduction_output(finding, project, step, exec_output)
+    analysis["comando_ejecutado"] = step_command
+    analysis["salida_cruda"] = exec_output[:2000]
+    analysis["salida_truncada"] = len(exec_output) > 2000
+    analysis["exit_code"] = exit_code
+    analysis["timed_out"] = False
+    return analysis
+
+
+# --------------------------------------------------------------------------
+# Cliente opcional para Burp Suite MCP (si el servidor MCP de Burp está disponible)
+# --------------------------------------------------------------------------
+
+BURP_MCP_DEFAULT_URL = "http://127.0.0.1:1337"  # Puerto común del Burp MCP server
+
+
+async def burp_mcp_available() -> bool:
+    """Comprueba si hay un servidor MCP de Burp Suite disponible en localhost."""
+    import urllib.request
+    try:
+        req = urllib.request.Request(BURP_MCP_DEFAULT_URL + "/mcp",
+                                     method="POST",
+                                     data=json.dumps({"jsonrpc": "2.0", "method": "initialize",
+                                                      "params": {}}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=3) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+async def burp_mcp_send_history() -> list[dict] | None:
+    """Intenta obtener el historial de peticiones de Burp Suite vía MCP.
+
+    Devuelve una lista de peticiones o None si no hay servidor MCP disponible.
+    """
+    import urllib.request
+    payload = {"jsonrpc": "2.0", "method": "burp.getHttpHistory", "params": {}}
+    try:
+        req = urllib.request.Request(BURP_MCP_DEFAULT_URL + "/mcp",
+                                     method="POST",
+                                     data=json.dumps(payload).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            data = json.loads(r.read().decode())
+            return data.get("result", [])
+    except Exception:
+        return None
