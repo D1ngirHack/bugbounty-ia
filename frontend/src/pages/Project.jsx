@@ -10,6 +10,7 @@ import MethodologyTab from '../components/MethodologyTab'
 import SessionConfig from '../components/SessionConfig'
 import PayloadsTab from '../components/PayloadsTab'
 import CodeTab from '../components/CodeTab'
+import CoverageTab from '../components/CoverageTab'
 
 const TABS = [
   ['scope', '🎯 Scope'],
@@ -18,6 +19,7 @@ const TABS = [
   ['findings', '🐞 Vulnerabilidades'],
   ['code', '🧑‍💻 Código'],
   ['payloads', '🧪 Payloads'],
+  ['coverage', '📊 Cobertura'],
   ['reports', '📄 Reportes PDF'],
 ]
 
@@ -277,6 +279,7 @@ export default function Project() {
       {tab === 'findings' && <FindingsTab project={project} onChanged={load} showToast={showToast} tourFocus={tourFocus} tourFocusId={tourFocusId} onSectionDone={() => markDone('findings')} onFindingFocus={(id) => { setTab('findings'); setTourFocus('finding'); setTourFocusId(id) }} />}
       {tab === 'code' && <CodeTab project={project} onChanged={load} showToast={showToast} />}
       {tab === 'payloads' && <PayloadsTab tourFocus={tourFocus} />}
+      {tab === 'coverage' && <CoverageTab project={project} tourFocus={tourFocus} />}
       {tab === 'reports' && <ReportsTab project={project} showToast={showToast} tourFocus={tourFocus} onSectionDone={() => markDone('reports')} />}
     </div>
   )

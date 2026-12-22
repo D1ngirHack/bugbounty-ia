@@ -96,6 +96,8 @@ def hypothesis_to_finding(hid: str):
     row = db.insert("findings", {**finding, **dup, **advice, "project_id": hyp["project_id"],
                                  "source": "manual"})
     db.update("hypotheses", hid, {"status": "confirmed"})
+    db.log_exploration(hyp["project_id"], "hypothesis_to_finding", "confirmed",
+                       hyp.get("title", ""), finding_id=row["id"], hypothesis_id=hid)
     return db.row_out(row)
 
 

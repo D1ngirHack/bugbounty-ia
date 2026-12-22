@@ -14,4 +14,6 @@ def code_review(pid: str):
     result = code_analysis.analyze_project(project)
     if isinstance(result, dict) and result.get("error"):
         raise HTTPException(400, result["error"])
+    db.log_exploration(project["id"], "code_review", "done",
+                       f"{result.get('files_scanned', 0)} ficheros · {result.get('created', 0)} hallazgos")
     return result

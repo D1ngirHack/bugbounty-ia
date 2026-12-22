@@ -149,9 +149,39 @@ CREATE TABLE IF NOT EXISTS findings (
     program_type TEXT DEFAULT '',
     asset_scope TEXT DEFAULT '',
     owasp TEXT DEFAULT '',
+    last_retest_at TEXT DEFAULT '',
+    last_retest_verdict TEXT DEFAULT '',
+    retest_count INTEGER DEFAULT 0,
     created_at TEXT,
     updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS finding_evidence (
+    id TEXT PRIMARY KEY,
+    finding_id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    kind TEXT DEFAULT 'http_exchange',
+    title TEXT DEFAULT '',
+    method TEXT DEFAULT '',
+    url TEXT DEFAULT '',
+    status_code INTEGER,
+    request TEXT DEFAULT '',
+    response TEXT DEFAULT '',
+    output TEXT DEFAULT '',
+    source TEXT DEFAULT 'manual',
+    created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS finding_evidence_finding ON finding_evidence (finding_id, created_at);
+CREATE TABLE IF NOT EXISTS exploration_log (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    finding_id TEXT DEFAULT '',
+    hypothesis_id TEXT DEFAULT '',
+    action TEXT DEFAULT '',
+    status TEXT DEFAULT '',
+    detail TEXT DEFAULT '',
+    created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS exploration_log_project ON exploration_log (project_id, created_at);
 CREATE TABLE IF NOT EXISTS hypotheses (
     id TEXT PRIMARY KEY,
     project_id TEXT NOT NULL,
@@ -274,6 +304,9 @@ MIGRATIONS = {
         ("program_type", "TEXT DEFAULT ''"),
         ("asset_scope", "TEXT DEFAULT ''"),
         ("owasp", "TEXT DEFAULT ''"),
+        ("last_retest_at", "TEXT DEFAULT ''"),
+        ("last_retest_verdict", "TEXT DEFAULT ''"),
+        ("retest_count", "INTEGER DEFAULT 0"),
     ],
 }
 
@@ -531,3 +564,16 @@ def seal_existing() -> dict:
             except sqlite3.DatabaseError:
                 continue
     return {"database": database, "copies": copies}
+
+
+def log_exploration(project_id: str, action: str, status: str = "", detail: str = "",
+                    finding_id: str = "", hypothesis_id: str = ""):
+    """Registra un evento en la bitácora de exploración (auditoría/cobertura)."""
+    try:
+        return insert("exploration_log", {
+            "project_id": project_id, "finding_id": finding_id,
+            "hypothesis_id": hypothesis_id, "action": action,
+            "status": status, "detail": (detail or "")[:1000],
+        })
+    except Exception:  # noqa: BLE001
+        return None

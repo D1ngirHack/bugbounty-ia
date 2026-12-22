@@ -3,6 +3,7 @@ import { api, DUP_LABEL, FINDING_STATUSES, SEVERITIES } from '../api'
 import { Badge, BurpPrimer, CopyBtn, Empty, Markdown, Modal, SevBadge, Spinner } from './ui'
 import CvssCalc from './CvssCalc'
 import SuggestedPayloads from './SuggestedPayloads'
+import EvidenceCard from './EvidenceCard'
 
 const EMPTY = {
   title: '', severity: 'medium', cvss: '', cvss_vector: '', cwe: '', asset: '', vuln_type: '',
@@ -331,6 +332,7 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
   const [reproOutputs, setReproOutputs] = useState({})
   const [reproAnalysis, setReproAnalysis] = useState({})
   const [reproAnalyzing, setReproAnalyzing] = useState(null)
+  const [evidenceKey, setEvidenceKey] = useState(0)
 
   const analyzeStep = async (i) => {
     const s = (f.reproduction || [])[i]
@@ -362,9 +364,31 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
         command: s.command,
       })
       setReproAnalysis({ ...reproAnalysis, [i]: res })
+      if (res.evidence) setEvidenceKey((k) => k + 1)
       if (res.comando_ejecutado) {
         showToast(res.verdict === 'confirma' ? '✅ El comando confirmó el fallo' : 'Verificación completada')
       }
+    } catch (e) { showToast(e.message, true) }
+    setReproAnalyzing(null)
+  }
+
+  const retestStep = async (i) => {
+    const s = (f.reproduction || [])[i]
+    if (!s) return
+    setReproAnalyzing(i)
+    try {
+      const res = await api.post(`/api/findings/${f.id}/retest`, { step_index: i, command: s.command })
+      setReproAnalysis({ ...reproAnalysis, [i]: res.retest })
+      if (res.finding) {
+        setF((prev) => ({
+          ...prev,
+          last_retest_at: res.finding.last_retest_at,
+          last_retest_verdict: res.finding.last_retest_verdict,
+          retest_count: res.finding.retest_count,
+        }))
+      }
+      setEvidenceKey((k) => k + 1)
+      showToast('Retest guardado como evidencia ✓')
     } catch (e) { showToast(e.message, true) }
     setReproAnalyzing(null)
   }
@@ -472,6 +496,7 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
           <DupCard f={f} showToast={showToast}
             onUpdated={(updated) => { applyServer(updated); onSaved() }} />
           <SuggestedPayloads finding={f} />
+          <EvidenceCard finding={f} refreshKey={evidenceKey} showToast={showToast} />
           {f.guide && (
             <div className="card mt" style={{ background: 'var(--bg2)' }}>
               <h3>📖 Guía de reproducción</h3>
@@ -533,6 +558,12 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
                               <button className="btn sm" onClick={() => verifyStep(i)}
                                 disabled={reproAnalyzing === i}>
                                 {reproAnalyzing === i ? <><Spinner /> Verificando…</> : '⚡ Verificar automáticamente'}
+                              </button>
+                            )}
+                            {s.command && (
+                              <button className="btn sm ghost" onClick={() => retestStep(i)}
+                                disabled={reproAnalyzing === i}>
+                                🔁 Retest
                               </button>
                             )}
                             <button className="btn sm ghost" onClick={() => {

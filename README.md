@@ -152,6 +152,15 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   dentro o fuera de scope, el riesgo de duplicado, hallazgos informativos/de escáner y las reglas
   de exclusión del programa. El botón «🧠 Reevaluar con IA» refina la recomendación y las cifras
   (siempre acotadas a la tabla y sin prometer pagos). Los avisos son solo orientativos.
+- **Evidencias de tráfico y retest** (`/api/findings/{id}/evidence`, `/retest`): cada hallazgo
+  guarda una **bitácora de evidencias** (petición/respuesta HTTP, comando/salida o nota) que se
+  rellena automáticamente al usar `⚡ Verificar automáticamente` / `🔁 Retest` y también a mano.
+  El retest vuelve a ejecutar el paso, guarda nueva evidencia y actualiza `retest_count` y
+  `last_retest_verdict`.
+- **Cobertura y bitácora de exploración** (`GET /api/projects/{id}/coverage`): resumen por activo
+  (hallazgos, verificados, hipótesis confirmadas/descartadas, checklists) y registro de eventos
+  (creación de hallazgos, hipótesis convertidas, verificaciones, retests, evidencias, code-review).
+  Exportación a **JSON / Markdown / CSV** con `GET /api/projects/{id}/export?format=...`.
 - **Evidencia visual incrustada**: sube varias capturas por hallazgo (PNG/JPG/WEBP, máx. 10 MB y
   12 por hallazgo, validadas con Pillow), asígnales pie de foto y paso de reproducción, y el PDF
   las incrusta con pie de figura «Figura N · Paso X · pie». Se guardan en

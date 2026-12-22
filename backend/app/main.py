@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import agent, browser, db, runner
 from .routers import browser as browser_api
-from .routers import code, findings, methodology, projects, reports, resources, scans, settings_api
+from .routers import code, findings, insights, methodology, projects, reports, resources, scans, settings_api
 
 
 @asynccontextmanager
@@ -95,6 +95,7 @@ app.include_router(settings_api.router)
 app.include_router(reports.router)
 app.include_router(resources.router)
 app.include_router(code.router)
+app.include_router(insights.router)
 
 # In production (built frontend), serve the SPA from the same process.
 DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"

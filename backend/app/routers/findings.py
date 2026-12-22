@@ -46,6 +46,61 @@ class ScreenshotPatch(BaseModel):
     step: int | None = None
 
 
+class EvidenceIn(BaseModel):
+    kind: str = "http_exchange"  # http_exchange | command | note
+    title: str = ""
+    method: str = ""
+    url: str = ""
+    status_code: int | None = None
+    request: str = ""
+    response: str = ""
+    output: str = ""
+    source: str = "manual"
+
+
+def _save_evidence(fid: str, project_id: str, data: dict) -> dict:
+    row = db.insert("finding_evidence", {"finding_id": fid, "project_id": project_id, **data})
+    return db.row_out(row)
+
+
+def _evidence_from_analysis(finding: dict, result: dict, source: str = "verify"):
+    """Convierte el resultado de verify/retest en una evidencia de tráfico/comando."""
+    if not finding:
+        return None
+    out = (result.get("salida_cruda") or "").strip()
+    cmd = (result.get("comando_ejecutado") or "").strip()
+    if not cmd and not out:
+        return None
+    status_code = None
+    m = re.search(r"HTTP/\d(?:\.\d)?\s+(\d{3})", out)
+    if m:
+        status_code = int(m.group(1))
+    url = ""
+    mu = re.search(r"https?://[^\s'\"]+", cmd)
+    if mu:
+        url = mu.group(0)
+    method = ""
+    mm = re.search(r"curl\s+.*?-X\s+([A-Z]+)", cmd)
+    method = mm.group(1) if mm else ("GET" if "curl" in cmd else "")
+    is_http = bool(re.search(r"HTTP/\d", out)) or ("curl" in cmd and status_code is not None)
+    kind = "http_exchange" if is_http else "command"
+    rec = {
+        "kind": kind,
+        "title": f"{result.get('verdict', 'resultado')} · {source}",
+        "method": method if kind == "http_exchange" else "",
+        "url": url if kind == "http_exchange" else "",
+        "status_code": status_code if kind == "http_exchange" else None,
+        "request": cmd,
+        "response": out[:12000] if kind == "http_exchange" else "",
+        "output": out[:12000] if kind == "command" else "",
+        "source": source,
+    }
+    try:
+        return _save_evidence(finding["id"], finding["project_id"], rec)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _apply_cvss(data: dict) -> dict:
     """If a CVSS v3.1 vector is given, validate it and derive score + canonical vector."""
     vector = (data.get("cvss_vector") or "").strip()
@@ -93,9 +148,11 @@ def create_finding(pid: str, body: FindingIn):
         raise HTTPException(400, "Estado inválido")
     dup = methodology.dup_heuristic({**data, "source": "manual"}, project)
     advice = methodology.submission_advice({**data, **dup}, project)
-    return db.row_out(db.insert("findings", {
+    row = db.insert("findings", {
         **data, **dup, **advice, "screenshots": [], "project_id": pid, "source": "manual",
-    }))
+    })
+    db.log_exploration(pid, "finding_created", "draft", data.get("title", ""), finding_id=row["id"])
+    return db.row_out(row)
 
 
 @router.get("/findings/{fid}")
@@ -186,7 +243,69 @@ async def verify_finding(fid: str, body: dict):
     command = body.get("command")
     output = body.get("output")
     result = await agent.verify_reproduction_step(finding, project, step_index, command, output)
+    evidence = _evidence_from_analysis(finding, result, source="verify")
+    if evidence:
+        db.log_exploration(finding["project_id"], "verify", result.get("verdict", ""),
+                           (result.get("explicacion") or "")[:300], finding_id=fid)
+    result["evidence"] = evidence
     return result
+
+
+@router.get("/findings/{fid}/evidence")
+def list_evidence(fid: str):
+    """Evidencias de tráfico/comando guardadas para un hallazgo (más recientes primero)."""
+    if not db.get("findings", fid):
+        raise HTTPException(404, "Hallazgo no encontrado")
+    rows = db.query("SELECT * FROM finding_evidence WHERE finding_id = ? ORDER BY created_at DESC, rowid DESC", (fid,))
+    return [db.row_out(r) for r in rows]
+
+
+@router.post("/findings/{fid}/evidence")
+def add_evidence(fid: str, body: EvidenceIn):
+    """Adjunta manualmente una evidencia (petición/respuesta HTTP, comando o nota)."""
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    finding = db.row_out(row)
+    data = body.model_dump()
+    data["kind"] = data["kind"] if data["kind"] in ("http_exchange", "command", "note") else "http_exchange"
+    saved = _save_evidence(fid, finding["project_id"], data)
+    db.log_exploration(finding["project_id"], "evidence_added", data["kind"],
+                       (data.get("title") or data.get("url") or "")[:300], finding_id=fid)
+    return saved
+
+
+@router.delete("/findings/{fid}/evidence/{eid}")
+def delete_evidence(fid: str, eid: str):
+    if not db.get("findings", fid):
+        raise HTTPException(404, "Hallazgo no encontrado")
+    row = db.get("finding_evidence", eid)
+    if not row or row["finding_id"] != fid:
+        raise HTTPException(404, "Evidencia no encontrada")
+    db.delete("finding_evidence", eid)
+    return {"ok": True}
+
+
+@router.post("/findings/{fid}/retest")
+async def retest_finding(fid: str, body: dict):
+    """Repite la verificación (retest) de un paso, guarda evidencia y actualiza el último veredicto."""
+    row = db.get("findings", fid)
+    if not row:
+        raise HTTPException(404, "Hallazgo no encontrado")
+    finding = db.row_out(row)
+    project = db.row_out(db.get("projects", finding["project_id"])) if finding.get("project_id") else None
+    result = await agent.verify_reproduction_step(
+        finding, project, body.get("step_index"), body.get("command"), body.get("output"))
+    evidence = _evidence_from_analysis(finding, result, source="retest")
+    count = int(finding.get("retest_count") or 0) + 1
+    verdict = result.get("verdict") or ""
+    updated = db.update("findings", fid, {
+        "last_retest_at": db.now(), "last_retest_verdict": verdict, "retest_count": count,
+    })
+    db.log_exploration(finding["project_id"], "retest", verdict,
+                       (result.get("explicacion") or "")[:300], finding_id=fid)
+    result["evidence"] = evidence
+    return {"retest": result, "evidence": evidence, "finding": db.row_out(updated)}
 
 
 @router.post("/findings/{fid}/analyze-output")
