@@ -1840,29 +1840,44 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
             "capturas_sugeridas": [],
         }
 
-    # Obtener configuración de sesión del proyecto (cookies y headers personalizados).
+    # Obtener configuración de sesión del proyecto (cuentas A y B).
     session_cookies = {}
     session_headers = {}
+    session_cookies_b = {}
+    session_headers_b = {}
     if project:
         try:
             sess = db.query_one(
-                "SELECT cookies, headers FROM project_sessions WHERE project_id = ?",
-                (project["id"],))
+                "SELECT * FROM project_sessions WHERE project_id = ?", (project["id"],))
             if sess:
+                cols = set(sess.keys())
                 import json as _json
-                session_cookies = _json.loads(sess["cookies"] or "{}")
-                session_headers = _json.loads(sess["headers"] or "{}")
+                session_cookies = _json.loads((sess["cookies"] if "cookies" in cols else "{}") or "{}")
+                session_headers = _json.loads((sess["headers"] if "headers" in cols else "{}") or "{}")
+                session_cookies_b = _json.loads((sess["cookies_b"] if "cookies_b" in cols else "{}") or "{}")
+                session_headers_b = _json.loads((sess["headers_b"] if "headers_b" in cols else "{}") or "{}")
         except Exception:  # noqa: BLE001
             pass
 
-    # Reemplazar placeholders simples (sin punto y coma) en el comando.
+    def _cookie_str(cookies: dict) -> str:
+        return "; ".join(f"{k}={v}" for k, v in (cookies or {}).items())
+
+    cookie_a = _cookie_str(session_cookies)
+    cookie_b = _cookie_str(session_cookies_b)
     expanded_command = step_command
-    if session_cookies:
-        expanded_command = expanded_command.replace("<COOKIE_DE_A>", "")
-        expanded_command = expanded_command.replace("<COOKIE_DE_B>", "")
-        expanded_command = expanded_command.replace("<COOKIES>", "")
+    if cookie_a:
+        for ph in ("<COOKIES_A>", "<COOKIE_DE_A>", "<COOKIES>"):
+            expanded_command = expanded_command.replace(ph, cookie_a)
+    if cookie_b:
+        for ph in ("<COOKIES_B>", "<COOKIE_DE_B>"):
+            expanded_command = expanded_command.replace(ph, cookie_b)
+    for ph in ("<COOKIES_A>", "<COOKIE_DE_A>", "<COOKIES_B>", "<COOKIE_DE_B>", "<COOKIES>"):
+        expanded_command = expanded_command.replace(ph, "")
     if session_headers:
         for k, v in session_headers.items():
+            expanded_command = expanded_command.replace(f"<{k.upper()}>", str(v))
+    if session_headers_b:
+        for k, v in session_headers_b.items():
             expanded_command = expanded_command.replace(f"<{k.upper()}>", str(v))
 
     is_curl = expanded_command.strip().startswith("curl")
@@ -1967,17 +1982,15 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
             "capturas_sugeridas": [],
         }
 
-    # Inyectar cookies y headers de sesión como argumentos -H adicionales.
+    # Inyectar cookies y headers de sesión como argumentos -H adicionales
+    # (salvo que el comando ya incluya su propia cabecera Cookie).
     extra_args = []
-    if session_cookies:
-        cookie_parts = []
-        for k, v in session_cookies.items():
-            cookie_parts.append(f"{k}={v}")
-        if cookie_parts:
-            extra_args += ["-H", f"Cookie: {'; '.join(cookie_parts)}"]
+    if cookie_a and "cookie" not in expanded_command.lower():
+        extra_args += ["-H", f"Cookie: {cookie_a}"]
     if session_headers:
         for k, v in session_headers.items():
-            extra_args += ["-H", f"{k}: {v}"]
+            if f"{k.lower()}:" not in expanded_command.lower():
+                extra_args += ["-H", f"{k}: {v}"]
 
     # Validar que la URL esté dentro del scope.
     url_match = re.search(r"https?://\S+", expanded_command)

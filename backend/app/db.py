@@ -238,6 +238,8 @@ CREATE TABLE IF NOT EXISTS project_sessions (
     name TEXT DEFAULT '',
     cookies TEXT DEFAULT '{}',
     headers TEXT DEFAULT '{}',
+    cookies_b TEXT DEFAULT '{}',
+    headers_b TEXT DEFAULT '{}',
     created_at TEXT,
     updated_at TEXT
 );
@@ -301,6 +303,7 @@ CREATE TABLE IF NOT EXISTS kv (
 # Columns added after v1.0 — migrated automatically on startup.
 MIGRATIONS = {
     "projects": [("rate_limit", "INTEGER DEFAULT 10"), ("require_approval", "INTEGER DEFAULT 0"), ("auto_pipeline", "INTEGER DEFAULT 1")],
+    "project_sessions": [("cookies_b", "TEXT DEFAULT '{}'"), ("headers_b", "TEXT DEFAULT '{}'")],
     "steps": [("reason", "TEXT DEFAULT ''"), ("needs", "TEXT DEFAULT '[]'")],
     "findings": [
         ("dup_score", "INTEGER"),

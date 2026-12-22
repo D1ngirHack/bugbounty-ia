@@ -170,6 +170,11 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   y la **revisión de código OWASP Top 10** de repositorios in-scope, y después el triaje. También
   bajo demanda: `POST /api/projects/{id}/auto-discover` y botón **🚀 Descubrimiento automático** en
   la pestaña Cobertura.
+- **Sesiones de las Cuentas A y B (IDOR/BFLA automático)**: en 🔐 Configurar sesión del proyecto
+  puedes guardar cookies y headers de **dos cuentas de prueba** (A atacante / B víctima). El
+  verificador sustituye `<COOKIE_DE_A>`/`<COOKIES_B>` en los comandos y el auto-probe cruza ambas
+  sesiones sobre la misma URL y sobre IDs±1: si A y B reciben los mismos datos sensibles del mismo
+  objeto, crea un hallazgo **IDOR/BOLA confirmado** (high) con las dos evidencias request/response.
 - **Auto-probe activo y seguro** (`backend/app/autoprobe.py`): tras el análisis JS, prueba
   automáticamente la superficie descubierta con GET de bajo impacto (valida scope y aplica rate
   limit): source maps y configs sensibles expuestos (`.env`, firebase-applet-config, swagger…),

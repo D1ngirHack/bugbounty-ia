@@ -57,14 +57,18 @@ def _headers_from_identity(project: dict) -> dict:
         return {"User-Agent": "BugBountyAI/1.3", "Accept": "application/json, text/plain, */*"}
 
 
-def _session_headers(project: dict) -> dict:
+def _session_headers(project: dict, account: str = "a") -> dict:
+    """Cabeceras (Cookie + custom) de la cuenta A ('a') o B ('b') del proyecto."""
     try:
-        sess = db.query_one("SELECT cookies, headers FROM project_sessions WHERE project_id = ?",
+        sess = db.query_one("SELECT * FROM project_sessions WHERE project_id = ?",
                             (project["id"],))
         if not sess:
             return {}
-        cookies = json.loads(sess["cookies"] or "{}")
-        headers = json.loads(sess["headers"] or "{}")
+        cols = set(sess.keys())
+        ck = "cookies_b" if account == "b" else "cookies"
+        hk = "headers_b" if account == "b" else "headers"
+        cookies = json.loads((sess[ck] if ck in cols else "{}") or "{}")
+        headers = json.loads((sess[hk] if hk in cols else "{}") or "{}")
         out = {}
         if cookies:
             out["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookies.items())
@@ -399,74 +403,153 @@ def _probe_endpoints(project: dict, js_result: dict | None) -> list[dict]:
     return created
 
 
-def _probe_idor(project: dict) -> list[dict]:
-    """Prueba ID±1 en URLs con ID numérico usando las cookies de sesión del proyecto."""
-    created = []
-    session = _session_headers(project)
-    if not session:
-        return created
-    headers = _headers_from_identity(project)
-    candidates = set()
+def _hash(resp: dict) -> str:
+    return hashlib.sha256((resp.get("body") or "").encode()).hexdigest()
+
+
+def _idor_ok(resp: dict | None) -> bool:
+    return bool(resp and resp.get("status") == 200 and _is_json(resp)
+                and _sensitive_hits(resp.get("body", "")))
+
+
+def _idor_candidates(project: dict) -> list[str]:
+    """URLs con ID numérico (assets de hallazgos/hipótesis y comandos de reproducción)."""
+    urls = set()
     for table in ("findings", "hypotheses"):
         for r in db.query(f"SELECT asset FROM {table} WHERE project_id = ?", (project["id"],)):
-            asset = str(r["asset"] or "")
-            if re.search(r"https?://\S*/\d+(?:[/?#]|$)", asset):
-                candidates.add(asset.split()[0])
-    for url in list(candidates)[:8]:
-        if not _allowed(url, project) or any(c in url for c in "<>{}"):
+            m = re.search(r"https?://[^\s'\"<>]+", str(r["asset"] or ""))
+            if m and re.search(r"/\d+(?=[/?#]|$)", m.group(0)):
+                urls.add(m.group(0))
+    for r in db.query("SELECT reproduction FROM findings WHERE project_id = ?", (project["id"],)):
+        try:
+            for st in json.loads(r["reproduction"] or "[]"):
+                for m in re.finditer(r"https?://[^\s'\"<>]+", str((st or {}).get("command") or "")):
+                    u = m.group(0).rstrip("'\"")
+                    if re.search(r"/\d+(?=[/?#]|$)", u):
+                        urls.add(u)
+        except Exception:  # noqa: BLE001
             continue
+    return [u for u in urls if _allowed(u, project) and not any(c in u for c in "<>{}")][:12]
+
+
+def _probe_idor(project: dict) -> list[dict]:
+    """IDOR/BFLA con sesiones A/B del proyecto.
+
+    - Cruza Cuenta A y Cuenta B sobre la misma URL y sobre IDs±1:
+      si ambas cuentas reciben 200 con datos sensibles e idénticos, ambas leen el
+      mismo objeto (una de las dos no debería) => IDOR confirmado cruzado.
+    - Si solo hay una sesión (A), prueba ID±1 comparando respuestas (posible IDOR).
+    """
+    created = []
+    sess_a = _session_headers(project, "a")
+    sess_b = _session_headers(project, "b")
+    if not sess_a and not sess_b:
+        return created
+    headers = _headers_from_identity(project)
+    rate = project.get("rate_limit") or 10
+
+    for url in _idor_candidates(project):
         m = re.search(r"/(\d+)(?=[/?#]|$)", url)
         if not m:
             continue
         num = int(m.group(1))
-        base_alt = url[:m.start(1)]
-        tail = url[m.end(1):]
-        try:
-            _throttle(urlsplit(url).hostname or "default", project.get("rate_limit") or 10)
-            base_resp = _fetch(url, {**headers, **session})
-            if base_resp.get("status") != 200 or not _is_json(base_resp):
-                continue
-            if not _sensitive_hits(base_resp.get("body", "")):
-                continue
-            alt_url = f"{base_alt}{num + 1}{tail}"
-            if not _allowed(alt_url, project):
-                continue
-            _throttle(urlsplit(alt_url).hostname or "default", project.get("rate_limit") or 10)
-            alt_resp = _fetch(alt_url, {**headers, **session})
-            if alt_resp.get("status") != 200 or not _is_json(alt_resp):
-                continue
-            if hashlib.sha256(base_resp.get("body", "").encode()).hexdigest() == \
-                    hashlib.sha256(alt_resp.get("body", "").encode()).hexdigest():
-                continue
-            if not _sensitive_hits(alt_resp.get("body", "")):
-                continue
+        host = urlsplit(url).hostname or "default"
+        base_a = base_b = None
+        if sess_a:
+            _throttle(host, rate)
+            base_a = _fetch(url, {**headers, **sess_a})
+        if sess_b:
+            _throttle(host, rate)
+            base_b = _fetch(url, {**headers, **sess_b})
+        # 1) Ambas cuentas leen EL MISMO objeto en la misma URL
+        if _idor_ok(base_a) and _idor_ok(base_b) and _hash(base_a) == _hash(base_b):
+            hits = _sensitive_hits(base_a.get("body", ""))
             f = _create_finding(project, {
-                "title": f"Posible IDOR/BOLA: acceso a objeto con ID {num + 1} usando sesión propia",
+                "title": f"IDOR/BOLA confirmado: Cuentas A y B leen el mismo objeto (ID {num})",
                 "severity": "high",
                 "asset": url,
                 "vuln_type": "IDOR / Broken Object Level Authorization (OWASP A01:2021)",
-                "description": "Con las cookies de sesión configuradas en el proyecto se obtuvo un "
-                               "objeto propio y, cambiando el ID por el siguiente, otra respuesta 200 "
-                               "con datos diferentes y campos sensibles. Verifica que el segundo objeto "
-                               "no pertenece a tu cuenta.",
-                "impact": "Posible acceso no autorizado a datos de otro usuario.",
-                "remediation": "Comprueba la propiedad del objeto/tenant en el servidor antes de devolverlo.",
-                "evidence": f"ID {num}: {(base_resp.get('body') or '')[:400]}\n\nID {num+1}: "
-                            f"{(alt_resp.get('body') or '')[:400]}",
+                "description": "Las Cuentas A y B (sesiones distintas configuradas en el proyecto) "
+                               "reciben exactamente la misma respuesta 200 con datos sensibles al pedir "
+                               "el mismo objeto. Al menos una de las dos no debería poder leerlo: IDOR/BOLA.",
+                "impact": "Acceso no autorizado a datos de otra cuenta (posible fuga de PII).",
+                "remediation": "Comprueba en servidor la propiedad/tenant del objeto antes de devolverlo.",
+                "evidence": (base_a.get("body") or "")[:1500],
                 "reproduction": [{
-                    "title": "Cambiar el ID y comparar respuestas",
-                    "detail": "Pide tu objeto y luego el ID+1 con tu sesión; compara los datos.",
-                    "command": f"curl -s '{alt_url}' -H 'Cookie: <COOKIE_DE_A>'",
-                    "expected": "HTTP 200 con datos del otro objeto (distintos a los tuyos).",
-                    "screenshot": "Captura de ambas respuestas mostrando los datos ajenos (tapa PII).",
+                    "title": "Comparar respuestas con Cuenta A y Cuenta B",
+                    "detail": "Pide el objeto con la sesión de A y con la de B; si ambas devuelven lo mismo, hay IDOR.",
+                    "command": f"curl -s '{url}' -H 'Cookie: <COOKIE_DE_A>'",
+                    "expected": "HTTP 200 con los mismos datos sensibles usando la sesión de la otra cuenta.",
+                    "screenshot": "Captura de ambas respuestas (A y B) con el mismo objeto (tapa PII).",
                 }],
-            }, [_evidence_http(base_resp, title=f"Objeto propio ID {num}"),
-                _evidence_http(alt_resp, title=f"Objeto ID {num + 1} con sesión")])
+            }, [_evidence_http(base_a, title=f"Cuenta A lee ID {num}"),
+                _evidence_http(base_b, title=f"Cuenta B lee ID {num}")])
             if f:
                 created.append(f)
-                break
-        except Exception:  # noqa: BLE001
-            continue
+                continue
+        # 2) Probar IDs vecinos con A y B
+        for alt in (num + 1, num - 1):
+            if alt <= 0:
+                continue
+            alt_url = f"{url[:m.start(1)]}{alt}{url[m.end(1):]}"
+            if not _allowed(alt_url, project):
+                continue
+            alt_a = alt_b = None
+            if sess_a:
+                _throttle(host, rate)
+                alt_a = _fetch(alt_url, {**headers, **sess_a})
+            if sess_b:
+                _throttle(host, rate)
+                alt_b = _fetch(alt_url, {**headers, **sess_b})
+            # 2a) IDOR confirmado cruzado: A y B leen el mismo objeto vecino
+            if _idor_ok(alt_a) and _idor_ok(alt_b) and _hash(alt_a) == _hash(alt_b):
+                f = _create_finding(project, {
+                    "title": f"IDOR/BOLA confirmado entre Cuenta A y Cuenta B (ID {alt})",
+                    "severity": "high",
+                    "asset": alt_url,
+                    "vuln_type": "IDOR / Broken Object Level Authorization (OWASP A01:2021)",
+                    "description": f"Al cambiar el ID por {alt}, las Cuentas A y B reciben la misma "
+                                   "respuesta 200 con datos sensibles: ambas pueden leer el mismo objeto "
+                                   "ajeno. IDOR/BOLA confirmado.",
+                    "impact": "Acceso no autorizado a datos de otra cuenta (posible fuga de PII).",
+                    "remediation": "Comprueba la propiedad/tenant en el servidor para cada objeto.",
+                    "evidence": f"ID {alt} con A: {(alt_a.get('body') or '')[:400]}\n\nID {alt} con B: {(alt_b.get('body') or '')[:400]}",
+                    "reproduction": [{
+                        "title": "Pedir el ID vecino con ambas cuentas",
+                        "detail": "Pide el objeto con la sesión de A y con la de B; si coinciden, es IDOR.",
+                        "command": f"curl -s '{alt_url}' -H 'Cookie: <COOKIE_DE_A>'",
+                        "expected": f"HTTP 200 con los mismos datos sensibles para A y B en el ID {alt}.",
+                        "screenshot": "Captura de ambas respuestas con el objeto ajeno (tapa PII).",
+                    }],
+                }, [_evidence_http(alt_a, title=f"Cuenta A lee ID {alt}"),
+                    _evidence_http(alt_b, title=f"Cuenta B lee ID {alt}")])
+                if f:
+                    created.append(f)
+                    break
+            # 2b) Fallback con una sola cuenta: A lee un objeto distinto al suyo
+            if not sess_b and sess_a and _idor_ok(base_a) and _idor_ok(alt_a) and _hash(alt_a) != _hash(base_a):
+                f = _create_finding(project, {
+                    "title": f"Posible IDOR/BOLA: A accede a objeto con ID {alt} usando sesión propia",
+                    "severity": "high",
+                    "asset": alt_url,
+                    "vuln_type": "IDOR / Broken Object Level Authorization (OWASP A01:2021)",
+                    "description": "Con la sesión configurada se obtuvo otro objeto 200 con datos "
+                                   "sensibles y diferentes al propio al cambiar el ID. Verifica que no es tuyo.",
+                    "impact": "Posible acceso no autorizado a datos de otro usuario.",
+                    "remediation": "Comprueba la propiedad del objeto en el servidor.",
+                    "evidence": f"ID {num}: {(base_a.get('body') or '')[:400]}\n\nID {alt}: {(alt_a.get('body') or '')[:400]}",
+                    "reproduction": [{
+                        "title": "Cambiar el ID con tu sesión",
+                        "detail": "Pide el ID propio y luego el vecino; compara los datos.",
+                        "command": f"curl -s '{alt_url}' -H 'Cookie: <COOKIE_DE_A>'",
+                        "expected": "HTTP 200 con datos distintos a los de tu cuenta.",
+                        "screenshot": "Captura de ambas respuestas (tapa PII de terceros).",
+                    }],
+                }, [_evidence_http(base_a, title=f"Objeto propio ID {num}"),
+                    _evidence_http(alt_a, title=f"Objeto ID {alt} con sesión A")])
+                if f:
+                    created.append(f)
+                    break
     return created
 
 

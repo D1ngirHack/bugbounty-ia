@@ -88,11 +88,8 @@ def run_auto(project: dict, scan_id: str = "", scan_outputs: str = "",
         traceback.print_exc()
         out["code"] = {"ok": False, "error": str(e)[:200]}
     try:
-        if isinstance(out.get("js"), dict) and not out["js"].get("skipped"):
-            out["autoprobe"] = autoprobe.run_autoprobe(project, out["js"])
-        else:
-            out["autoprobe"] = {"ok": True, "skipped": True, "findings_created": 0,
-                                "checks": {}, "findings": []}
+        js_for_probe = out["js"] if isinstance(out.get("js"), dict) and not out["js"].get("skipped") else None
+        out["autoprobe"] = autoprobe.run_autoprobe(project, js_for_probe)
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
         out["autoprobe"] = {"ok": False, "error": str(e)[:200], "findings_created": 0}
