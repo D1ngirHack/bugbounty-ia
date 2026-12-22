@@ -249,8 +249,17 @@ def as_hypotheses(result: dict, project: dict) -> list[dict]:
     hyps = []
     eps = result.get("endpoints") or []
     if eps:
-        asset = next((e.get("value") for e in project.get("in_scope") or []
-                      if e.get("type") in ("url", "domain", "wildcard")), "")
+        raw = next((e.get("value") for e in project.get("in_scope") or []
+                    if e.get("type") in ("url", "domain", "wildcard")), "")
+        if raw.startswith("http://") or raw.startswith("https://"):
+            asset = raw
+            base = raw.rstrip("/")
+        elif raw:
+            asset = "https://" + raw.replace("*.", "")
+            base = asset.rstrip("/")
+        else:
+            asset = ""
+            base = ""
         hyps.append({
             "title": f"Endpoints descubiertos en JS ({len(eps)} rutas)",
             "asset": asset,
@@ -261,7 +270,9 @@ def as_hypotheses(result: dict, project: dict) -> list[dict]:
                          ". Pruébalas para buscar IDOR/BFLA, mass assignment y lógica de negocio.",
             "checklist": [
                 {"title": f"Probar {ep}", "detail": "Llámala con tu sesión y sin sesión; mira si exige auth y si valida propiedad/rol.",
-                 "command": f"curl -s -i 'https://HOST{ep}' -H 'Authorization: Bearer <TOKEN_DE_A>'", "done": False}
+                 "command": f"curl -s -i '{base}{ep}' -H 'Authorization: Bearer <TOKEN_DE_A>'"
+                            if base else f"curl -s -i '<URL_IN_SCOPE>{ep}' -H 'Authorization: Bearer <TOKEN_DE_A>'",
+                 "done": False}
                 for ep in eps[:8]
             ],
         })
