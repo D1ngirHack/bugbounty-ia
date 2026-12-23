@@ -2,8 +2,8 @@
 
 ## Repositorio
 - **GitHub**: https://github.com/D1ngirHack/bugbounty-ia.git (rama `main`)
-- **Último commit de código**: `62530e1`
-- **249 tests backend OK** (15 omitidos sin entorno de navegador; suite del proxy 15/15 en `.venv-navegador`) · frontend compila · servidor en `http://127.0.0.1:8000`
+- **Último commit de código**: `4776d20`
+- **271 tests backend OK** (15 omitidos sin entorno de navegador; suite del proxy 15/15 y e2e Playwright 7/7 en `.venv-navegador`) · frontend compila · servidor en `http://127.0.0.1:8000`
 
 ## Proyectos reales en la base de datos
 
@@ -55,6 +55,9 @@
   `password=`/`token=`…) redactados antes de guardar.
 - Bitácora de exploración + cobertura por activo
 - Gate de aprobación humana con auditoría
+- **Cifrado ampliado** (`BUGBOUNTY_KEY_FILE`): evidencias (`finding_evidence`, `findings.evidence`),
+  sesiones A/B (`project_sessions`), cookies (`browser_cookies`), ajustes y valores de `kv`
+  (claves de API, MCP, webhook); transparente al leer/escribir y cifra lo antiguo al arrancar
 
 ### Automatización de cuentas
 - **Auto-crear A y B** desde ajustes (`POST /api/projects/{id}/accounts/auto`)
@@ -65,38 +68,49 @@
 
 ### Integraciones
 - Burp Suite MCP (cliente + status/history)
-- Cliente MCP genérico (HTTP/SSE, JSON-RPC)
-- Notificaciones webhook (finding_created, approval_requested, scan_completed)
+- Cliente MCP genérico (HTTP/SSE, JSON-RPC) con UI en Ajustes (añadir/editar/borrar/probar)
+- Notificaciones webhook (finding_created, approval_requested, scan_completed) con UI en Ajustes
+- **Sandbox Docker o bubblewrap** (`sandbox_mode`: `auto`/`docker`/`bwrap`) con imagen
+  `bugbounty-ai-tools` (`backend/sandbox/Dockerfile`), contenedor efímero sin privilegios,
+  límites de CPU/memoria/PIDs, fallo cerrado si está activa y no hay sandbox; cubre herramientas,
+  `curl` y comandos de solo lectura del verificador. Estado/build desde Ajustes
+  (`/api/sandbox/status`, `/api/sandbox/build`).
 - Noise governor por host (rate limit + jitter + backoff 429/503)
-- Sandbox opcional con bubblewrap
 - Export JSON / Markdown / CSV
 - Reintento robusto de JSON del LLM
 
 ### Documentación
 - README.md muy completo
-- `docs/Guia-Uso-BugBounty-AI.pdf` (~50 páginas, profesional)
+- SECURITY.md (cifrado de ajustes/evidencias/sesiones, sandbox y tratamiento del tráfico capturado)
+- CHANGELOG.md con los cambios sin publicar
+- `docs/Guia-Uso-BugBounty-AI.pdf` (~60 páginas, profesional, incluye §9.5 grabador de tráfico,
+  §4.7 cifrado ampliado, §4.8 sandbox Docker/bwrap y §4.9 MCP)
 - `docs/Guia-Profesional-Para-Tontos.pdf` (~16 páginas, para principiantes)
-- SECURITY.md (cifrado opcional de ajustes)
 
-## Puntuación actual: 8,8 / 10
+### Tests
+- Backend: 271 tests (15 omitidos sin navegador) incluyendo `test_private_evidence.py` (cifrado)
+  y `test_sandbox.py` (selección docker/bwrap/auto, argv, limpieza, endpoints, fallo cerrado)
+- Proxy del navegador: 15/15
+- E2E Playwright (`frontend/tests/`): 7/7 — privacidad de Ajustes y flujos de proyecto/Ajustes
+  (verificación+evidencias, gate de aprobación, HAR, tráfico adjunto, MCP, webhook, sandbox)
 
-- Como **copiloto**: 9,2 — muy completo
-- Como **descubridor autónomo**: 7,4 — mejora constante pero no llega a ARTEX
+## Puntuación actual: 9,1 / 10
+
+- Como **copiloto**: 9,4 — muy completo
+- Como **descubridor autónomo**: 7,8 — mejora constante pero no llega a ARTEX
 
 ## Qué quedaría para otro día
 
 ### Prioridad alta
-1. **Cifrar evidencias/tokens** en SQLite (hoy van sin cifrar)
-2. **Sandbox Docker** con imagen de herramientas (hoy solo bwrap)
-3. **UI de Ajustes** para MCP servers y webhooks (hoy solo por API)
-4. **Tests e2e** (Playwright) para verificar, evidencia, gate, HAR, MCP
+_(Las 4 prioridades altas de la sesión anterior están completadas: cifrado de evidencias/tokens,
+sandbox Docker, UI de MCP/webhooks/sandbox y tests e2e Playwright.)_
 
 ### Prioridad media
-6. Lógica de negocio automática (pagos, cupones, race conditions → requieren POST)
-7. Cuentas A/B completas con verificación de email automática
-8. Conector ARTEX como servicio externo (REST/MCP, sin fusionar código — AGPL)
-9. Caché de LLM para reducir latencia de Ollama
-10. Notificaciones multicanal (Telegram, Slack, email)
+1. Lógica de negocio automática (pagos, cupones, race conditions → requieren POST)
+2. Cuentas A/B completas con verificación de email automática
+3. Conector ARTEX como servicio externo (REST/MCP, sin fusionar código — AGPL)
+4. Caché de LLM para reducir latencia de Ollama
+5. Notificaciones multicanal (Telegram, Slack, email)
 
 ### Ideas analizadas pero no integradas
 - **ARTEX** (https://github.com/BaaRai/ARTEX): plataforma Go+Postgres+Docker autónoma,

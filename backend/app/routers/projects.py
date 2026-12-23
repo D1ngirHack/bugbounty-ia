@@ -205,24 +205,20 @@ def set_project_session(pid: str, body: ProjectSessionIn):
     now_ts = db.now()
     existing = db.query_one(
         "SELECT id FROM project_sessions WHERE project_id = ?", (pid,))
-    cookies_json = json.dumps(body.cookies or {}, ensure_ascii=False)
-    headers_json = json.dumps(body.headers or {}, ensure_ascii=False)
-    cookies_b_json = json.dumps(body.cookies_b or {}, ensure_ascii=False)
-    headers_b_json = json.dumps(body.headers_b or {}, ensure_ascii=False)
+    data = {
+        "cookies": body.cookies or {},
+        "headers": body.headers or {},
+        "cookies_b": body.cookies_b or {},
+        "headers_b": body.headers_b or {},
+    }
     if existing:
-        db.execute(
-            "UPDATE project_sessions SET cookies = ?, headers = ?, cookies_b = ?, headers_b = ?, "
-            "updated_at = ? WHERE project_id = ?",
-            (cookies_json, headers_json, cookies_b_json, headers_b_json, now_ts, pid))
+        db.update("project_sessions", existing["id"], {**data, "updated_at": now_ts})
     else:
         db.insert("project_sessions", {
             "id": db.new_id(),
             "project_id": pid,
             "name": row.get("name", ""),
-            "cookies": cookies_json,
-            "headers": headers_json,
-            "cookies_b": cookies_b_json,
-            "headers_b": headers_b_json,
+            **data,
             "created_at": now_ts,
             "updated_at": now_ts,
         })

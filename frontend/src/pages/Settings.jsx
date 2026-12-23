@@ -289,6 +289,7 @@ ollama ps                     # ver modelos cargados en memoria`}</pre>
       </div>
 
       <BrowserInstall s={s} set={set} showToast={showToast} />
+      <SandboxCard s={s} set={set} showToast={showToast} />
 
       <div className="card mt">
         <h2>📋 Reglas del programa por plataforma</h2>
@@ -361,8 +362,321 @@ ollama ps                     # ver modelos cargados en memoria`}</pre>
         </table>
       </div>
 
+      <McpCard showToast={showToast} />
+      <NotifyCard showToast={showToast} />
+
       <div className="mt2">
         <button className="btn primary" onClick={save}>💾 Guardar ajustes</button>
+      </div>
+    </div>
+  )
+}
+
+
+function SandboxCard({ s, set, showToast }) {
+  const [status, setStatus] = React.useState(null)
+  const [error, setError] = React.useState('')
+  const [building, setBuilding] = React.useState(false)
+  const [buildOut, setBuildOut] = React.useState('')
+  const load = React.useCallback(() => {
+    setError('')
+    api.get('/api/sandbox/status')
+      .then(setStatus)
+      .catch((e) => setError(e.message))
+  }, [])
+  React.useEffect(() => { load() }, [load])
+
+  const build = async () => {
+    setBuilding(true)
+    setBuildOut('')
+    try {
+      const res = await api.post('/api/sandbox/build')
+      setBuildOut(res.output || '')
+      if (res.ok) showToast('Imagen Docker construida ✓')
+      else showToast('La construcción de la imagen falló', true)
+      load()
+    } catch (e) { showToast(e.message, true) }
+    setBuilding(false)
+  }
+
+  const docker = status?.docker
+  const bwrap = status?.bwrap
+  return (
+    <div className="card mt">
+      <div className="row spread wrap">
+        <h2>🧱 Sandbox de ejecución</h2>
+        <button className="btn sm" type="button" onClick={load}>🔄 Comprobar</button>
+      </div>
+      <div className="page-sub" style={{ marginTop: -4 }}>
+        Aísla cada herramienta lanzada por la IA. En modo Docker se ejecuta en un contenedor efímero
+        sin privilegios (raíz de solo lectura, solo la carpeta de la tarea montada en <code>/work</code>);
+        con bubblewrap se usa <code>bwrap</code> con la raíz de solo lectura.
+      </div>
+      <div className={`check${s.sandbox ? ' on' : ''}`} onClick={() => set({ sandbox: !s.sandbox })}>
+        <input type="checkbox" readOnly checked={Boolean(s.sandbox)} />
+        <div>
+          <div className="check-title">Ejecutar las herramientas dentro de la sandbox</div>
+          <div className="check-sub">
+            Si la sandbox elegida no está disponible, el paso queda en manual y no se ejecuta sin aislar.
+          </div>
+        </div>
+      </div>
+      <label htmlFor="sandbox-mode">Modo de sandbox</label>
+      <select id="sandbox-mode" value={s.sandbox_mode || 'auto'}
+        onChange={(e) => set({ sandbox_mode: e.target.value })}>
+        <option value="auto">Automático (Docker → bubblewrap)</option>
+        <option value="docker">Docker (obligatorio)</option>
+        <option value="bwrap">bubblewrap (bwrap)</option>
+      </select>
+      {error && <div className="alert err">No se pudo consultar la sandbox: {error}</div>}
+      {status && (
+        <div className="row wrap mt" style={{ gap: 8 }}>
+          <Badge kind={docker?.available ? 'ok' : 'warn'}>
+            🐳 Docker: {docker?.installed
+              ? (docker.daemon ? (docker.available ? 'listo' : 'daemon OK') : 'daemon no responde')
+              : 'no instalado'}
+          </Badge>
+          <Badge kind={docker?.image_present ? 'ok' : 'mut'}>
+            📦 Imagen {status.image || 'bugbounty-ai-tools'}: {docker?.image_present ? 'presente' : 'ausente'}
+          </Badge>
+          <Badge kind={bwrap?.installed ? 'ok' : 'mut'}>
+            🧊 bubblewrap: {bwrap?.installed ? bwrap.path : 'no instalado'}
+          </Badge>
+        </div>
+      )}
+      {status?.docker?.detail && (
+        <div className="small muted mt">{status.docker.detail}</div>
+      )}
+      <div className="row wrap mt" style={{ gap: 8 }}>
+        <button className="btn sm" type="button" onClick={build}
+          disabled={building || !docker?.installed}>
+          {building ? <><Spinner /> Construyendo imagen…</> : '🐳 Construir imagen de herramientas'}
+        </button>
+        <span className="small muted">
+          Equivalente a <code>docker build -t bugbounty-ai-tools backend/sandbox</code>.
+        </span>
+      </div>
+      {buildOut && <pre className="code" style={{ fontSize: 11, maxHeight: 220, overflow: 'auto' }}>{buildOut}</pre>}
+    </div>
+  )
+}
+
+
+function parseHeaders(text) {
+  const out = {}
+  for (const line of String(text || '').split(new RegExp('\\r?\\n'))) {
+    const idx = line.indexOf(':')
+    if (idx > 0) out[line.slice(0, idx).trim()] = line.slice(idx + 1).trim()
+  }
+  return out
+}
+
+function headersToText(headers) {
+  if (!headers) return ''
+  if (typeof headers === 'string') return headers
+  return Object.entries(headers).map(([k, v]) => `${k}: ${v}`).join('\n')
+}
+
+const EMPTY_MCP = { name: '', url: '', token: '', headers: '' }
+
+function McpCard({ showToast }) {
+  const [servers, setServers] = React.useState(null)
+  const [form, setForm] = React.useState(EMPTY_MCP)
+  const [editing, setEditing] = React.useState(false)
+  const [busy, setBusy] = React.useState(false)
+  const [probing, setProbing] = React.useState('')
+  const [toolResults, setToolResults] = React.useState({})
+
+  const load = React.useCallback(() => {
+    api.get('/api/mcp/servers').then((rows) => setServers(rows || [])).catch((e) => {
+      setServers([])
+      showToast(e.message, true)
+    })
+  }, [showToast])
+  React.useEffect(() => { load() }, [load])
+
+  const reset = () => { setForm(EMPTY_MCP); setEditing(false) }
+
+  const saveServer = async (e) => {
+    e?.preventDefault()
+    if (!form.name.trim() || !form.url.trim()) return showToast('Indica nombre y URL del servidor MCP', true)
+    setBusy(true)
+    try {
+      await api.post('/api/mcp/servers', {
+        name: form.name.trim(), url: form.url.trim(), token: form.token,
+        headers: parseHeaders(form.headers),
+      })
+      showToast('Servidor MCP guardado ✓')
+      reset()
+      load()
+    } catch (err) { showToast(err.message, true) }
+    setBusy(false)
+  }
+
+  const editServer = (server) => {
+    setEditing(true)
+    setForm({ name: server.name, url: server.url || '', token: '', headers: headersToText(server.headers) })
+  }
+
+  const removeServer = async (name) => {
+    setBusy(true)
+    try {
+      await api.del(`/api/mcp/servers/${encodeURIComponent(name)}`)
+      showToast('Servidor MCP eliminado ✓')
+      if (form.name === name) reset()
+      setToolResults((prev) => { const next = { ...prev }; delete next[name]; return next })
+      load()
+    } catch (err) { showToast(err.message, true) }
+    setBusy(false)
+  }
+
+  const probe = async (name) => {
+    setProbing(name)
+    try {
+      const res = await api.get(`/api/mcp/${encodeURIComponent(name)}/tools`)
+      setToolResults((prev) => ({ ...prev, [name]: res.tools || [] }))
+      showToast(`Herramientas de ${name} consultadas ✓`)
+    } catch (err) { showToast(err.message, true) }
+    setProbing('')
+  }
+
+  return (
+    <div className="card mt">
+      <h2>🧩 Servidores MCP</h2>
+      <div className="page-sub" style={{ marginTop: -4 }}>
+        Conecta servidores MCP por HTTP/SSE (JSON-RPC 2.0) para listar y llamar sus herramientas.
+        El token y las cabeceras se guardan con la configuración privada y nunca se muestran de vuelta.
+      </div>
+      <form onSubmit={saveServer}>
+        <div className="row wrap" style={{ gap: 12 }}>
+          <div className="grow">
+            <label htmlFor="mcp-name">Nombre del servidor MCP</label>
+            <input id="mcp-name" value={form.name} disabled={editing}
+              placeholder="p. ej. burp, browser, notas"
+              onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </div>
+          <div className="grow">
+            <label htmlFor="mcp-url">URL del servidor MCP</label>
+            <input id="mcp-url" className="mono" value={form.url}
+              placeholder="http://127.0.0.1:9000/mcp"
+              onChange={(e) => setForm({ ...form, url: e.target.value })} />
+          </div>
+        </div>
+        <label htmlFor="mcp-token">Token (opcional)</label>
+        <input id="mcp-token" type="password" autoComplete="new-password" value={form.token}
+          placeholder={editing ? 'dejar vacío para conservar el token guardado' : 'Bearer token'}
+          onChange={(e) => setForm({ ...form, token: e.target.value })} />
+        <label htmlFor="mcp-headers">Cabeceras (una por línea: <code>Nombre: valor</code>)</label>
+        <textarea id="mcp-headers" className="mono" rows={2} value={form.headers}
+          placeholder="X-API-Key: valor" onChange={(e) => setForm({ ...form, headers: e.target.value })} />
+        <div className="row wrap mt" style={{ gap: 8 }}>
+          <button className="btn sm primary" type="submit" disabled={busy}>
+            {busy ? <><Spinner /> Guardando…</> : editing ? '💾 Guardar cambios del servidor MCP' : '＋ Añadir servidor MCP'}
+          </button>
+          {editing && <button className="btn sm ghost" type="button" onClick={reset}>Cancelar edición</button>}
+        </div>
+      </form>
+
+      <div className="mt" style={{ marginTop: 14 }}>
+        {!servers ? <div><Spinner /> Cargando servidores MCP…</div> : servers.length === 0 ? (
+          <div className="small muted">Aún no hay servidores MCP configurados.</div>
+        ) : servers.map((server) => (
+          <div key={server.name} className="step" style={{ marginBottom: 8 }}>
+            <div className="step-body" style={{ borderTop: 'none' }}>
+              <div className="row spread wrap" style={{ alignItems: 'center', gap: 8 }}>
+                <span className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
+                  <strong>{server.name}</strong>
+                  <span className="small mono muted">{server.url}</span>
+                  <Badge kind={server.has_token ? 'ok' : 'mut'}>
+                    {server.has_token ? 'token configurado' : 'sin token'}
+                  </Badge>
+                </span>
+                <span className="row wrap" style={{ gap: 6 }}>
+                  <button className="btn sm" type="button" onClick={() => probe(server.name)}
+                    disabled={probing === server.name}>
+                    {probing === server.name ? <Spinner /> : '🔌 Probar herramientas'}
+                  </button>
+                  <button className="btn sm" type="button" onClick={() => editServer(server)}>✏️ Editar</button>
+                  <button className="btn sm ghost danger" type="button" onClick={() => removeServer(server.name)}
+                    disabled={busy}>Eliminar</button>
+                </span>
+              </div>
+              {toolResults[server.name] && (
+                <div className="small" style={{ marginTop: 6 }}>
+                  {toolResults[server.name].length === 0 ? 'El servidor no devolvió herramientas.' : (
+                    <>Herramientas ({toolResults[server.name].length}):{' '}
+                      {toolResults[server.name].map((t) => (
+                        <Badge key={t.name || t} kind="platform">{t.name || String(t)}</Badge>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+
+function NotifyCard({ showToast }) {
+  const [url, setUrl] = React.useState('')
+  const [configured, setConfigured] = React.useState(false)
+  const [loaded, setLoaded] = React.useState(false)
+  const [busy, setBusy] = React.useState(false)
+  const [testing, setTesting] = React.useState(false)
+
+  React.useEffect(() => {
+    api.get('/api/settings/notifications').then((res) => {
+      setUrl(res.webhook_url || '')
+      setConfigured(Boolean(res.configured))
+    }).catch((e) => showToast(e.message, true)).finally(() => setLoaded(true))
+  }, [showToast])
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      const res = await api.post('/api/settings/notifications', { webhook_url: url.trim() })
+      setUrl(res.webhook_url || '')
+      setConfigured(Boolean(res.configured))
+      showToast(res.configured ? 'Webhook guardado ✓' : 'Webhook desactivado')
+    } catch (e) { showToast(e.message, true) }
+    setBusy(false)
+  }
+
+  const test = async () => {
+    setTesting(true)
+    try {
+      await api.post('/api/notifications/test')
+      showToast('Notificación de prueba enviada ✓')
+    } catch (e) { showToast(e.message, true) }
+    setTesting(false)
+  }
+
+  if (!loaded) return <div className="card mt"><Spinner /> Cargando notificaciones…</div>
+  return (
+    <div className="card mt">
+      <div className="row spread wrap">
+        <h2>🔔 Notificaciones por webhook</h2>
+        <Badge kind={configured ? 'ok' : 'mut'}>{configured ? 'configurado' : 'sin configurar'}</Badge>
+      </div>
+      <div className="page-sub" style={{ marginTop: -4 }}>
+        Recibe un POST JSON cuando se crea un hallazgo, se pide una aprobación humana o termina un
+        escaneo. La URL se guarda cifrada con la configuración privada cuando hay clave.
+      </div>
+      <label htmlFor="webhook-url">URL del webhook</label>
+      <input id="webhook-url" className="mono" value={url}
+        placeholder="https://hooks.example.com/servicio"
+        onChange={(e) => setUrl(e.target.value)} />
+      <div className="row wrap mt" style={{ gap: 8 }}>
+        <button className="btn sm primary" type="button" onClick={save} disabled={busy}>
+          {busy ? <><Spinner /> Guardando…</> : '💾 Guardar webhook'}
+        </button>
+        <button className="btn sm" type="button" onClick={test} disabled={testing || !configured}>
+          {testing ? <><Spinner /> Enviando…</> : '📨 Enviar notificación de prueba'}
+        </button>
       </div>
     </div>
   )

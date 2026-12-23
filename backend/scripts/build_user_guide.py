@@ -979,15 +979,17 @@ ollama pull qwen2.5-coder:7b  # Qwen orientado a programación
         "`~/.local/bin` (ya está en el PATH de la app) o instálala con `go install` / `pipx`. "
         "Las plantillas de Nuclei se guardan en `~/.local/nuclei-templates` y las listas de "
         "Seclists en `~/.local/share/seclists/`. Tras instalar, recarga la página de Ajustes.", "body"))
-    s.append(H2("4.7 Privacidad: cifrar ajustes y contraseñas (opcional)"))
+    s.append(H2("4.7 Privacidad: cifrar ajustes, evidencias y sesiones (opcional)"))
     s.append(P(
-        "Por defecto, los ajustes (incluidas las claves de API) se guardan sin cifrar en "
-        "`backend/data/app.db` y en sus copias `app.db.copia-*`. Si quieres protegerlos, la app puede "
-        "cifrar todo el registro de ajustes con una clave **Fernet** guardada en un archivo aparte. La "
-        "variable de entorno `BUGBOUNTY_KEY_FILE` indica dónde está ese archivo. Con la misma clave se "
-        "cifran las **contraseñas de las cuentas de prueba** del navegador. Al arrancar con la clave, la "
-        "app cifra también lo que tenías guardado sin cifrar, en `app.db` y en sus copias, y reescribe "
-        "esos archivos para que no queden restos legibles.", "body"))
+        "Por defecto, los ajustes (incluidas las claves de API), las evidencias, las sesiones/cookies y "
+        "las contraseñas de cuentas de prueba se guardan sin cifrar en `backend/data/app.db` y en sus "
+        "copias `app.db.copia-*`. Si quieres protegerlos, la app puede cifrarlos con una clave **Fernet** "
+        "guardada en un archivo aparte. La variable de entorno `BUGBOUNTY_KEY_FILE` indica dónde está ese "
+        "archivo. Se cifran todos los ajustes (claves de API, servidores MCP y webhook), las contraseñas "
+        "de las cuentas de prueba, la bitácora de evidencias (`finding_evidence` y `findings.evidence`), "
+        "las sesiones A/B (`project_sessions`) y las cookies del navegador (`browser_cookies`). Al "
+        "arrancar con la clave, la app cifra también lo que tenías guardado sin cifrar, en `app.db` y en "
+        "sus copias, y reescribe esos archivos para que no queden restos legibles.", "body"))
     s.extend(bullets([
         "**Crea la clave una sola vez** y guárdala **fuera** del repositorio y de la carpeta de datos, "
         "con permisos solo para tu usuario. Si la pones dentro, o la pueden leer otros, la app la rechaza.",
@@ -1010,12 +1012,31 @@ ollama pull qwen2.5-coder:7b  # Qwen orientado a programación
         "PY"))
     s.append(callout(
         "Qué no cubre el cifrado",
-        "Los correos y nombres de las cuentas, las evidencias y el resto de la base de datos no se cifran. "
-        "Tampoco las **copias que saques tú** fuera de la carpeta de datos, ni los bloques antiguos que el "
-        "disco pueda conservar: si te preocupa, cambia las claves y contraseñas. Sin la clave original no se pueden "
-        "recuperar los ajustes cifrados: guarda una copia protegida. Un programa que pueda leer a la vez "
-        "la base de datos y la clave también puede descifrarlos.", "warn"))
-    s.append(H2("4.8 MCP de Burp Suite (opcional)"))
+        "Los correos y nombres de las cuentas, las hipótesis, los proyectos y el resto de la base de datos "
+        "no se cifran. Tampoco las **copias que saques tú** fuera de la carpeta de datos, ni los bloques "
+        "antiguos que el disco pueda conservar: si te preocupa, cambia las claves y contraseñas. Sin la "
+        "clave original no se pueden recuperar los datos cifrados: guarda una copia protegida. Un programa "
+        "que pueda leer a la vez la base de datos y la clave también puede descifrarlos.", "warn"))
+    s.append(H2("4.8 Sandbox de ejecución (Docker o bubblewrap)"))
+    s.append(P(
+        "En **Ajustes → 🧱 Sandbox de ejecución** puedes activar el aislamiento de las herramientas. "
+        "El selector **Modo de sandbox** admite `auto` (prefiere Docker y, si no está, usa bubblewrap), "
+        "`docker` (obligatorio) o `bwrap` (obligatorio). La tarjeta muestra si Docker y el demonio "
+        "funcionan, si existe la imagen `bugbounty-ai-tools` y si `bwrap` está instalado.", "body"))
+    s.extend(bullets([
+        "**Modo Docker:** cada herramienta, `curl` y los comandos de solo lectura del verificador se "
+        "ejecutan en un contenedor efímero sin privilegios (`--cap-drop ALL`, "
+        "`--security-opt no-new-privileges`), raíz de solo lectura, límites de CPU/memoria/PIDs y solo "
+        "la carpeta de trabajo de la tarea montada en `/work`. El contenedor se borra al terminar.",
+        "**Construir la imagen:** pulsa **🐳 Construir imagen de herramientas** (`POST /api/sandbox/build`), "
+        "o ejecuta `docker build -t bugbounty-ai-tools backend/sandbox`. Incluye herramientas de "
+        "reconocimiento, plantillas de Nuclei y Seclists.",
+        "**Modo bubblewrap:** usa `bwrap` con raíz de solo lectura y solo la carpeta de trabajo escribible.",
+        "**Si la sandbox está activada y no hay ninguna disponible**, la app no ejecuta nada: el paso "
+        "queda en manual o inconcluso con el motivo. Nunca se ejecuta sin aislar. También puedes activarla "
+        "con `BUGBOUNTY_SANDBOX=1`.",
+    ]))
+    s.append(H2("4.9 MCP de Burp Suite y servidores MCP (opcional)"))
     s.append(P(
         "BugBounty AI puede hablar con un servidor **MCP de Burp Suite** para leer si está disponible y "
         "traer el historial de peticiones de Burp. Es opcional: sin él, la app funciona igual.", "body"))
@@ -1037,6 +1058,13 @@ ollama pull qwen2.5-coder:7b  # Qwen orientado a programación
         "Si no tienes Burp MCP",
         "No pasa nada: `/api/burp-mcp/status` devolverá `{\"available\": false}` y el resto de la app "
         "(guías, verificador, payloads, reportes) funciona igual.", "tip"))
+    s.append(P(
+        "En **Ajustes → 🧩 Servidores MCP** también puedes añadir cualquier servidor MCP genérico "
+        "(HTTP/SSE, JSON-RPC) con nombre, URL, token y cabeceras extra (`Clave: valor` por línea). Desde "
+        "la misma tarjeta puedes editarlo, borrarlo y pulsar **🔌 Probar herramientas** para listar las "
+        "herramientas que expone. Los tokens y cabeceras no se muestran en la interfaz. En **Ajustes → "
+        "🔔 Notificaciones por webhook** guardas la URL del webhook y envías una notificación de prueba.",
+        "body"))
     s.append(PageBreak())
     return s
 

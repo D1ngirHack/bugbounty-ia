@@ -2,6 +2,27 @@
 
 ## Sin publicar
 
+- **Cifrado ampliado de datos sensibles** (`BUGBOUNTY_KEY_FILE`): además de los ajustes y las
+  contraseñas de cuentas de prueba, se cifran la bitácora de evidencias (`finding_evidence`),
+  `findings.evidence`, las sesiones A/B y cookies del navegador (`project_sessions`,
+  `browser_cookies`) y todos los valores de configuración (servidores MCP y webhook incluidos),
+  de forma transparente al guardar/consultar. Lo existente se cifra al arrancar, también en las
+  copias `app.db.copia-*`.
+- **Sandbox Docker y selector de modo** (`sandbox_mode`: `auto` | `docker` | `bwrap`): imagen
+  `bugbounty-ai-tools` (`backend/sandbox/Dockerfile`), ejecución en contenedor efímero sin
+  privilegios con límites de CPU/memoria/PIDs, raíz de solo lectura y solo la carpeta de trabajo
+  montada; `curl` y los comandos de solo lectura del verificador también pasan por la sandbox.
+  Si está activada y no hay Docker/bubblewrap disponibles, falla de forma cerrada (nunca ejecuta
+  sin aislar). Nuevos endpoints `GET /api/sandbox/status` y `POST /api/sandbox/build`.
+- **UI de Ajustes para integraciones**: gestión de servidores MCP (añadir/editar/borrar, cabeceras
+  y prueba de herramientas), webhook de notificaciones (guardar y enviar prueba) y tarjeta de
+  sandbox (estado de Docker/imagen/bwrap, toggle, modo y botón para construir la imagen).
+- **Tests e2e Playwright** de los flujos de proyecto y Ajustes (`frontend/tests/test_workflow_ui.py`):
+  verificación de pasos y evidencias, gate de aprobación humana, export/import HAR, adjuntar
+  tráfico a un hallazgo, MCP, webhook y sandbox, con API simulada.
+- El bloque de verificación/retest/análisis del hallazgo queda visible sin necesidad de pegar antes
+  una salida.
+
 - Grabador de tráfico del navegador autónomo (pestaña «🌐 Tráfico»): el proxy MITM guarda
   cabeceras, cuerpos de petición y respuesta, tiempos y errores de cada intercambio in-scope;
   visor con filtros, detalle con copia como cURL, exportación HAR 1.2 / JSON y botón para

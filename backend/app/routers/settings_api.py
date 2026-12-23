@@ -1,6 +1,8 @@
-from fastapi import APIRouter
+import asyncio
 
-from .. import llm, tools
+from fastapi import APIRouter, HTTPException
+
+from .. import llm, runner, tools
 
 router = APIRouter(prefix="/api", tags=["settings"])
 
@@ -32,6 +34,21 @@ async def ollama_models(base_url: str = ""):
 @router.get("/tools")
 def list_tools():
     return tools.availability()
+
+
+@router.get("/sandbox/status")
+def sandbox_status(force: bool = True):
+    """Estado de las sandboxes disponibles (Docker + imagen de herramientas, bubblewrap)."""
+    return runner.sandbox_status(force=force)
+
+
+@router.post("/sandbox/build")
+async def build_sandbox_image():
+    """Construye la imagen Docker de herramientas (backend/sandbox/Dockerfile)."""
+    try:
+        return await asyncio.to_thread(runner.build_docker_image)
+    except runner.SandboxUnavailable as e:
+        raise HTTPException(400, str(e))
 
 
 @router.get("/health")

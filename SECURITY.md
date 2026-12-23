@@ -63,17 +63,45 @@ puede ejecutar programas en tu equipo.
   (`password=`, `token=`…) enmascarados antes de escribir. Aun así puede haber datos privados de la
   web: trata la base de datos como confidencial. Las cookies de sesión capturadas para las cuentas
   A/B se guardan en `browser_cookies` y `project_sessions` para que el auto-probe pueda cruzar
-  accesos; no compartas esas tablas ni los HAR/JSON exportados.
+  accesos; no compartas esas tablas ni los HAR/JSON exportados. Con `BUGBOUNTY_KEY_FILE` esas
+  cookies y sesiones se cifran.
+- **Sandbox de ejecución** (`sandbox` y `sandbox_mode` en Ajustes, o `BUGBOUNTY_SANDBOX=1`):
+  - En modo **Docker** cada herramienta, `curl` y los comandos de solo lectura del verificador se
+    ejecutan en un contenedor efímero con la imagen `bugbounty-ai-tools` (`backend/sandbox/Dockerfile`),
+    sin privilegios (`--cap-drop ALL`, `--security-opt no-new-privileges`), con la raíz de solo
+    lectura, `--tmpfs /tmp`, límites de CPU/memoria/PIDs y solo la carpeta de trabajo de la tarea
+    montada en `/work`. El contenedor se elimina al terminar, al cancelar o al agotar el tiempo.
+  - En modo **bubblewrap** se ejecuta con `bwrap` (raíz de solo lectura, solo la carpeta de trabajo
+    escribible).
+  - El modo `auto` prefiere Docker (si el demonio funciona y la imagen existe) y cae a `bwrap`. Si
+    pides `docker` o `bwrap` explícitamente y no está disponible, **no hay alternativa**: el
+    comando no se ejecuta y el paso queda en manual/inconcluso con el motivo. Nunca se ejecuta sin
+    aislar cuando la sandbox está activada.
+  - La imagen incluye herramientas de reconocimiento y plantillas de Nuclei/Seclists. Constrúyela
+    desde **Ajustes → 🧱 Sandbox** (`POST /api/sandbox/build`) o con
+    `docker build -t bugbounty-ai-tools backend/sandbox`. Docker es un límite de aislamiento
+    adicional, no una garantía absoluta: mantén el demonio actualizado y no ejecutes la app como
+    root si puedes evitarlo.
 
 ## Cifrado opcional de ajustes
 
 La variable de entorno `BUGBOUNTY_KEY_FILE` indica la ruta de un archivo privado que contiene
-una clave [Fernet](https://cryptography.io/en/latest/fernet/). Al guardar los ajustes, se cifra
-el registro completo de configuración, incluidas las claves de API. Con la misma clave se cifran
-las contraseñas de las cuentas de prueba al guardarlas. Al arrancar con la clave, la aplicación cifra
-también lo que ya tenías guardado sin cifrar, en `app.db` y en sus copias `app.db.copia-*`, y
-reescribe esos archivos para que no queden restos legibles dentro de ellos. Los correos y nombres de
-las cuentas, las evidencias y el resto de la base de datos quedan fuera de este cifrado.
+una clave [Fernet](https://cryptography.io/en/latest/fernet/). Con esa clave se cifran:
+
+- Todos los **ajustes** guardados, incluidas las claves de API, los **servidores MCP** (URL, token y
+  cabeceras) y la **URL del webhook** de notificaciones.
+- Las **contraseñas de las cuentas de prueba**.
+- Las **evidencias**: la bitácora `finding_evidence` (URL, petición, respuesta y salida) y el campo
+  `findings.evidence`.
+- Las **sesiones y cookies** del navegador autónomo: `project_sessions` (cookies y cabeceras A/B) y
+  `browser_cookies.cookies`.
+
+El cifrado y descifrado es transparente al leer y escribir desde la aplicación; en el archivo SQLite
+solo queda el texto cifrado (`fernet:...`). Al arrancar con la clave, la aplicación cifra también lo
+que ya tenías guardado sin cifrar, en `app.db` y en sus copias `app.db.copia-*`, y reescribe esos
+archivos para que no queden restos legibles dentro de ellos. Los correos y nombres de las cuentas,
+las hipótesis, los metadatos de proyectos y el resto de la base de datos quedan fuera de este
+cifrado.
 
 1. Crea una clave nueva solo para la primera configuración. Guárdala fuera del repositorio y
    de la carpeta de datos. Conserva una copia protegida por separado. Sin la clave original
@@ -81,8 +109,8 @@ las cuentas, las evidencias y el resto de la base de datos quedan fuera de este 
 2. Indica la ruta absoluta mediante `BUGBOUNTY_KEY_FILE` cada vez que arranques la aplicación.
    En Linux y macOS el archivo debe tener permisos exclusivos del propietario. En Windows
    restringe el acceso al archivo desde las propiedades de seguridad.
-3. Arranca la aplicación con la variable definida: los ajustes, las contraseñas y las copias de la
-   carpeta de datos se cifran solos. Las copias que hayas sacado tú fuera de esa carpeta no se
+3. Arranca la aplicación con la variable definida: los ajustes, las contraseñas, las evidencias, las
+   sesiones/cookies y las copias de la carpeta de datos se cifran solos. Las copias que hayas sacado tú fuera de esa carpeta no se
    tocan, y el disco puede conservar bloques antiguos (sobre todo en SSD): si eso te preocupa,
    cambia también las claves de API y las contraseñas de prueba.
 4. Si aparece «Ajustes bloqueados», restaura el archivo de clave original y comprueba sus

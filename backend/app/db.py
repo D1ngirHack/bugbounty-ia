@@ -430,7 +430,8 @@ def execute(sql: str, params=()):
 def query(sql: str, params=()):
     with _lock:
         cur = _conn.execute(sql, params)
-        return [dict(r) for r in cur.fetchall()]
+        rows = [dict(r) for r in cur.fetchall()]
+    return _unseal_rows(sql, rows)
 
 
 def query_one(sql: str, params=()):
@@ -448,6 +449,7 @@ def insert(table: str, data: dict) -> dict:
     for k, v in list(data.items()):
         if isinstance(v, (list, dict)):
             data[k] = json.dumps(v, ensure_ascii=False)
+    _seal_fields(table, data)
     cols = ", ".join(data.keys())
     marks = ", ".join("?" for _ in data)
     execute(f"INSERT INTO {table} ({cols}) VALUES ({marks})", tuple(data.values()))
@@ -461,6 +463,7 @@ def update(table: str, row_id: str, data: dict):
     for k, v in list(data.items()):
         if isinstance(v, (list, dict)):
             data[k] = json.dumps(v, ensure_ascii=False)
+    _seal_fields(table, data)
     sets = ", ".join(f"{k} = ?" for k in data)
     execute(f"UPDATE {table} SET {sets} WHERE id = ?", (*data.values(), row_id))
     return get(table, row_id)
@@ -477,6 +480,16 @@ def delete(table: str, row_id: str):
 JSON_FIELDS = {"in_scope", "out_scope", "phases", "reproduction", "checklist", "items",
                "screenshots", "payout_table", "needs", "blocked", "external", "request",
                "request_headers", "response_headers"}
+
+# Sensitive columns encrypted transparently at rest when BUGBOUNTY_KEY_FILE is set.
+# db.insert/update seal them and db.get/query unseal them; accounts.password keeps its
+# explicit sealing in browser.py, and kv values are sealed by get_setting/set_setting.
+SEALED_FIELDS = {
+    "finding_evidence": ("url", "request", "response", "output"),
+    "findings": ("evidence",),
+    "project_sessions": ("cookies", "headers", "cookies_b", "headers_b"),
+    "browser_cookies": ("cookies",),
+}
 
 
 def row_out(row):
@@ -561,9 +574,7 @@ def get_setting(key: str, default=None):
 
 
 def set_setting(key: str, value):
-    stored = json.dumps(value, ensure_ascii=False)
-    if key == "settings":
-        stored = seal(stored)
+    stored = seal(json.dumps(value, ensure_ascii=False))
     execute(
         "INSERT INTO kv (key, value) VALUES (?, ?) "
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -571,21 +582,50 @@ def set_setting(key: str, value):
     )
 
 
+def _table_columns(conn, table: str) -> set:
+    try:
+        return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+    except sqlite3.DatabaseError:
+        return set()
+
+
 def _seal_file(conn) -> int:
-    """Encrypt the plain settings and test-account passwords of one database. Returns how many."""
+    """Encrypt the plain secrets of one database (settings, accounts, evidence, sessions...).
+
+    Returns how many records changed. Missing tables/columns in old backups are skipped.
+    """
     changed = 0
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     if "kv" in tables:
-        row = conn.execute("SELECT value FROM kv WHERE key = 'settings'").fetchone()
-        if row and row[0] and not row[0].startswith(_ENCRYPTED):
-            conn.execute("UPDATE kv SET value = ? WHERE key = 'settings'", (seal(unseal(row[0])),))
-            changed += 1
+        rows = conn.execute("SELECT key, value FROM kv WHERE value IS NOT NULL AND value != ''").fetchall()
+        for key, value in rows:
+            if not str(value).startswith(_ENCRYPTED):
+                conn.execute("UPDATE kv SET value = ? WHERE key = ?", (seal(unseal(value)), key))
+                changed += 1
     if "accounts" in tables:
         rows = conn.execute("SELECT id, password FROM accounts "
                             "WHERE password != '' AND password NOT LIKE 'fernet:%'").fetchall()
         for account_id, password in rows:
             conn.execute("UPDATE accounts SET password = ? WHERE id = ?", (seal(unseal(password)), account_id))
         changed += len(rows)
+    for table, fields in SEALED_FIELDS.items():
+        if table not in tables:
+            continue
+        columns = _table_columns(conn, table)
+        present = [f for f in fields if f in columns]
+        if not present or "id" not in columns:
+            continue
+        rows = conn.execute(f"SELECT id, {', '.join(present)} FROM {table}").fetchall()
+        for row in rows:
+            updates = {}
+            for idx, field in enumerate(present, start=1):
+                value = row[idx]
+                if isinstance(value, str) and value and not value.startswith(_ENCRYPTED):
+                    updates[field] = seal(unseal(value))
+            if updates:
+                sets = ", ".join(f"{k} = ?" for k in updates)
+                conn.execute(f"UPDATE {table} SET {sets} WHERE id = ?", (*updates.values(), row[0]))
+                changed += 1
     if changed:
         conn.commit()
         conn.execute("VACUUM")  # rewrite the file so no old plain copy is left in it
@@ -614,6 +654,36 @@ def seal_existing() -> dict:
             except sqlite3.DatabaseError:
                 continue
     return {"database": database, "copies": copies}
+
+
+def _seal_fields(table: str, data: dict) -> dict:
+    """Encrypt the sensitive columns of a row before writing it (no-op without a key)."""
+    fields = SEALED_FIELDS.get(table)
+    if not fields:
+        return data
+    for key in fields:
+        value = data.get(key)
+        if isinstance(value, (list, dict)):
+            value = data[key] = json.dumps(value, ensure_ascii=False)
+        if isinstance(value, str) and value:
+            data[key] = seal(value)
+    return data
+
+
+def _unseal_rows(sql: str, rows: list) -> list:
+    """Decrypt sealed columns returned by a query, based on the tables it reads."""
+    if not rows:
+        return rows
+    tables = {t.lower() for t in re.findall(r"\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_]*)", sql, re.I)}
+    columns = {col for table in tables for col in SEALED_FIELDS.get(table, ())}
+    if not columns:
+        return rows
+    for row in rows:
+        for key in columns & row.keys():
+            value = row[key]
+            if isinstance(value, str) and value:
+                row[key] = unseal(value)
+    return rows
 
 
 def log_exploration(project_id: str, action: str, status: str = "", detail: str = "",

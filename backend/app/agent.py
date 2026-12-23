@@ -26,6 +26,14 @@ FOLLOWUP_MAX_STEPS = 8
 FOLLOWUP_MAX_HOSTS = 8
 MAX_FOLLOWUP_ROUNDS = 2
 
+def _sandbox_config() -> tuple[bool, str]:
+    """Devuelve (sandbox activa, modo) según ajustes y BUGBOUNTY_SANDBOX."""
+    settings = llm.get_settings()
+    sandbox_on = bool(settings.get("sandbox")) or str(
+        os.environ.get("BUGBOUNTY_SANDBOX", "")).lower() in ("1", "true", "yes", "on")
+    return sandbox_on, settings.get("sandbox_mode") or "auto"
+
+
 PLAN_SYSTEM = """Eres un experto en bug bounty autorizado (HackerOne, Bugcrowd, Intigriti).
 Diseñas planes de reconocimiento y búsqueda de vulnerabilidades ESTRICTAMENTE dentro del scope dado.
 Reglas:
@@ -328,17 +336,19 @@ async def execute_step(step: dict):
         with tempfile.TemporaryDirectory(prefix="bugbounty-", ignore_cleanup_errors=True) as cwd:
             for name, content in decision["files"].items():
                 Path(cwd, name).write_text(content, encoding="utf-8")
-            sandbox_on = bool(settings.get("sandbox")) or str(
-                os.environ.get("BUGBOUNTY_SANDBOX", "")).lower() in ("1", "true", "yes", "on")
+            sandbox_on, sandbox_mode = _sandbox_config()
             result = await runner.run(
                 [binary, *argv[1:]], cwd, timeout,
                 lambda text: db.update("steps", step["id"], {"output": text}),
-                sandbox=sandbox_on)
+                sandbox=sandbox_on,
+                sandbox_mode=sandbox_mode)
         # Backoff si la salida sugiere 429/503
         noise.observe(host, result.get("output") or "")
     except asyncio.CancelledError:
         finish("cancelled", reason="Escaneo parado. Se conserva la salida que hubo hasta ese momento.")
         raise
+    except runner.SandboxUnavailable as e:
+        return hand_over(f"Sandbox no disponible: {e}", output="")
     except Exception as e:  # noqa: BLE001
         return hand_over(f"No se pudo ejecutar: {e}")
     output, code = result["output"], result["exit_code"]
@@ -1590,20 +1600,23 @@ def _safe_curl_argv(command: str) -> list[str] | None:
 
 async def _run_curl(argv: list[str], timeout: float = 30.0) -> dict:
     """Ejecuta un comando curl de forma segura y devuelve su salida."""
-    from .runner import run as _run
-
     output_parts = []
 
     def on_output(chunk: str):
         output_parts.append(chunk)
 
+    sandbox_on, sandbox_mode = _sandbox_config()
     try:
-        result = await _run(argv, cwd="/tmp", timeout=timeout, on_output=on_output)
+        with tempfile.TemporaryDirectory(prefix="bugbounty-curl-", ignore_cleanup_errors=True) as cwd:
+            result = await runner.run(argv, cwd=cwd, timeout=timeout, on_output=on_output,
+                                      sandbox=sandbox_on, sandbox_mode=sandbox_mode)
         return {
             "output": "".join(output_parts) or result.get("output", ""),
             "exit_code": result.get("exit_code", -1),
             "timed_out": result.get("timed_out", False),
         }
+    except runner.SandboxUnavailable as e:
+        return {"output": "", "exit_code": -1, "timed_out": False, "sandbox_error": str(e)}
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
         return {"output": f"Error ejecutando comando: {e}", "exit_code": -1, "timed_out": False}
@@ -1772,6 +1785,7 @@ async def _run_safe_commands(segments: list[list[str]], project: dict | None,
     base = base.resolve()
     repo_dir = ws["repo_dir"].resolve() if ws else None
     cwd = repo_dir if repo_dir and repo_dir.exists() else base
+    sandbox_on, sandbox_mode = _sandbox_config()
     outputs, last_code = [], 0
     for argv in segments:
         bin_ = argv[0]
@@ -1802,7 +1816,11 @@ async def _run_safe_commands(segments: list[list[str]], project: dict | None,
                 continue
         run_argv = _resolve_repo_paths(argv, cwd, repo_dir)
         try:
-            res = await runner.run(run_argv, cwd=str(cwd), timeout=timeout, on_output=lambda _c: None)
+            res = await runner.run(run_argv, cwd=str(cwd), timeout=timeout,
+                                   on_output=lambda _c: None, sandbox=sandbox_on,
+                                   sandbox_mode=sandbox_mode)
+        except runner.SandboxUnavailable as e:
+            return {"output": "", "exit_code": -1, "timed_out": False, "sandbox_error": str(e)}
         except Exception as e:  # noqa: BLE001
             return {"output": f"Error ejecutando comando: {e}", "exit_code": -1, "timed_out": False}
         if res.get("output"):
@@ -1941,6 +1959,20 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
         exit_code = result.get("exit_code", -1)
         timed_out = result.get("timed_out", False)
         cmd_shown = " && ".join(" ".join(s) for s in segments)
+        if result.get("sandbox_error"):
+            return {
+                "verdict": "inconcluso",
+                "explicacion": f"Sandbox no disponible: {result['sandbox_error']}",
+                "confirma_vulnerabilidad": False,
+                "por_que": "El comando no se ejecutó porque la sandbox exigida no está disponible.",
+                "siguiente_paso": "Instala Docker con la imagen de herramientas o bubblewrap, o desactiva la sandbox en Ajustes.",
+                "consejos": "La aplicación nunca ejecuta sin aislar cuando la sandbox está activada.",
+                "capturas_sugeridas": [],
+                "comando_ejecutado": cmd_shown,
+                "salida_cruda": "",
+                "exit_code": -1,
+                "timed_out": False,
+            }
         if timed_out:
             return {
                 "verdict": "inconcluso",
@@ -2028,6 +2060,20 @@ async def verify_reproduction_step(finding: dict, project: dict | None,
     exec_output = result.get("output", "")
     exit_code = result.get("exit_code", -1)
     timed_out = result.get("timed_out", False)
+    if result.get("sandbox_error"):
+        return {
+            "verdict": "inconcluso",
+            "explicacion": f"Sandbox no disponible: {result['sandbox_error']}",
+            "confirma_vulnerabilidad": False,
+            "por_que": "El comando no se ejecutó porque la sandbox exigida no está disponible.",
+            "siguiente_paso": "Instala Docker con la imagen de herramientas o bubblewrap, o desactiva la sandbox en Ajustes.",
+            "consejos": "La aplicación nunca ejecuta sin aislar cuando la sandbox está activada.",
+            "capturas_sugeridas": [],
+            "comando_ejecutado": " ".join(full_argv),
+            "salida_cruda": "",
+            "exit_code": -1,
+            "timed_out": False,
+        }
     if timed_out:
         return {
             "verdict": "inconcluso",

@@ -52,6 +52,17 @@ class SettingsPrivacyTests(unittest.TestCase):
             return route.fulfill(json=[])
         if path == "/api/browser/status":
             return route.fulfill(json={"installed": False})
+        if path == "/api/sandbox/status":
+            return route.fulfill(json={
+                "available": True, "modes": ["auto", "bwrap", "docker"], "image": "bugbounty-ai-tools",
+                "docker": {"installed": False, "daemon": False, "image_present": False, "available": False,
+                           "image": "bugbounty-ai-tools", "detail": "Docker no está instalado."},
+                "bwrap": {"installed": True, "path": "/usr/bin/bwrap"},
+            })
+        if path == "/api/mcp/servers":
+            return route.fulfill(json=[])
+        if path == "/api/settings/notifications":
+            return route.fulfill(json={"webhook_url": "", "configured": False})
         asset = (DIST / ("index.html" if path == "/" else path.lstrip("/"))).resolve()
         if asset.is_relative_to(DIST) and asset.is_file():
             return route.fulfill(path=asset)

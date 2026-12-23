@@ -23,8 +23,10 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
 
 > **Privacidad.** Si eliges una IA en la nube, el proveedor recibe los datos que la aplicación
 > envía para el análisis, incluido el contenido de páginas consultadas por el navegador.
-> Por defecto se guardan las claves de API y las contraseñas de prueba **sin cifrar**.
-> Puedes [cifrar los ajustes, las claves de API y las contraseñas de prueba](SECURITY.md#cifrado-opcional-de-ajustes).
+> Por defecto se guardan **sin cifrar** las claves de API, las contraseñas de prueba, las evidencias
+> y las sesiones/cookies capturadas. Puedes [cifrar los ajustes, claves, contraseñas, evidencias,
+> sesiones A/B, cookies e integraciones](SECURITY.md#cifrado-opcional-de-ajustes) con
+> `BUGBOUNTY_KEY_FILE`.
 
 > ⚠️ **Uso responsable**: esta herramienta es exclusivamente para programas de bug bounty y tests
 > autorizados. El motor de scope bloquea cualquier objetivo fuera de lo permitido, pero tú eres
@@ -181,9 +183,16 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   secretos en JS, endpoints sin autenticación que devuelven datos sensibles (JSON), **CORS mal
   configurado** (Origin reflejado + credenciales) y **posible IDOR** ID±1 usando las cookies de
   sesión del proyecto. Crea hallazgos con evidencia request/response y pasos de reproducción.
-- **Sandbox opcional con bubblewrap**: ajuste `sandbox` (o `BUGBOUNTY_SANDBOX=1`) envolviendo cada
-  herramienta con `bwrap` (raíz de solo lectura, solo el directorio de trabajo de la tarea es
-  escribible). Desactivado por defecto.
+- **Sandbox Docker o bubblewrap (opcional)**: ajuste `sandbox` (o `BUGBOUNTY_SANDBOX=1`) y selector
+  `sandbox_mode` (`auto`, `docker` o `bwrap`) en **Ajustes → 🧱 Sandbox**. En modo Docker cada
+  herramienta se ejecuta en un contenedor efímero sin privilegios (`--cap-drop ALL`,
+  `--security-opt no-new-privileges`, raíz de solo lectura, límites de CPU/memoria/PIDs y solo la
+  carpeta de la tarea montada en `/work`), con la imagen de herramientas `bugbounty-ai-tools`
+  (`backend/sandbox/Dockerfile`). La UI muestra el estado de Docker/bubblewrap y permite construir la
+  imagen (`GET /api/sandbox/status`, `POST /api/sandbox/build`). Si la sandbox está activada y no hay
+  ninguna disponible, el paso queda en manual y **nunca se ejecuta sin aislar**; `auto` prefiere
+  Docker y cae a `bwrap`. También cubre `curl` y los comandos de solo lectura del verificador.
+  Desactivado por defecto.
 - **Reintento robusto de JSON del LLM**: `llm.chat_json` reintenta una vez si la respuesta no es
   JSON válido y tolera comas finales/comentarios de modelos pequeños.
 - **HAR import/export y Burp MCP**: importa un HAR de Burp (`POST /api/findings/{id}/evidence/from-har`,
@@ -199,9 +208,12 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   sensibles se redactan antes de guardar (`GET /api/projects/{id}/traffic`,
   `GET /api/projects/{id}/traffic/{req}`).
 - **Cliente MCP genérico** (`/api/mcp/servers`, `/api/mcp/{name}/tools`, `/api/mcp/{name}/call`):
-  conecta cualquier servidor MCP HTTP/SSE (JSON-RPC 2.0) y lista/llama sus herramientas.
+  conecta cualquier servidor MCP HTTP/SSE (JSON-RPC 2.0) y lista/llama sus herramientas. Se gestiona
+  desde **Ajustes → 🧩 Servidores MCP** (añadir, editar, borrar y probar herramientas); los tokens y
+  cabeceras no se devuelven a la interfaz y se cifran con la clave si está activa.
 - **Notificaciones por webhook** (`/api/settings/notifications`, `/api/notifications/test`):
   eventos `finding_created`, `approval_requested`, `scan_completed` (o `BUGBOUNTY_WEBHOOK_URL`).
+  La URL se guarda y prueba desde **Ajustes → 🔔 Notificaciones por webhook**.
 - **Noise governor por host** (`backend/app/noise.py`): ritmo mínimo + jitter antes de cada paso y
   backoff exponencial ante 429/503.
 - **Evidencia visual incrustada**: sube varias capturas por hallazgo (PNG/JPG/WEBP, máx. 10 MB y
@@ -426,17 +438,20 @@ cd backend
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-### Test de la interfaz
+### Tests de la interfaz (e2e)
 
-Comprueba en Chromium que Ajustes oculta las claves de API y avisa si los ajustes están bloqueados.
-Sirve la compilación de `frontend/dist` con una API simulada y datos ficticios, así que no necesita
-la app arrancada ni toca tu base de datos:
+Comprueban en Chromium que Ajustes oculta las claves de API y avisa si los ajustes están bloqueados,
+y el flujo completo con API simulada: verificación de pasos y evidencias, gate de aprobación, HAR,
+tráfico adjunto, servidores MCP, webhook y sandbox. Sirven la compilación de `frontend/dist` con
+datos ficticios, así que no necesitan la app arrancada ni tocan tu base de datos:
 
 ```bash
 cd frontend
 npm run build
 python -m pip install playwright && python -m playwright install chromium
-python tests/test_settings_privacy.py -v
+cd ..
+python -m unittest discover -s frontend/tests -v
+# o solo uno: python frontend/tests/test_workflow_ui.py -v
 ```
 
 ## 🔑 Configuración de la IA
@@ -446,8 +461,10 @@ Por defecto, las claves se guardan en `backend/data/app.db`. La aplicación usa 
 autenticarse ante el proveedor elegido. Evita compartir la base de datos o sus copias.
 
 Para cifrarlas, define `BUGBOUNTY_KEY_FILE` con la ruta de un archivo de clave privado fuera del
-repositorio: los ajustes y las contraseñas de las cuentas de prueba se cifran al guardarlos, y lo que ya tenías
-(también en las copias `app.db.copia-*`), al arrancar. Los pasos están en
+repositorio: se cifran los ajustes (incluidas claves de API, servidores MCP y webhook), las
+contraseñas de las cuentas de prueba, las evidencias (`finding_evidence` y `findings.evidence`), las
+sesiones A/B y cookies capturadas; lo que ya tenías (también en las copias `app.db.copia-*`) se
+cifra al arrancar. Los pasos están en
 [`SECURITY.md`](SECURITY.md#cifrado-opcional-de-ajustes) y en la sección 4.7 de la guía de uso.
 
 ### 🦙 Ollama local con Qwen o cualquier modelo gratuito
@@ -531,8 +548,13 @@ PDF (sección 4.2) explica el proceso paso a paso.
 - La app solo escucha en `127.0.0.1` y rechaza las peticiones de otras webs o equipos. No tiene
   contraseña: no la expongas a la red (ver [`SECURITY.md`](SECURITY.md)).
 - Las API keys guardadas no se devuelven nunca a la interfaz: solo se muestra un marcador.
-- **Cifrado opcional de los ajustes y las contraseñas de prueba** (`BUGBOUNTY_KEY_FILE`): si falta la
-  clave o sus permisos no son seguros, la app bloquea esos datos en vez de borrarlos o sobrescribirlos.
+- **Cifrado opcional** (`BUGBOUNTY_KEY_FILE`): ajustes, claves de API, tokens de MCP/webhook,
+  contraseñas de cuentas de prueba, evidencias (peticiones/respuestas/salidas), sesiones A/B y cookies
+  capturadas. Si falta la clave o sus permisos no son seguros, la app bloquea esos datos en vez de
+  borrarlos o sobrescribirlos.
+- **Sandbox de ejecución** (`sandbox` + `sandbox_mode`): aislamiento con Docker efímero sin
+  privilegios o `bwrap`; si está activado y no hay sandbox disponible, falla de forma cerrada y no
+  ejecuta nada.
 - Solo se ejecutan binarios del registro de herramientas (nada de comandos arbitrarios).
 - **Lista cerrada de opciones** por herramienta: si un comando lleva una opción que la app no conoce,
   no se ejecuta solo. Quedan fuera las que leen listas de objetivos, escriben ficheros, usan proxies,

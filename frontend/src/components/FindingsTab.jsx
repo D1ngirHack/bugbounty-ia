@@ -528,7 +528,7 @@ function FindingDetail({ finding, onClose, onSaved, showToast }) {
               <h3 className="mt">🔁 Pasos para recrearla</h3>
               {f.reproduction.map((s, i) => {
                 const analyzed = reproAnalysis[i]
-                const showAnalyze = reproAnalyzing === i || !!reproOutputs[i] || !!analyzed
+                const showAnalyze = true // siempre disponible: verificar, retest o pegar salida manual
                 return (
                   <div key={i} className="step" style={{ marginBottom: 10 }}>
                     <div className="step-body" style={{ borderTop: 'none' }}>

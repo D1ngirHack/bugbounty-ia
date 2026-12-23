@@ -38,6 +38,7 @@ DEFAULT_SETTINGS = {
     "provider": "openai",
     "auto_execute": True,
     "sandbox": False,
+    "sandbox_mode": "auto",  # auto (docker -> bwrap) | docker | bwrap
     "command_timeout": 300,
     "author": "",
     "test_email": "",  # mailbox for test accounts, used as user+alias@domain

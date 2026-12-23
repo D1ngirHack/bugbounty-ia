@@ -591,15 +591,15 @@ def _store_browser_cookies(project_id: str, session_id: str, event: dict) -> Non
     except (TypeError, ValueError):
         current = {}
     merged = {**current, **{str(k): str(v) for k, v in incoming.items()}}
-    data = _json.dumps(merged, ensure_ascii=False)
     now_ts = db.now()
     if row:
-        db.execute("UPDATE browser_cookies SET cookies = ?, session_id = ?, updated_at = ? WHERE id = ?",
-                   (data, session_id, now_ts, row["id"]))
+        db.update("browser_cookies", row["id"], {
+            "cookies": merged, "session_id": session_id, "updated_at": now_ts,
+        })
     else:
         db.insert("browser_cookies", {
             "id": db.new_id(), "project_id": project_id, "session_id": session_id,
-            "account": account, "host": host, "cookies": data,
+            "account": account, "host": host, "cookies": merged,
             "created_at": now_ts, "updated_at": now_ts,
         })
 
@@ -637,17 +637,15 @@ def export_project_sessions(project_id: str) -> dict:
     }
     row = db.query_one("SELECT id FROM project_sessions WHERE project_id = ?", (project_id,))
     if row:
-        db.execute(
-            "UPDATE project_sessions SET cookies = ?, cookies_b = ?, updated_at = ? WHERE project_id = ?",
-            (_json.dumps(data["cookies"], ensure_ascii=False),
-             _json.dumps(data["cookies_b"], ensure_ascii=False), now_ts, project_id))
+        db.update("project_sessions", row["id"], {
+            "cookies": data["cookies"], "cookies_b": data["cookies_b"], "updated_at": now_ts,
+        })
     else:
         db.insert("project_sessions", {
             "id": db.new_id(), "project_id": project_id, "name": "",
-            "cookies": _json.dumps(data["cookies"], ensure_ascii=False),
-            "headers": "{}",
-            "cookies_b": _json.dumps(data["cookies_b"], ensure_ascii=False),
-            "headers_b": "{}", "created_at": now_ts, "updated_at": now_ts,
+            "cookies": data["cookies"], "headers": {},
+            "cookies_b": data["cookies_b"], "headers_b": {},
+            "created_at": now_ts, "updated_at": now_ts,
         })
     db.log_exploration(project_id, "browser_cookies", "exported",
                        f"A={a[0]} ({len(a[1]['cookies'])} cookies, {a[1]['host']})"
