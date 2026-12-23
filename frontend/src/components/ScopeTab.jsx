@@ -42,6 +42,89 @@ function mergeEntries(existing, incoming) {
   return out
 }
 
+function requirementBadge(item) {
+  if (item.severity === 'ok') return <Badge kind="ok">✓ Configurado</Badge>
+  if (item.severity === 'warn') return <Badge kind="warn">⚠️ Revisar</Badge>
+  if (item.severity === 'info') return <Badge kind="mut">ℹ️ Nota</Badge>
+  return <Badge kind="err">Falta configurar</Badge>
+}
+
+function RequirementsCard({ requirements, applying, onApply, project }) {
+  if (!requirements) return null
+  const items = requirements.checklist?.items || []
+  if (!items.length && !requirements.checked) return null
+  const missing = items.filter((i) => i.configured === false)
+  const needApply = missing.some((i) => ['email', 'user_agent', 'headers', 'rate_limit'].includes(i.key))
+  const part = requirements.participation || {}
+  const canApply = Boolean(part.email || part.user_agent || part.headers || part.rate_limit)
+  const appliesTo = requirements.applies_to || project.platform || 'otro'
+  const detected = requirements.platform || ''
+  return (
+    <div className="card mt" id="requirements-card">
+      <div className="row spread wrap">
+        <h2>⚙️ Configuración que debes revisar para este programa</h2>
+        {items.length > 0 && (missing.length === 0
+          ? <Badge kind="ok">✓ Todo configurado</Badge>
+          : <Badge kind="warn">{missing.length} sin configurar</Badge>)}
+      </div>
+      {!items.length ? (
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          No se han detectado requisitos de correo, User-Agent ni cabeceras en el texto pegado.
+          Si el programa los exige, revísalos en las reglas del scope o en Ajustes → Reglas del
+          programa por plataforma.
+        </p>
+      ) : (
+        <>
+          <div className="page-sub" style={{ marginTop: -4 }}>
+            Requisitos de participación detectados en el texto del programa. Se aplican a las reglas
+            de la plataforma <strong>{appliesTo}</strong>
+            {detected && detected !== appliesTo ? <> (el texto parece de <strong>{detected}</strong>)</> : null}
+            ; la app los usa en todas las pruebas, comandos y guías.
+          </div>
+          <div>
+            {items.map((item) => (
+              <div key={item.key} style={{
+                border: '1px solid var(--border)', borderRadius: 8, padding: '8px 10px', marginBottom: 8,
+              }}>
+                <div className="row spread wrap" style={{ gap: 6, alignItems: 'center' }}>
+                  <strong>{item.label}</strong>
+                  {requirementBadge(item)}
+                </div>
+                {item.severity === 'info' ? (
+                  <div className="small" style={{ marginTop: 4 }}>{item.wanted}</div>
+                ) : item.wanted && (
+                  <div className="small" style={{ marginTop: 4 }}>
+                    Pide: <code className="mono">{item.wanted}</code>
+                  </div>
+                )}
+                {item.current && (
+                  <div className="small muted" style={{ marginTop: 2 }}>
+                    Tienes: <code className="mono">{item.current}</code>
+                  </div>
+                )}
+                {item.hint && <div className="small muted" style={{ marginTop: 2 }}>{item.hint}</div>}
+              </div>
+            ))}
+          </div>
+          <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+            {canApply && needApply && (
+              <button className="btn primary sm" type="button" onClick={onApply} disabled={applying}>
+                {applying ? 'Aplicando…' : '💾 Aplicar configuración detectada'}
+              </button>
+            )}
+            <a className="btn sm ghost" href="#/settings">⚙️ Abrir Ajustes</a>
+          </div>
+          <p className="small muted" style={{ marginTop: 6, marginBottom: 0 }}>
+            «Aplicar» guarda el email, el User-Agent y las cabeceras en las reglas de la plataforma
+            y ajusta el límite de peticiones si el programa lo indica. Tu apodo y el correo de las
+            cuentas de prueba se configuran en Ajustes.
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
 export default function ScopeTab({ project, onSaved, showToast, tourFocus, onSectionDone }) {
   useEffect(() => {
     if (tourFocus === 'scope') {
@@ -60,22 +143,70 @@ export default function ScopeTab({ project, onSaved, showToast, tourFocus, onSec
   const [saving, setSaving] = useState(false)
   const [rawScope, setRawScope] = useState('')
   const [parsing, setParsing] = useState(false)
+  const [requirements, setRequirements] = useState(null)
+  const [applyingRequirements, setApplyingRequirements] = useState(false)
+
+  const loadRequirements = React.useCallback(() => {
+    api.get(`/api/projects/${project.id}/requirements`)
+      .then((res) => setRequirements({ ...res, checked: false }))
+      .catch(() => {})
+  }, [project.id])
+
+  useEffect(() => { loadRequirements() }, [loadRequirements])
 
   const importScope = async () => {
     if (!rawScope.trim()) return showToast('Pega primero el texto del scope', true)
     setParsing(true)
     try {
-      const res = await api.post('/api/projects/scope/parse', { text: rawScope })
+      const res = await api.post('/api/projects/scope/parse', {
+        text: rawScope, platform: project.platform || '', project_id: project.id,
+      })
       setForm((prev) => ({
         ...prev,
         in_scope: mergeEntries(prev.in_scope, res.in_scope),
         out_scope: mergeEntries(prev.out_scope, res.out_scope),
         rules: prev.rules.trim() ? prev.rules : (res.rules || ''),
       }))
+      setRequirements({
+        participation: res.participation || {},
+        checklist: res.checklist || { items: [], missing: [], has_requirements: false },
+        platform: res.platform || '',
+        applies_to: res.applies_to || project.platform || 'otro',
+        checked: true,
+      })
       setRawScope('')
-      showToast(`${res.in_scope.length} in-scope y ${res.out_scope.length} out-of-scope extraídos (${res.source === 'ai' ? 'IA' : 'heurístico'}) — revisa y guarda`)
+      const reqCount = res.checklist?.items?.length || 0
+      showToast(`${res.in_scope.length} in-scope y ${res.out_scope.length} out-of-scope extraídos (${res.source === 'ai' ? 'IA' : 'heurístico'})` +
+        (reqCount ? ` · ${reqCount} requisito${reqCount === 1 ? '' : 's'} de configuración detectado${reqCount === 1 ? '' : 's'}` : '') +
+        ' — revisa y guarda')
     } catch (e) { showToast(e.message, true) }
     setParsing(false)
+  }
+
+  const applyRequirements = async () => {
+    const part = requirements?.participation || {}
+    const payload = {
+      email: part.email || '',
+      user_agent: part.user_agent || '',
+      headers: part.headers || '',
+      rate_limit: part.rate_limit || null,
+    }
+    if (!payload.email && !payload.user_agent && !payload.headers && !payload.rate_limit) return
+    setApplyingRequirements(true)
+    try {
+      const res = await api.post(`/api/projects/${project.id}/requirements/apply`, payload)
+      setRequirements({
+        participation: res.participation || part,
+        checklist: res.checklist || requirements.checklist,
+        platform: requirements.platform || '',
+        applies_to: res.platform || requirements.applies_to,
+        checked: true,
+      })
+      if (res.project?.rate_limit) setForm((prev) => ({ ...prev, rate_limit: res.project.rate_limit }))
+      onSaved?.()
+      showToast(`Configuración aplicada a las reglas de «${res.platform}» ✓`)
+    } catch (e) { showToast(e.message, true) }
+    setApplyingRequirements(false)
   }
 
   const cleanForm = () => ({
@@ -90,6 +221,7 @@ export default function ScopeTab({ project, onSaved, showToast, tourFocus, onSec
     try {
       await api.put(`/api/projects/${project.id}`, cleanForm())
       onSaved()
+      loadRequirements()
       onSectionDone?.()
       showToast('Scope guardado ✓')
     } catch (e) { showToast(e.message, true) }
@@ -141,6 +273,9 @@ export default function ScopeTab({ project, onSaved, showToast, tourFocus, onSec
           <span className="small muted">No se guarda nada hasta que revises y pulses «Guardar scope».</span>
         </div>
       </div>
+
+      <RequirementsCard requirements={requirements} applying={applyingRequirements}
+        onApply={applyRequirements} project={project} />
 
       <div className="card mt">
         <h2>✅ In scope — lo que SÍ entra</h2>

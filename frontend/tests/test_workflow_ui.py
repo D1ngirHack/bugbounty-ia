@@ -59,6 +59,14 @@ class ProjectWorkflowTests(BrowserCase):
         self.har_imports = 0
         self.traffic_export_hits = []
         self.requires_approval = False
+        self.project_requirements = {
+            "participation": {}, "platform": "", "applies_to": "otro",
+            "checklist": {"items": [], "missing": [], "has_requirements": False, "all_configured": True},
+        }
+        self.scope_parse_response = None
+        self.apply_response = None
+        self.parse_calls = []
+        self.apply_calls = []
         self.command = "curl -s https://app.example.com/api/pedidos/7"
         self.finding = {
             "id": "f1", "project_id": "p1", "title": "IDOR en /api/pedidos",
@@ -100,6 +108,19 @@ class ProjectWorkflowTests(BrowserCase):
             })
         if path == "/api/projects/p1/findings" and method == "GET":
             return route.fulfill(json=[self.finding])
+        if path == "/api/projects/p1/requirements" and method == "GET":
+            return route.fulfill(json=self.project_requirements)
+        if path == "/api/projects/scope/parse" and method == "POST":
+            self.parse_calls.append(route.request.post_data_json)
+            return route.fulfill(json=self.scope_parse_response or {
+                "in_scope": [], "out_scope": [], "rules": "", "source": "heuristic",
+                "participation": {}, "platform": "", "applies_to": "otro",
+                "checklist": {"items": [], "missing": [], "has_requirements": False,
+                              "all_configured": True},
+            })
+        if path == "/api/projects/p1/requirements/apply" and method == "POST":
+            self.apply_calls.append(route.request.post_data_json)
+            return route.fulfill(json=self.apply_response or {"ok": True})
         if path == "/api/findings/f1/evidence" and method == "GET":
             return route.fulfill(json=self.evidence)
         if path == "/api/payloads/suggest":
@@ -189,6 +210,120 @@ class ProjectWorkflowTests(BrowserCase):
             self.evidence.insert(0, ev)
             return route.fulfill(json=ev)
         return self.serve_asset(route, path)
+
+    def scope_payloads(self):
+        part = {
+            "email": "[alias]@imnotahacker.com",
+            "user_agent": "Secur0-[username]-[user-agent]",
+            "headers": "X-Secur0-Username: [username]",
+            "rate_limit": 50,
+            "accounts": "No se proporcionan credenciales de prueba; interactuar solo con cuentas propias.",
+        }
+
+        def item(key, label, wanted, current, configured, severity, hint):
+            return {"key": key, "label": label, "wanted": wanted, "current": current,
+                    "configured": configured, "severity": severity, "hint": hint}
+
+        missing_items = [
+            item("username", "Tu usuario / handle en la plataforma",
+                 "Tu apodo real (sustituye [username])", "ana", True, "ok",
+                 "Ponlo en Ajustes → «Tu apodo / handle»."),
+            item("email", "Email / alias para registrar cuentas",
+                 part["email"], "", False, "missing",
+                 "Se usa al crear las cuentas de prueba."),
+            item("user_agent", "User-Agent obligatorio",
+                 part["user_agent"], "", False, "missing",
+                 "Se añade solo a curl/httpx/nuclei y a las guías."),
+            item("headers", "Cabeceras HTTP obligatorias",
+                 part["headers"], "", False, "missing",
+                 "Faltan cabeceras: X-Secur0-Username."),
+            item("rate_limit", "Límite de peticiones por segundo",
+                 "Máx. 50 peticiones/s", "100 peticiones/s", False, "missing",
+                 "El programa pide como máximo 50 peticiones/s y tienes 100 peticiones/s."),
+            item("test_email", "Correo para recibir los emails de las cuentas",
+                 "Un buzón tuyo accesible (se usa como usuario+alias@dominio si el programa no fija patrón)",
+                 "ana@example.com", True, "ok",
+                 "Configúralo en Ajustes → Navegador autónomo."),
+            item("accounts", "Cuentas de prueba", part["accounts"], "", None, "info",
+                 "Crea las cuentas A y B en el proyecto."),
+        ]
+        ok_items = []
+        for it in missing_items:
+            if it["key"] == "accounts":
+                ok_items.append(it)
+                continue
+            current = it["wanted"]
+            if it["key"] == "username":
+                current = "ana"
+            elif it["key"] == "rate_limit":
+                current = "50 peticiones/s"
+            ok_items.append({**it, "current": current, "configured": True, "severity": "ok",
+                             "hint": "Configurado."})
+        checklist_missing = {"items": missing_items,
+                             "missing": ["email", "user_agent", "headers", "rate_limit"],
+                             "has_requirements": True, "all_configured": False}
+        checklist_ok = {"items": ok_items, "missing": [], "has_requirements": True,
+                        "all_configured": True}
+        parse_response = {
+            "in_scope": [{"type": "url", "value": "https://heraai.onrender.com/", "note": ""}],
+            "out_scope": [], "rules": "Participación: email, User-Agent y cabeceras obligatorias.",
+            "source": "heuristic", "participation": part, "platform": "secur0",
+            "applies_to": "otro", "checklist": checklist_missing,
+        }
+        initial = {
+            "participation": part, "platform": "secur0", "applies_to": "otro",
+            "checklist": checklist_missing,
+        }
+        apply_response = {
+            "ok": True, "platform": "otro", "saved": ["email", "headers", "user_agent"],
+            "project": {"id": "p1", "rate_limit": 50}, "participation": part,
+            "checklist": checklist_ok,
+        }
+        return part, parse_response, initial, apply_response
+
+    def test_scope_import_lists_and_applies_participation_config(self):
+        part, parse_response, initial, apply_response = self.scope_payloads()
+        self.project_requirements = initial
+        self.scope_parse_response = parse_response
+        self.apply_response = apply_response
+        self.open_project()
+        self.page.locator(".tab", has_text="Scope").click()
+        card = self.page.locator("#requirements-card")
+        expect(card).to_be_visible()
+        expect(card.get_by_text("Email / alias para registrar cuentas")).to_be_visible()
+
+        self.page.locator("textarea[placeholder^='In scope:']").fill(
+            "Secur0 VDP\nIn scope:\nhttps://heraai.onrender.com/\n"
+            "Email: [alias]@imnotahacker.com\nUser-Agent: Secur0-[username]-[user-agent]\n"
+            "Cabecera HTTP: X-Secur0-Username: [username]\nRate limit: 50 peticiones por segundo\n")
+        self.page.get_by_role("button", name="🧠 Extraer scope del texto").click()
+        expect(self.page.locator(".toast")).to_contain_text("requisitos de configuración detectados")
+        self.assertEqual(len(self.parse_calls), 1)
+        self.assertEqual(self.parse_calls[0]["platform"], "otro")
+        self.assertEqual(self.parse_calls[0]["project_id"], "p1")
+        self.assertIn("[alias]@imnotahacker.com", self.parse_calls[0]["text"])
+        expect(card.get_by_text("[alias]@imnotahacker.com").first).to_be_visible()
+        expect(card.get_by_text("Secur0-[username]-[user-agent]").first).to_be_visible()
+        expect(card.get_by_text("X-Secur0-Username: [username]").first).to_be_visible()
+        expect(card.get_by_text("Falta configurar")).to_have_count(4)
+        expect(card.get_by_text("Máx. 50 peticiones/s").first).to_be_visible()
+        expect(card.get_by_text("100 peticiones/s").first).to_be_visible()
+        expect(card.get_by_text(part["accounts"]).first).to_be_visible()
+
+        card.get_by_role("button", name="💾 Aplicar configuración detectada").click()
+        expect(self.page.locator(".toast")).to_contain_text(
+            "Configuración aplicada a las reglas de «otro»")
+        self.assertEqual(self.apply_calls, [{
+            "email": "[alias]@imnotahacker.com",
+            "user_agent": "Secur0-[username]-[user-agent]",
+            "headers": "X-Secur0-Username: [username]",
+            "rate_limit": 50,
+        }])
+        expect(card.get_by_text("✓ Todo configurado")).to_be_visible()
+        expect(card.get_by_text("Falta configurar")).to_have_count(0)
+        expect(self.page.locator("#rate-limit")).to_have_value("50")
+        expect(card.get_by_role("button", name="💾 Aplicar configuración detectada")).to_have_count(0)
+        self.assertEqual(self.errors, [])
 
     def open_project(self):
         self.page.goto(PROJECT_URL)

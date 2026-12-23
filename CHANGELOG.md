@@ -2,6 +2,19 @@
 
 ## Sin publicar
 
+- **Checklist de configuración al importar el scope**: al pegar el texto completo del programa, la
+  app extrae los requisitos de participación (email/alias, User-Agent, cabeceras HTTP obligatorias,
+  rate limit y cuentas de prueba) —primero con expresiones regulares y, si hay IA, completando lo
+  que falte— y muestra la tarjeta «Configuración que debes revisar» con el valor pedido frente al
+  actual (apodo, correo de pruebas, reglas de la plataforma y rate limit del proyecto). Los estados
+  son Configurado, Falta configurar, Aviso o Nota; enlaza a Ajustes y el botón «Aplicar
+  configuración detectada» guarda email, User-Agent y cabeceras en `platform_rules[proyecto.plataforma]`
+  y actualiza `rate_limit` del proyecto. El parser también detecta la plataforma mencionada en el
+  texto para avisar si no coincide con la del proyecto. Endpoints nuevos:
+  `GET /api/projects/{id}/requirements` y `POST /api/projects/{id}/requirements/apply` (con
+  validación estricta de email, User-Agent sin saltos de línea, cabeceras `Nombre: valor` y rate
+  limit 1–500); `/api/projects/scope/parse` devuelve además `participation`, `platform` y `checklist`.
+  Ajustes permite editar las reglas de la plataforma `otro`.
 - **Cifrado ampliado de datos sensibles** (`BUGBOUNTY_KEY_FILE`): además de los ajustes y las
   contraseñas de cuentas de prueba, se cifran la bitácora de evidencias (`finding_evidence`),
   `findings.evidence`, las sesiones A/B y cookies del navegador (`project_sessions`,

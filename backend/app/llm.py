@@ -155,6 +155,134 @@ def program_identity(project: dict, settings: dict = None) -> dict:
     return {"user_agent": out["user_agent"], "headers": headers, "missing": missing}
 
 
+def _header_pairs(text: str) -> list[tuple[str, str]]:
+    """Líneas "Nombre: valor" normalizadas a (nombre en minúsculas, valor)."""
+    out = []
+    for line in str(text or "").splitlines():
+        name, sep, value = line.strip().partition(":")
+        if sep and name.strip() and value.strip():
+            out.append((name.strip().lower(), value.strip()))
+    return out
+
+
+def requirements_checklist(participation: dict, platform: str = "", project: dict = None,
+                           settings: dict = None) -> dict:
+    """Compara los requisitos de participación del programa con la configuración actual.
+
+    Devuelve una lista de comprobaciones (email, User-Agent, cabeceras, usuario, rate limit,
+    cuentas) con su estado para que la UI indique qué falta por configurar y permita aplicarlo.
+    """
+    s = settings or get_settings()
+    part = participation if isinstance(participation, dict) else {}
+    rules = platform_rules_for(platform or "", s)
+    handle = str(rules.get("username") or s.get("author") or "").strip()
+    items = []
+
+    def add(key, label, wanted, current, configured, hint, severity=None):
+        sev = severity or ("ok" if configured else "missing")
+        items.append({
+            "key": key, "label": label, "wanted": wanted, "current": current or "",
+            "configured": configured, "severity": sev, "hint": hint,
+        })
+
+    email = str(part.get("email") or "").strip()
+    user_agent = str(part.get("user_agent") or "").strip()
+    headers = str(part.get("headers") or "").strip()
+    requires_username = "[username]" in f"{email}\n{user_agent}\n{headers}".lower() \
+        or "[username]" in str(rules.get("email") or "").lower() \
+        or "[username]" in str(rules.get("user_agent") or "").lower() \
+        or "[username]" in str(rules.get("headers") or "").lower()
+    if requires_username and (email or user_agent or headers):
+        add("username", "Tu usuario / handle en la plataforma",
+            "Tu apodo real (sustituye [username])", handle, bool(handle),
+            "Ponlo en Ajustes → «Tu apodo / handle» o en Reglas del programa por plataforma.")
+
+    if email:
+        current = str(rules.get("email") or "").strip()
+        ok = bool(current) and current.lower() == email.lower()
+        hint = ("Se usa al crear las cuentas de prueba. Guardado en Reglas del programa por "
+                "plataforma; la bandeja de pruebas se indica en Ajustes → Navegador autónomo.")
+        if current and not ok:
+            hint = f"Tienes «{current}»; el programa pide «{email}». Pulsa Aplicar para usar el del programa."
+        add("email", "Email / alias para registrar cuentas", email, current, ok, hint)
+
+    if user_agent:
+        current = str(rules.get("user_agent") or "").strip()
+        ok = bool(current) and current.lower() == user_agent.lower()
+        hint = ("Se añade solo a curl/httpx/nuclei y a las guías. En Burp: Proxy → Match and "
+                "Replace para ponerlo en todas las peticiones.")
+        if current and not ok:
+            hint = f"Tienes «{current}»; el programa pide «{user_agent}». Pulsa Aplicar para usar el del programa."
+        add("user_agent", "User-Agent obligatorio", user_agent, current, ok, hint)
+
+    if headers:
+        current = str(rules.get("headers") or "").strip()
+        wanted_named = []
+        for line in headers.splitlines():
+            name, sep, value = line.strip().partition(":")
+            if sep and name.strip() and value.strip():
+                wanted_named.append((name.strip(), value.strip()))
+        current_pairs = dict(_header_pairs(current))
+        missing_names = [name for name, value in wanted_named
+                         if not current_pairs.get(name.lower())]
+        mismatched = [name for name, value in wanted_named
+                      if current_pairs.get(name.lower())
+                      and current_pairs[name.lower()].lower() != value.lower()]
+        ok = bool(wanted_named) and not missing_names and not mismatched
+        affected = missing_names + [n for n in mismatched if n not in missing_names]
+        names_disp = ", ".join(affected)
+        if missing_names:
+            hint = (f"Faltan cabeceras: {names_disp}. Se añaden a cada petición y comando; en "
+                    "Burp: Proxy → Match and Replace.")
+        elif mismatched:
+            hint = (f"El valor de {names_disp} no coincide con el del programa. Pulsa Aplicar "
+                    "para actualizarlo.")
+        else:
+            hint = ("Se añaden solas a curl/httpx/nuclei y a las guías; en Burp: Proxy → Match "
+                    "and Replace.")
+        add("headers", "Cabeceras HTTP obligatorias", headers, current, ok, hint)
+
+    rate = part.get("rate_limit")
+    try:
+        rate = int(rate) if rate is not None and 1 <= int(rate) <= 500 else None
+    except (TypeError, ValueError):
+        rate = None
+    if rate:
+        current_rate = (project or {}).get("rate_limit")
+        try:
+            current_int = int(current_rate) if current_rate is not None else None
+        except (TypeError, ValueError):
+            current_int = None
+        ok = current_int is not None and 1 <= current_int <= rate
+        current_disp = f"{current_int} peticiones/s" if current_int is not None else ""
+        if ok:
+            hint = "Tu límite actual es igual o más prudente que el máximo del programa."
+        else:
+            hint = (f"El programa pide como máximo {rate} peticiones/s y tienes "
+                    f"{current_disp or 'sin límite'}. Pulsa Aplicar para ajustarlo.")
+        add("rate_limit", "Límite de peticiones por segundo",
+            f"Máx. {rate} peticiones/s", current_disp, ok, hint)
+
+    accounts = str(part.get("accounts") or "").strip()
+    if accounts:
+        test_email = str(s.get("test_email") or "").strip()
+        add("test_email", "Correo para recibir los emails de las cuentas",
+            "Un buzón tuyo accesible (se usa como usuario+alias@dominio si el programa no fija patrón)",
+            test_email, bool(test_email),
+            "Configúralo en Ajustes → Navegador autónomo → «Correo para las cuentas de prueba».",
+            severity="ok" if test_email else "warn")
+        add("accounts", "Cuentas de prueba", accounts, "", None,
+            "Crea las cuentas A y B en el proyecto (o «Auto-crear A y B»).", severity="info")
+
+    missing = [item["key"] for item in items if item["configured"] is False]
+    return {
+        "items": items,
+        "missing": missing,
+        "has_requirements": bool(items),
+        "all_configured": all(item["configured"] is not False for item in items) if items else True,
+    }
+
+
 def get_settings() -> dict:
     saved = db.get_setting("settings", {})
     out = json.loads(json.dumps(DEFAULT_SETTINGS))

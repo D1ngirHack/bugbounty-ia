@@ -18,6 +18,16 @@
 
 ### Funcionalidad principal
 - Scope estricto (wildcard, CIDR, URLs, rutas, exclusiones, "Otro activo" para repos)
+- **Checklist de configuración al importar el scope**: extrae del texto los requisitos de
+  participación (email/alias, User-Agent, cabeceras HTTP obligatorias, rate limit y cuentas de
+  prueba), detecta la plataforma mencionada y los compara con la configuración actual (apodo,
+  correo de pruebas, reglas de la plataforma del proyecto y rate limit). La tarjeta
+  «⚙️ Configuración que debes revisar» muestra Configurado / Falta configurar / Aviso / Nota,
+  enlaza a Ajustes y el botón «Aplicar configuración detectada» guarda email, User-Agent y
+  cabeceras en `platform_rules[plataforma]` y ajusta `rate_limit`; ignora correos de
+  soporte/INCIBE, cabeceras prohibidas y límites sin número. Endpoints `GET
+  /api/projects/{id}/requirements` y `POST /api/projects/{id}/requirements/apply`; Ajustes admite
+  editar las reglas de la plataforma `otro`.
 - Agente IA híbrido (plan → ejecutar → pivotar → analizar) con 22 herramientas
 - Navegador autónomo opcional (Playwright + mitmproxy, instala desde Ajustes)
 - IA configurable: OpenAI / Anthropic / Ollama / CLI (Claude/Codex/Gemini)
@@ -88,11 +98,13 @@
 - `docs/Guia-Profesional-Para-Tontos.pdf` (~16 páginas, para principiantes)
 
 ### Tests
-- Backend: 271 tests (15 omitidos sin navegador) incluyendo `test_private_evidence.py` (cifrado)
-  y `test_sandbox.py` (selección docker/bwrap/auto, argv, limpieza, endpoints, fallo cerrado)
+- Backend: 282 tests (15 omitidos sin navegador) incluyendo `test_private_evidence.py` (cifrado),
+  `test_sandbox.py` (selección docker/bwrap/auto, argv, limpieza, endpoints, fallo cerrado) y
+  `test_scope_requirements.py` (extracción ES/EN, checklist, endpoints parse/GET/apply y validaciones)
 - Proxy del navegador: 15/15
-- E2E Playwright (`frontend/tests/`): 7/7 — privacidad de Ajustes y flujos de proyecto/Ajustes
-  (verificación+evidencias, gate de aprobación, HAR, tráfico adjunto, MCP, webhook, sandbox)
+- E2E Playwright (`frontend/tests/`): 8/8 — privacidad de Ajustes y flujos de proyecto/Ajustes
+  (verificación+evidencias, gate de aprobación, HAR, tráfico adjunto, MCP, webhook, sandbox y
+  checklist de configuración al importar scope)
 
 ## Puntuación actual: 9,1 / 10
 

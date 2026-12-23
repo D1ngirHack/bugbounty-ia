@@ -15,14 +15,70 @@ PARSE_SYSTEM = """Eres un analista de programas de bug bounty (HackerOne, Bugcro
 Recibes el texto pegado del scope de un programa. Extrae de forma literal y fiel:
 - in_scope: activos permitidos (lo que SÍ entra)
 - out_scope: activos excluidos (lo que NO entra)
-- rules: resumen breve de reglas, prohibiciones y rate limits (en español)
+- rules: resumen breve de reglas, prohibiciones, requisitos de identificación (email/User-Agent/cabeceras) y rate limits (en español)
+- participation: requisitos de participación si aparecen literalmente en el texto; si no aparecen, déjalos vacíos o null:
+  - email: patrón/alias de email para registrar cuentas (p. ej. [alias]@imnotahacker.com)
+  - user_agent: User-Agent obligatorio (p. ej. Secur0-[username]-[user-agent])
+  - headers: cabeceras HTTP obligatorias, una por línea con formato "Nombre: valor"
+  - rate_limit: máximo de peticiones por segundo como entero, o null si no se indica un límite numérico
+  - accounts: notas sobre cuentas/credenciales de prueba
 Usa type: wildcard para *.dominio, domain para dominios, url para URLs, ip, cidr
 u other para activos no-dominio (apps móviles, repositorios, binarios...).
-No inventes activos. Si no hay exclusiones, out_scope = [].
+No inventes activos ni valores. Si no hay exclusiones, out_scope = [].
 Devuelve SOLO JSON:
 {"in_scope":[{"type":"wildcard","value":"*.example.com","note":""}],
  "out_scope":[{"type":"domain","value":"admin.example.com","note":""}],
- "rules":"..."}"""
+ "rules":"...",
+ "participation":{"email":"","user_agent":"","headers":"","rate_limit":null,"accounts":""}}"""
+
+# Requisitos de participación que suelen aparecer en la política del programa
+# (Secur0, HackerOne, Bugcrowd...). Se extraen con expresiones regulares para
+# que el resultado sea literal; la IA solo completa lo que no se detecte aquí.
+PLATFORM_HINTS = {
+    "secur0": ("secur0",),
+    "hackerone": ("hackerone", "h1.com"),
+    "bugcrowd": ("bugcrowd",),
+    "intigriti": ("intigriti",),
+    "yeswehack": ("yeswehack",),
+    "synack": ("synack",),
+}
+EMAIL_RE = re.compile(r"(?<![\w@.\-])[A-Za-z0-9._%+\-\[\]]{1,80}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+BLOCKED_EMAIL_PREFIXES = (
+    "incidencia", "soporte", "support", "contacto", "contact", "seguridad", "security",
+    "info", "noreply", "no-reply", "admin", "abuse", "help", "hola", "privacidad",
+    "privacy", "dpo", "prensa", "press", "legal", "alertas", "notificaciones",
+)
+UA_KEY_RE = re.compile(r"user[\s_-]*agent", re.I)
+UA_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/\[\]{}()+-]{2,}")
+UA_STOP = {
+    "obligatorio", "obligatoria", "required", "require", "must", "debe", "deben", "ser",
+    "usar", "use", "uses", "utiliza", "utilizar", "el", "la", "los", "las", "un", "una",
+    "en", "cada", "todas", "todos", "peticion", "petición", "peticiones", "request",
+    "requests", "para", "por", "con", "de", "del", "tu", "tus", "your", "the", "and",
+    "y", "o", "al", "a", "que", "se", "es", "header", "headers", "cabecera", "cabeceras",
+    "identificarte", "identificacion", "identificación", "ejemplo", "example", "como",
+    "like", "valor", "value", "formato", "format", "tipo", "name", "nombre", "apodo",
+    "todas", "cada", "una", "siempre", "always", "sent", "enviado", "enviar",
+}
+HEADER_RE = re.compile(
+    r"(?<![A-Za-z0-9-])(X-[A-Za-z0-9-]{1,60})\s*:\s*(\[[^\]\r\n]{1,80}\]|[^\s,;'\"`<>]{1,120})")
+HEADER_CTX_RE = re.compile(
+    r"cabecera|header|obligatori|requisit|required|must|debe|identific|particip|a[nñ]ad|añad|envi|inclu", re.I)
+HEADER_PROHIBITED_RE = re.compile(
+    r"prohib|no\s+(?:usar|enviar|incluir|a[nñ]adir)|not\s+allowed|forbidden|do\s+not", re.I)
+RATE_UNIT_RE = re.compile(
+    r"(?<![\d.])(\d{1,3})\s*(?:rps\b|req(?:uests?)?\s*/\s*s(?:ec)?\b|"
+    r"requests?\s*(?:per|/)\s*(?:second|sec|s)\b|"
+    r"peticiones?\s*(?:por|/)\s*(?:segundo|seg|s)\b)", re.I)
+RATE_NAMED_RE = re.compile(
+    r"(?:rate[\s-]*limit|l[ií]mite\s+(?:de\s+)?(?:peticiones|rate|requests))"
+    r"\s*[:=]?\s*(?:de\s*)?(\d{1,3})(?:\s*(?:rps|req|peticiones?|requests?))?\b", re.I)
+ACCOUNT_KEYWORDS = (
+    "cuenta de prueba", "cuentas de prueba", "credencial", "test account", "test accounts",
+    "registrar", "regístrate", "registrate", "sign up", "signup", "verificaci", "verification",
+    "email verification", "correo de prueba", "cuentas propias", "dos cuentas", "cuenta a",
+    "cuenta b", "crear cuenta", "create account",
+)
 
 URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+", re.I)
 WILDCARD_RE = re.compile(r"(?<![\w.-])\*\.[a-z0-9-]+(?:\.[a-z0-9-]+)+(?![\w.-])", re.I)
@@ -160,6 +216,139 @@ def _tokens_from_line(line: str) -> list:
     return found
 
 
+def detect_platform(text: str) -> str:
+    """Plataforma mencionada en el texto (secur0, hackerone, bugcrowd...)."""
+    low = (text or "").lower()
+    scores = {}
+    for name, hints in PLATFORM_HINTS.items():
+        score = sum(low.count(h) * (3 if ("." in h or h == "secur0") else 1) for h in hints)
+        if score:
+            scores[name] = score
+    return max(scores, key=scores.get) if scores else ""
+
+
+def _extract_email(text: str) -> str:
+    best, best_score = "", 0
+    for m in EMAIL_RE.finditer(text):
+        addr = m.group(0).strip(".,;:)('\"`")
+        if not addr or addr.count("@") != 1:
+            continue
+        local, _, domain = addr.partition("@")
+        low_local = local.lower()
+        if any(low_local.startswith(p) for p in BLOCKED_EMAIL_PREFIXES):
+            continue
+        if domain.lower() in ("incibe-cert.es",):
+            continue
+        ctx = text[max(0, m.start() - 120):min(len(text), m.end() + 120)].lower()
+        score = 0
+        if "[" in local:
+            score += 5
+        if "+" in local:
+            score += 2
+        if any(k in ctx for k in ("alias", "correo", "email", "e-mail")):
+            score += 2
+        if any(k in ctx for k in ("registr", "cuenta", "identific", "usar", "use ", "crear")):
+            score += 1
+        if any(k in ctx for k in ("incidencia", "soporte", "contacto", "seguridad", "divulgaci")):
+            score -= 3
+        if score > best_score:
+            best, best_score = addr, score
+    return best
+
+
+def _extract_user_agent(text: str) -> str:
+    for km in UA_KEY_RE.finditer(text):
+        rest = text[km.end():km.end() + 140]
+        chunk = re.split(r"[\r\n]|\.\s|;\s", rest, maxsplit=1)[0]
+        for tm in UA_TOKEN_RE.finditer(chunk):
+            tok = tm.group(0).strip(".,;:)")
+            low = tok.lower()
+            if low in UA_STOP or len(tok) < 4 or len(tok) > 200:
+                continue
+            if (any(c in tok for c in "-_/[]") or any(c.isdigit() for c in tok)
+                    or (tok[0].isupper() and any(c.isupper() for c in tok[1:]))):
+                return tok
+    return ""
+
+
+def _extract_headers(text: str) -> str:
+    found = {}
+    for m in HEADER_RE.finditer(text):
+        name, value = m.group(1).strip(), m.group(2).strip().rstrip(".,;:)")
+        if not name or not value:
+            continue
+        ctx = text[max(0, m.start() - 100):min(len(text), m.end() + 40)]
+        if HEADER_PROHIBITED_RE.search(ctx):
+            continue
+        if "[" not in value and not HEADER_CTX_RE.search(ctx):
+            continue
+        found.setdefault(name.lower(), (name, value))
+    return "\n".join(f"{name}: {value}" for name, value in found.values())
+
+
+def _extract_rate_limit(text: str):
+    values = []
+    for rx in (RATE_UNIT_RE, RATE_NAMED_RE):
+        for m in rx.finditer(text or ""):
+            try:
+                n = int(m.group(1))
+            except (TypeError, ValueError):
+                continue
+            if 1 <= n <= 500:
+                values.append(n)
+    return min(values) if values else None
+
+
+def _extract_accounts_note(text: str) -> str:
+    picked = []
+    for raw in re.split(r"(?<=[.!?])\s+|\n+", text or ""):
+        line = re.sub(r"^\s*[-*•#\d.)]+\s*", "", raw).strip()
+        if len(line) < 8:
+            continue
+        low = line.lower()
+        if any(k in low for k in ACCOUNT_KEYWORDS):
+            picked.append(line[:600])
+            if len(picked) >= 2:
+                break
+    return " ".join(picked)[:700]
+
+
+def extract_participation(text: str) -> dict:
+    """Extrae los requisitos de participación (email, User-Agent, cabeceras...)."""
+    text = text or ""
+    return {
+        "email": _extract_email(text),
+        "user_agent": _extract_user_agent(text),
+        "headers": _extract_headers(text),
+        "rate_limit": _extract_rate_limit(text),
+        "accounts": _extract_accounts_note(text),
+    }
+
+
+def _clean_ai_participation(raw) -> dict:
+    out = {"email": "", "user_agent": "", "headers": "", "rate_limit": None, "accounts": ""}
+    if not isinstance(raw, dict):
+        return out
+    for key, limit in (("email", 200), ("user_agent", 500), ("accounts", 700)):
+        value = raw.get(key)
+        if isinstance(value, str) and ("@" in value if key == "email" else True):
+            out[key] = value.strip()[:limit]
+    headers = raw.get("headers")
+    if isinstance(headers, list):
+        headers = "\n".join(str(x).strip() for x in headers if str(x).strip())
+    if isinstance(headers, str):
+        out["headers"] = headers.strip()[:4000]
+    rl = raw.get("rate_limit")
+    if rl is not None and str(rl).strip().lower() not in ("", "none", "null", "n/a"):
+        try:
+            n = int(rl)
+            if 1 <= n <= 500:
+                out["rate_limit"] = n
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
 def heuristic_parse(text: str) -> dict:
     in_items, out_items = [], []
     section = "in"
@@ -180,23 +369,39 @@ def heuristic_parse(text: str) -> dict:
             out_items.extend(_tokens_from_line(line))
             continue
         (in_items if section == "in" else out_items).extend(_tokens_from_line(line))
-    return {"in_scope": clean_entries(in_items), "out_scope": clean_entries(out_items), "rules": ""}
+    return {"in_scope": clean_entries(in_items), "out_scope": clean_entries(out_items), "rules": "",
+            "participation": extract_participation(text), "platform": detect_platform(text)}
 
 
 async def parse_scope_text(text: str) -> dict:
     text = (text or "").strip()[:20000]
     if not text:
-        return {"in_scope": [], "out_scope": [], "rules": "", "source": "empty"}
+        return {"in_scope": [], "out_scope": [], "rules": "", "source": "empty",
+                "participation": extract_participation(""), "platform": ""}
+    base_part = extract_participation(text)
+    platform = detect_platform(text)
     if llm.is_configured():
         try:
             data = await llm.chat_json(
-                PARSE_SYSTEM, f"TEXTO DEL SCOPE:\n{text}", max_tokens=3000,
+                PARSE_SYSTEM, f"TEXTO DEL SCOPE:\n{text}", max_tokens=3500,
             )
+            ai_part = _clean_ai_participation(data.get("participation"))
+            merged = dict(ai_part)
+            for key in ("email", "user_agent", "headers", "accounts"):
+                if base_part.get(key):
+                    merged[key] = base_part[key]
+            if base_part.get("rate_limit") is not None:
+                merged["rate_limit"] = base_part["rate_limit"]
+            if not platform:
+                candidate = str(data.get("platform") or "").strip().lower()
+                platform = candidate if candidate in llm.KNOWN_PLATFORMS else ""
             result = {
                 "in_scope": clean_entries(data.get("in_scope")),
                 "out_scope": clean_entries(data.get("out_scope")),
                 "rules": str(data.get("rules") or "").strip()[:4000],
                 "source": "ai",
+                "participation": merged,
+                "platform": platform,
             }
             if result["in_scope"] or result["out_scope"]:
                 return result

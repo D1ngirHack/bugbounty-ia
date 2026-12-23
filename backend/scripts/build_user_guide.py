@@ -1131,6 +1131,15 @@ def sec_6() -> list:
         "**💾 Guardar scope y reglas**.",
         "Si un activo ya existe, no se duplica. Los repositorios (`github.com/org/repo`, "
         "`gitlab.com/...`, Bitbucket, Codeberg) se clasifican como **Otro activo**.",
+        "Debajo del importador aparece la tarjeta **⚙️ Configuración que debes revisar**: lista los "
+        "requisitos de participación detectados en el texto (email/alias de registro, User-Agent, "
+        "cabeceras HTTP obligatorias, rate limit y cuentas de prueba) y los compara con tu apodo, el "
+        "correo de pruebas, las reglas de la plataforma y el límite del proyecto. Cada fila indica si "
+        "está **✓ Configurado**, **Falta configurar**, **⚠️ Revisar** o es una **ℹ️ Nota**.",
+        "El botón **💾 Aplicar configuración detectada** guarda el email, el User-Agent y las cabeceras "
+        "en las reglas de la plataforma del proyecto y ajusta el rate limit si el programa lo pide; el "
+        "apodo y el correo de las cuentas de prueba se terminan de configurar en **Ajustes**. Si el "
+        "texto menciona otra plataforma, la tarjeta te avisa para que lo revises.",
     ]))
     s.append(figure("02-scope-top.png",
                     "Parte superior de la pestaña Scope: aviso del motor de scope, importador de texto y "

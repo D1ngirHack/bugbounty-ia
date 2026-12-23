@@ -1,7 +1,9 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import browser, db, runner, scope, scope_parser
+import re
+
+from .. import browser, db, llm, runner, scope, scope_parser
 import json
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -31,6 +33,15 @@ class ScopeCheck(BaseModel):
 
 class ScopeTextIn(BaseModel):
     text: str = Field(min_length=1, max_length=40000)
+    platform: str = Field(default="", max_length=40)
+    project_id: str = Field(default="", max_length=64)
+
+
+class ApplyRequirementsIn(BaseModel):
+    email: str = Field(default="", max_length=200)
+    user_agent: str = Field(default="", max_length=500)
+    headers: str = Field(default="", max_length=4000)
+    rate_limit: int | None = Field(default=None, ge=1, le=500)
 
 
 class ProjectSessionIn(BaseModel):
@@ -48,10 +59,108 @@ class AutomationSettingIn(BaseModel):
     auto_pipeline: bool = True
 
 
+EMAIL_PATTERN_RE = re.compile(r"^[A-Za-z0-9._%+\-\[\]]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
+HEADER_LINE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9-]{0,60}:\s*\S.*$")
+
+
+def _clean_headers_for_store(raw: str) -> str:
+    lines = [ln.strip() for ln in (raw or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    lines = [ln for ln in lines if ln]
+    if len(lines) > 50:
+        raise HTTPException(400, "Demasiadas cabeceras para guardar (máximo 50).")
+    out = []
+    for ln in lines:
+        if len(ln) > 500 or not ln.isprintable() or not HEADER_LINE_RE.match(ln):
+            raise HTTPException(400, "Cabecera no válida: usa «Nombre: valor» en una sola línea.")
+        out.append(ln)
+    return "\n".join(out)
+
+
 @router.post("/scope/parse")
 async def parse_scope_text(body: ScopeTextIn):
-    """Extract in/out-of-scope entries from pasted program scope text (AI or heuristic)."""
-    return await scope_parser.parse_scope_text(body.text)
+    """Extract in/out-of-scope entries and participation requirements from program text."""
+    result = await scope_parser.parse_scope_text(body.text)
+    project = None
+    if body.project_id:
+        row = db.get("projects", body.project_id)
+        if row:
+            project = db.row_out(row)
+    target = ((project or {}).get("platform") or body.platform or "otro").strip().lower() or "otro"
+    result["participation"] = result.get("participation") or {}
+    result["applies_to"] = target
+    result["checklist"] = llm.requirements_checklist(result["participation"], target, project)
+    return result
+
+
+@router.get("/{pid}/requirements")
+def get_project_requirements(pid: str):
+    """Requisitos de participación detectados en el texto guardado del proyecto + estado."""
+    row = db.get("projects", pid)
+    if not row:
+        raise HTTPException(404, "Proyecto no encontrado")
+    project = db.row_out(row)
+    text = "\n".join(x for x in (project.get("description"), project.get("rules")) if x)
+    participation = scope_parser.extract_participation(text)
+    target = (project.get("platform") or "otro").strip().lower() or "otro"
+    return {
+        "participation": participation,
+        "platform": scope_parser.detect_platform(
+            text + "\n" + (project.get("program_url") or "")),
+        "applies_to": target,
+        "checklist": llm.requirements_checklist(participation, target, project),
+    }
+
+
+@router.post("/{pid}/requirements/apply")
+def apply_project_requirements(pid: str, body: ApplyRequirementsIn):
+    """Guarda los requisitos detectados en las reglas de la plataforma y el rate limit."""
+    row = db.get("projects", pid)
+    if not row:
+        raise HTTPException(404, "Proyecto no encontrado")
+    project = db.row_out(row)
+    updates = {}
+    email = (body.email or "").strip()
+    if email:
+        if not EMAIL_PATTERN_RE.match(email):
+            raise HTTPException(400, "Email/alias no válido. Ejemplo: [alias]@imnotahacker.com")
+        updates["email"] = email
+    user_agent = (body.user_agent or "").strip()
+    if user_agent:
+        if "\n" in user_agent or "\r" in user_agent or not user_agent.isprintable():
+            raise HTTPException(400, "El User-Agent no puede tener saltos de línea ni caracteres raros.")
+        updates["user_agent"] = user_agent
+    headers = _clean_headers_for_store(body.headers)
+    if headers:
+        updates["headers"] = headers
+    if not updates and body.rate_limit is None:
+        raise HTTPException(400, "No hay requisitos detectados para aplicar.")
+
+    target = (project.get("platform") or "otro").strip().lower() or "otro"
+    if updates:
+        settings = llm.get_settings()
+        rules = dict(settings.get("platform_rules") or {})
+        merged_rules = dict(rules.get(target) or {})
+        merged_rules.update(updates)
+        rules[target] = merged_rules
+        llm.save_settings({"platform_rules": rules})
+
+    if body.rate_limit is not None:
+        db.update("projects", pid, {"rate_limit": body.rate_limit})
+        project = db.row_out(db.get("projects", pid))
+
+    text = "\n".join(x for x in (project.get("description"), project.get("rules")) if x)
+    participation = scope_parser.extract_participation(text)
+    participation.update(updates)
+    if body.rate_limit is not None:
+        participation["rate_limit"] = body.rate_limit
+    return {
+        "ok": True,
+        "platform": target,
+        "saved": sorted(updates),
+        "project": project,
+        "participation": participation,
+        "checklist": llm.requirements_checklist(participation, target, project),
+    }
 
 
 def pending_tasks(pid: str) -> int:

@@ -5,7 +5,7 @@ import { Badge, Spinner, useToast } from '../components/ui'
 // Marcador que envía el backend en lugar de una API key ya guardada (llm.API_KEY_MASK).
 const KEY_MASK = '••••••••'
 
-const RULE_PLATFORMS = PLATFORMS.filter((p) => p !== 'otro')
+const RULE_PLATFORMS = [...PLATFORMS.filter((p) => p !== 'otro'), 'otro']
 
 const PROVIDERS_API = [
   ['openai', 'OpenAI (GPT)', 'API key · GPT-4o y familia'],
