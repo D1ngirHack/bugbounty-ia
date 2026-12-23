@@ -1,9 +1,9 @@
-# 🛡 BugBounty AI — Estado de la sesión (22 dic 2026)
+# 🛡 BugBounty AI — Estado de la sesión (23 dic 2026)
 
 ## Repositorio
 - **GitHub**: https://github.com/D1ngirHack/bugbounty-ia.git (rama `main`)
-- **Último commit**: `1fa33bd`
-- **242 tests backend OK** · frontend compila · servidor en `http://127.0.0.1:8000`
+- **Último commit de código**: `62530e1`
+- **249 tests backend OK** (15 omitidos sin entorno de navegador; suite del proxy 15/15 en `.venv-navegador`) · frontend compila · servidor en `http://127.0.0.1:8000`
 
 ## Proyectos reales en la base de datos
 
@@ -47,6 +47,12 @@
 - Auto-guardado al verificar/retest
 - HAR import/export
 - Importar desde Burp MCP
+- **Grabador de tráfico del navegador (🌐 Tráfico)**: el proxy MITM guarda cada
+  petición/respuesta in-scope con cabeceras, cuerpos (20 KB), tiempos, estado,
+  cuenta y errores; visor con filtros (host/método/cuenta/estado/texto), detalle
+  con «Copiar como cURL», export HAR 1.2 / JSON, vaciado y «adjuntar como
+  evidencia» a un hallazgo. Secretos (contraseñas, cookies, tokens, campos
+  `password=`/`token=`…) redactados antes de guardar.
 - Bitácora de exploración + cobertura por activo
 - Gate de aprobación humana con auditoría
 
@@ -72,19 +78,18 @@
 - `docs/Guia-Profesional-Para-Tontos.pdf` (~16 páginas, para principiantes)
 - SECURITY.md (cifrado opcional de ajustes)
 
-## Puntuación actual: 8,7 / 10
+## Puntuación actual: 8,8 / 10
 
 - Como **copiloto**: 9,2 — muy completo
-- Como **descubridor autónomo**: 7,2 — mejora constante pero no llega a ARTEX
+- Como **descubridor autónomo**: 7,4 — mejora constante pero no llega a ARTEX
 
 ## Qué quedaría para otro día
 
 ### Prioridad alta
-1. **Proxy MITM grabador completo** (equivalente al `traffic` de ARTEX)
-2. **Cifrar evidencias/tokens** en SQLite (hoy van sin cifrar)
-3. **Sandbox Docker** con imagen de herramientas (hoy solo bwrap)
-4. **UI de Ajustes** para MCP servers y webhooks (hoy solo por API)
-5. **Tests e2e** (Playwright) para verificar, evidencia, gate, HAR, MCP
+1. **Cifrar evidencias/tokens** en SQLite (hoy van sin cifrar)
+2. **Sandbox Docker** con imagen de herramientas (hoy solo bwrap)
+3. **UI de Ajustes** para MCP servers y webhooks (hoy solo por API)
+4. **Tests e2e** (Playwright) para verificar, evidencia, gate, HAR, MCP
 
 ### Prioridad media
 6. Lógica de negocio automática (pagos, cupones, race conditions → requieren POST)
