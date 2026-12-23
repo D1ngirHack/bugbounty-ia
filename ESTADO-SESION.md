@@ -2,8 +2,8 @@
 
 ## Repositorio
 - **GitHub**: https://github.com/D1ngirHack/bugbounty-ia.git (rama `main`)
-- **Último commit de código**: `4776d20`
-- **271 tests backend OK** (15 omitidos sin entorno de navegador; suite del proxy 15/15 y e2e Playwright 7/7 en `.venv-navegador`) · frontend compila · servidor en `http://127.0.0.1:8000`
+- **Último commit de código**: `234e598`
+- **282 tests backend OK** (15 omitidos sin entorno de navegador; suite del proxy 15/15 y e2e Playwright 8/8 en `.venv-navegador`) · frontend compila · servidor en `http://127.0.0.1:8000`
 
 ## Proyectos reales en la base de datos
 
