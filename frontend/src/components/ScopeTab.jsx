@@ -145,6 +145,20 @@ export default function ScopeTab({ project, onSaved, showToast, tourFocus, onSec
   const [parsing, setParsing] = useState(false)
   const [requirements, setRequirements] = useState(null)
   const [applyingRequirements, setApplyingRequirements] = useState(false)
+  const fileInput = React.useRef(null)
+
+  const loadScopeFile = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (file.size > 40000) return showToast('El archivo supera el máximo de 40.000 caracteres', true)
+    try {
+      const text = await file.text()
+      if (text.length > 40000) return showToast('El archivo supera el máximo de 40.000 caracteres', true)
+      setRawScope(text)
+      showToast(`Archivo «${file.name}» cargado — pulsa «Extraer scope del texto»`)
+    } catch (e) { showToast(`No se pudo leer el archivo: ${e.message}`, true) }
+  }
 
   const loadRequirements = React.useCallback(() => {
     api.get(`/api/projects/${project.id}/requirements`)
@@ -176,7 +190,8 @@ export default function ScopeTab({ project, onSaved, showToast, tourFocus, onSec
       })
       setRawScope('')
       const reqCount = res.checklist?.items?.length || 0
-      showToast(`${res.in_scope.length} in-scope y ${res.out_scope.length} out-of-scope extraídos (${res.source === 'ai' ? 'IA' : 'heurístico'})` +
+      const sourceLabel = res.source === 'ai' ? 'IA' : res.source === 'structured' ? 'CSV/JSON' : 'heurístico'
+      showToast(`${res.in_scope.length} in-scope y ${res.out_scope.length} out-of-scope extraídos (${sourceLabel})` +
         (reqCount ? ` · ${reqCount} requisito${reqCount === 1 ? '' : 's'} de configuración detectado${reqCount === 1 ? '' : 's'}` : '') +
         ' — revisa y guarda')
     } catch (e) { showToast(e.message, true) }
@@ -261,14 +276,21 @@ export default function ScopeTab({ project, onSaved, showToast, tourFocus, onSec
         <h2>📥 Importar scope desde texto del programa</h2>
         <p className="small muted" style={{ marginBottom: 10 }}>
           Pega aquí el scope tal cual aparece en HackerOne, Bugcrowd, Intigriti… (incluidas las
-          exclusiones y reglas). La IA extrae los activos in-scope y out-of-scope; revisa el
-          resultado y pulsa «Guardar scope». Sin IA configurada se usa un extractor heurístico.
+          exclusiones y reglas) o carga un archivo <strong>.txt</strong>, el <strong>.csv de scope
+          de HackerOne</strong> o el <strong>.json de scope de Burp</strong>. La IA extrae los
+          activos in-scope y out-of-scope; los CSV/JSON se interpretan de forma determinista.
+          Revisa el resultado y pulsa «Guardar scope». Sin IA configurada se usa un extractor heurístico.
         </p>
         <textarea rows={5} className="mono" value={rawScope} onChange={(e) => setRawScope(e.target.value)}
           placeholder={'In scope:\n*.example.com\nhttps://api.example.com/v1\nOut of scope:\nadmin.example.com'} />
+        <input ref={fileInput} type="file" accept=".txt,.csv,.json,text/plain,text/csv,application/json"
+          style={{ display: 'none' }} onChange={loadScopeFile} data-testid="scope-file-input" />
         <div className="row mt">
           <button className="btn" onClick={importScope} disabled={parsing || !rawScope.trim()}>
             {parsing ? 'Extrayendo…' : '🧠 Extraer scope del texto'}
+          </button>
+          <button className="btn sm" type="button" onClick={() => fileInput.current?.click()}>
+            📎 Cargar archivo
           </button>
           <span className="small muted">No se guarda nada hasta que revises y pulses «Guardar scope».</span>
         </div>

@@ -3,7 +3,7 @@
 ## Repositorio
 - **GitHub**: https://github.com/D1ngirHack/bugbounty-ia.git (rama `main`)
 - **Último commit de código**: `234e598`
-- **282 tests backend OK** (15 omitidos sin entorno de navegador; suite del proxy 15/15 y e2e Playwright 8/8 en `.venv-navegador`) · frontend compila · servidor en `http://127.0.0.1:8000`
+- **286 tests backend OK** (15 omitidos sin entorno de navegador; suite del proxy 15/15 y e2e Playwright 9/9 en `.venv-navegador`) · frontend compila · servidor en `http://127.0.0.1:8000`
 
 ## Proyectos reales en la base de datos
 
@@ -28,6 +28,10 @@
   soporte/INCIBE, cabeceras prohibidas y límites sin número. Endpoints `GET
   /api/projects/{id}/requirements` y `POST /api/projects/{id}/requirements/apply`; Ajustes admite
   editar las reglas de la plataforma `otro`.
+- **Importación de archivos de scope**: «📎 Cargar archivo» acepta `.txt`, CSV de HackerOne y JSON
+  de Burp. El CSV usa `eligible_for_submission` y el JSON `target.scope.include/exclude`; respeta
+  `Ineligible`, conserva instrucciones y no confunde menor recompensa con exclusión. En el texto de
+  HackerOne reconoce `<username>@wearehackerone.com` y el sufijo `(h1)` del User-Agent.
 - Agente IA híbrido (plan → ejecutar → pivotar → analizar) con 22 herramientas
 - Navegador autónomo opcional (Playwright + mitmproxy, instala desde Ajustes)
 - IA configurable: OpenAI / Anthropic / Ollama / CLI (Claude/Codex/Gemini)
@@ -98,13 +102,13 @@
 - `docs/Guia-Profesional-Para-Tontos.pdf` (~16 páginas, para principiantes)
 
 ### Tests
-- Backend: 282 tests (15 omitidos sin navegador) incluyendo `test_private_evidence.py` (cifrado),
+- Backend: 286 tests (15 omitidos sin navegador) incluyendo `test_private_evidence.py` (cifrado),
   `test_sandbox.py` (selección docker/bwrap/auto, argv, limpieza, endpoints, fallo cerrado) y
-  `test_scope_requirements.py` (extracción ES/EN, checklist, endpoints parse/GET/apply y validaciones)
+  `test_scope_requirements.py` (extracción ES/EN, HackerOne/Burp, checklist, endpoints y validaciones)
 - Proxy del navegador: 15/15
-- E2E Playwright (`frontend/tests/`): 8/8 — privacidad de Ajustes y flujos de proyecto/Ajustes
-  (verificación+evidencias, gate de aprobación, HAR, tráfico adjunto, MCP, webhook, sandbox y
-  checklist de configuración al importar scope)
+- E2E Playwright (`frontend/tests/`): 9/9 — privacidad de Ajustes y flujos de proyecto/Ajustes
+  (verificación+evidencias, gate de aprobación, HAR, tráfico adjunto, MCP, webhook, sandbox,
+  checklist de configuración y carga de CSV de HackerOne)
 
 ## Puntuación actual: 9,1 / 10
 

@@ -325,6 +325,42 @@ class ProjectWorkflowTests(BrowserCase):
         expect(card.get_by_role("button", name="💾 Aplicar configuración detectada")).to_have_count(0)
         self.assertEqual(self.errors, [])
 
+    def test_scope_file_upload_loads_hackerone_csv(self):
+        csv_text = (
+            "identifier,asset_type,instruction,eligible_for_bounty,eligible_for_submission\n"
+            "https://*.khealth.com,WILDCARD,Production,true,true\n"
+            "*.khealth-test.com,WILDCARD,Lower payout,true,true\n"
+            "app.khealth.com,URL,Redirect,false,false\n"
+        )
+        self.scope_parse_response = {
+            "in_scope": [
+                {"type": "wildcard", "value": "*.khealth.com", "note": "Production"},
+                {"type": "wildcard", "value": "*.khealth-test.com", "note": "Lower payout"},
+            ],
+            "out_scope": [{"type": "domain", "value": "app.khealth.com", "note": "Redirect"}],
+            "rules": "", "source": "structured", "participation": {}, "platform": "hackerone",
+            "applies_to": "otro",
+            "checklist": {"items": [], "missing": [], "has_requirements": False,
+                          "all_configured": True},
+        }
+        self.open_project()
+        self.page.locator(".tab", has_text="Scope").click()
+        self.page.get_by_test_id("scope-file-input").set_input_files({
+            "name": "scopes_for_khealth.csv", "mimeType": "text/csv", "buffer": csv_text.encode(),
+        })
+        expect(self.page.locator(".toast")).to_contain_text("scopes_for_khealth.csv")
+        textarea = self.page.locator("textarea[placeholder^='In scope:']")
+        expect(textarea).to_have_value(csv_text)
+        self.page.get_by_role("button", name="🧠 Extraer scope del texto").click()
+        expect(self.page.locator(".toast")).to_contain_text("2 in-scope y 1 out-of-scope")
+        expect(self.page.locator(".toast")).to_contain_text("CSV/JSON")
+        self.assertEqual(len(self.parse_calls), 1)
+        self.assertEqual(self.parse_calls[0]["text"], csv_text)
+        expect(self.page.locator("input[value='*.khealth.com']")).to_be_visible()
+        expect(self.page.locator("input[value='*.khealth-test.com']")).to_be_visible()
+        expect(self.page.locator("input[value='app.khealth.com']")).to_be_visible()
+        self.assertEqual(self.errors, [])
+
     def open_project(self):
         self.page.goto(PROJECT_URL)
         expect(self.page).to_have_title("BugBounty AI — Recon & Reporting")

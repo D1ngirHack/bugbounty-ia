@@ -1123,7 +1123,11 @@ def sec_6() -> list:
         "Copia el bloque de scope **tal cual** lo muestra la plataforma (incluye cabeceras como "
         "`In scope:` / `Out of scope:` y las exclusiones).",
         "Pégalo en el cuadro **📥 Importar scope desde texto del programa** y pulsa "
-        "**🧠 Extraer scope del texto**.",
+        "**🧠 Extraer scope del texto**. También puedes usar **📎 Cargar archivo** con un `.txt`, "
+        "el CSV de scope de HackerOne o el JSON de scope de Burp.",
+        "El CSV de HackerOne usa `eligible_for_submission` para decidir qué entra y qué queda "
+        "excluido; el JSON de Burp interpreta `target.scope.include/exclude` y las regex habituales "
+        "de host. Estos dos formatos no necesitan IA y conservan las instrucciones de cada activo.",
         "Con IA configurada, el modelo separa activos y extrae reglas; sin IA se usa un extractor "
         "heurístico con expresiones regulares que reconoce dominios, wildcards, URLs, IPs, rangos "
         "CIDR y repositorios.",
@@ -1135,7 +1139,9 @@ def sec_6() -> list:
         "requisitos de participación detectados en el texto (email/alias de registro, User-Agent, "
         "cabeceras HTTP obligatorias, rate limit y cuentas de prueba) y los compara con tu apodo, el "
         "correo de pruebas, las reglas de la plataforma y el límite del proyecto. Cada fila indica si "
-        "está **✓ Configurado**, **Falta configurar**, **⚠️ Revisar** o es una **ℹ️ Nota**.",
+        "está **✓ Configurado**, **Falta configurar**, **⚠️ Revisar** o es una **ℹ️ Nota**. En "
+        "HackerOne entiende `<username>@wearehackerone.com` y la instrucción de añadir `(h1)` al "
+        "User-Agent existente, guardada como `[user-agent] (h1)`.",
         "El botón **💾 Aplicar configuración detectada** guarda el email, el User-Agent y las cabeceras "
         "en las reglas de la plataforma del proyecto y ajusta el rate limit si el programa lo pide; el "
         "apodo y el correo de las cuentas de prueba se terminan de configurar en **Ajustes**. Si el "

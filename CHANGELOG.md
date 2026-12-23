@@ -2,6 +2,18 @@
 
 ## Sin publicar
 
+- **Importación real de programas de HackerOne y Burp**: el importador de Scope admite ahora
+  archivos `.txt`, el **CSV de scope de HackerOne** y el **JSON de scope de Burp** mediante
+  «📎 Cargar archivo» (también se pueden pegar en el cuadro). El CSV usa
+  `eligible_for_submission` para separar in/out y conserva las instrucciones; el JSON interpreta
+  `target.scope.include/exclude` y las regex habituales de host, omitiendo con aviso las rutas o
+  regex complejas que no se puedan convertir con seguridad. En texto de HackerOne se respetan las
+  filas `Ineligible` y los entornos con menor recompensa no se confunden con exclusiones.
+- **Requisitos tipo HackerOne mejor detectados**: `<username>@wearehackerone.com` se normaliza a
+  `[username]@wearehackerone.com`; «User-Agent: `[..]` (h1)» / «append the string (h1)…» se guarda
+  como `[user-agent] (h1)`, que la app convierte en `BugBountyAI (h1)` al ejecutar herramientas,
+  en vez de confundirlo con la palabra `HTTP` de la explicación.
+
 - **Checklist de configuración al importar el scope**: al pegar el texto completo del programa, la
   app extrae los requisitos de participación (email/alias, User-Agent, cabeceras HTTP obligatorias,
   rate limit y cuentas de prueba) —primero con expresiones regulares y, si hay IA, completando lo

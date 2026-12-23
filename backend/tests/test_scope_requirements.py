@@ -1,4 +1,5 @@
 """Requisitos de participación del scope: extracción, checklist y endpoints de aplicar."""
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -32,6 +33,39 @@ All requests must include User-Agent: AcmeResearch-[username] and header X-Bug-B
 Rate limit: 10 requests per second.
 You must create two test accounts (A and B) to demonstrate IDOR.
 """
+
+KHEALTH_TEXT = """HackerOne — K Health
+Identification
+Header: K Health requires that you include a unique string in the User-Agent of every HTTP request.
+Append the string (h1) to your user-agent as follows: - User-Agent: [..] (h1)
+Email: When registering, please make sure to use your <username>@wearehackerone.com email address.
+If you have any questions, please contact tom_h1@wearehackerone.com prior to testing.
+Only interact with accounts you own or with the explicit permission of the account holder.
+Rate-limiting related issues are out of scope.
+"""
+
+KHEALTH_CSV = """identifier,asset_type,instruction,eligible_for_bounty,eligible_for_submission,max_severity
+1180400838,APPLE_STORE_APP_ID,K Health iOS app.,false,false,critical
+ai.kanghealth,GOOGLE_PLAY_APP_ID,K Health Android app.,false,false,critical
+https://*.khealth.com,WILDCARD,"Assets with dev or staging are excluded.",true,true,critical
+www.kpharmacyllc.com,URL,,false,false,critical
+app.khealth.com,URL,Redirect to kaccount.khealth.com.,false,false,critical
+salesforce.khealth.com,URL,,false,false,critical
+*.khealth-test.com,WILDCARD,Lower payout.,true,true,critical
+"""
+
+KHEALTH_BURP_JSON = json.dumps({"target": {"scope": {
+    "advanced_mode": True,
+    "include": [
+        {"enabled": True, "file": "^/.*", "host": r"^.*\.khealth\.com$", "protocol": "https"},
+        {"enabled": True, "file": "^/.*", "host": r"^.*\.khealth-test\.com$", "protocol": "https"},
+    ],
+    "exclude": [
+        {"enabled": True, "file": "^/.*", "host": r"^www\.kpharmacyllc\.com$", "protocol": "https"},
+        {"enabled": True, "file": "^/.*", "host": r"^app\.khealth\.com$", "protocol": "http"},
+        {"enabled": True, "file": "^/.*", "host": r"^salesforce\.khealth\.com$", "protocol": "https"},
+    ],
+}}})
 
 
 class ExtractParticipationTests(unittest.TestCase):
@@ -69,6 +103,64 @@ class ExtractParticipationTests(unittest.TestCase):
         self.assertEqual(res["platform"], "secur0")
         self.assertEqual(res["participation"]["user_agent"], "Secur0-[username]-[user-agent]")
         self.assertTrue(any(e["value"] == "https://heraai.onrender.com/" for e in res["in_scope"]))
+
+    def test_hackerone_username_email_and_user_agent_suffix(self):
+        part = scope_parser.extract_participation(KHEALTH_TEXT)
+        self.assertEqual(part["email"], "[username]@wearehackerone.com")
+        self.assertEqual(part["user_agent"], "[user-agent] (h1)")
+        self.assertNotEqual(part["user_agent"], "HTTP")
+        self.assertIsNone(part["rate_limit"])
+        self.assertIn("accounts you own", part["accounts"])
+        self.assertEqual(scope_parser.detect_platform(KHEALTH_TEXT), "hackerone")
+        identity = llm.program_identity({"platform": "hackerone"}, {
+            "author": "ana", "platform_rules": {"hackerone": {"user_agent": part["user_agent"]}}})
+        self.assertEqual(identity["user_agent"], "BugBountyAI (h1)")
+        self.assertEqual(identity["missing"], [])
+
+    def test_hackerone_csv_uses_eligibility_and_normalizes_assets(self):
+        res = scope_parser.heuristic_parse(KHEALTH_CSV)
+        self.assertEqual(res["format"], "hackerone_csv")
+        self.assertEqual(res["platform"], "hackerone")
+        self.assertEqual([(e["type"], e["value"]) for e in res["in_scope"]], [
+            ("wildcard", "*.khealth.com"), ("wildcard", "*.khealth-test.com")])
+        out = {(e["type"], e["value"]) for e in res["out_scope"]}
+        self.assertIn(("domain", "www.kpharmacyllc.com"), out)
+        self.assertIn(("domain", "app.khealth.com"), out)
+        self.assertIn(("domain", "salesforce.khealth.com"), out)
+        self.assertIn(("other", "ai.kanghealth"), out)
+        self.assertIn(("other", "1180400838"), out)
+        self.assertNotIn("kaccount.khealth.com", {e["value"] for e in res["in_scope"]})
+
+    def test_burp_scope_json_include_and_exclude(self):
+        res = scope_parser.heuristic_parse(KHEALTH_BURP_JSON)
+        self.assertEqual(res["format"], "burp_json")
+        self.assertEqual([e["value"] for e in res["in_scope"]],
+                         ["*.khealth.com", "*.khealth-test.com"])
+        self.assertEqual({e["value"] for e in res["out_scope"]},
+                         {"www.kpharmacyllc.com", "app.khealth.com", "salesforce.khealth.com"})
+
+    def test_hackerone_table_marks_ineligible_and_keeps_lower_payout_asset(self):
+        text = """ASSETS AND REWARDS
+Asset name Type Coverage Max. severity Bounty
+https://*.khealth.com Wildcard Critical Eligible
+*.khealth-test.com Wildcard Critical Eligible
+www.kpharmacyllc.com Domain None Ineligible
+app.khealth.com Redirect to kaccount.khealth.com. Domain None Ineligible
+Disclaimer
+The *.khealth-test.com development environments have lower payouts.
+Overview
+Contact tom_h1@wearehackerone.com.
+Identification
+User-Agent: [..] (h1)
+Email: <username>@wearehackerone.com
+"""
+        res = scope_parser.heuristic_parse(text)
+        self.assertEqual({e["value"] for e in res["in_scope"]},
+                         {"*.khealth.com", "*.khealth-test.com"})
+        self.assertIn("www.kpharmacyllc.com", {e["value"] for e in res["out_scope"]})
+        self.assertIn("app.khealth.com", {e["value"] for e in res["out_scope"]})
+        self.assertEqual(res["participation"]["user_agent"], "[user-agent] (h1)")
+        self.assertEqual(res["participation"]["email"], "[username]@wearehackerone.com")
 
 
 class ChecklistTests(unittest.TestCase):

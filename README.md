@@ -58,15 +58,20 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
   (`https://api.example.com/v1`) autoriza solo esa ruta. Probador de scope integrado y límite de
   peticiones por segundo por proyecto (10 por defecto).
 - **Importar scope con IA**: pega el texto del scope tal cual aparece en la plataforma (incluidas
-  exclusiones y reglas) y la IA extrae los activos in-scope / out-of-scope. Sin IA configurada
-  funciona un extractor heurístico. Nada se guarda hasta que lo revisas y pulsas «Guardar scope».
+  exclusiones y reglas) o carga un `.txt`, el **CSV de scope de HackerOne** o el **JSON de scope de
+  Burp** (`target.scope.include/exclude`). La IA extrae los activos del texto libre; los CSV/JSON se
+  interpretan de forma determinista, respetando `eligible_for_submission`, `include` y `exclude`.
+  Sin IA configurada funciona un extractor heurístico. Nada se guarda hasta que lo revisas y pulsas
+  «Guardar scope».
 - **Checklist de configuración al importar el scope**: la app detecta en el texto los requisitos de
   participación (email/alias de registro, User-Agent, cabeceras HTTP obligatorias, rate limit y
   cuentas de prueba) y los compara con tu configuración actual (apodo, correo de pruebas, reglas
   de la plataforma y límite del proyecto). La tarjeta «Configuración que debes revisar» indica qué
   falta o no coincide, enlaza a Ajustes y con un clic guarda esos valores en las reglas de la
-  plataforma del proyecto y ajusta el rate limit. Ignora correos de soporte/INCIBE y cabeceras
-  prohibidas, y no inventa un límite numérico si el programa no lo da.
+  plataforma del proyecto y ajusta el rate limit. Entiende formas habituales de HackerOne como
+  `<username>@wearehackerone.com` y «append `(h1)` to your user-agent» (lo guarda como
+  `[user-agent] (h1)`). Ignora correos de soporte/INCIBE y cabeceras prohibidas, y no inventa un
+  límite numérico si el programa no lo da.
 - **Agente de IA (modo híbrido)**:
   1. La IA recibe el scope y genera un plan de ataque por fases (recon → superficie web → JS →
      escaneo → verificación), con un máximo de 16 pasos.
@@ -522,8 +527,9 @@ PDF (sección 4.2) explica el proceso paso a paso.
 ## 🧭 Flujo de trabajo
 
 1. **Nuevo proyecto** → nombre del programa y plataforma.
-2. **Scope** → pega el texto del programa y pulsa «Extraer scope del texto» (IA/heurística), o
-   añade los activos a mano. Revisa in-scope / out-of-scope y reglas y la tarjeta
+2. **Scope** → pega el texto del programa o carga su `.txt` / CSV de HackerOne / JSON de Burp y
+   pulsa «Extraer scope del texto» (IA/heurística), o añade los activos a mano. Revisa in-scope /
+   out-of-scope y reglas y la tarjeta
    **⚙️ Configuración que debes revisar** (email/alias, User-Agent, cabeceras, rate limit y cuentas
    de prueba): aplica lo detectado con «💾 Aplicar configuración detectada» o termina de ajustarlo
    en Ajustes. Usa «Probar el scope» para verificar cualquier objetivo antes de lanzar nada.
