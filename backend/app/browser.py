@@ -16,6 +16,7 @@ import tempfile
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from browser_worker import chromium
 
@@ -30,6 +31,16 @@ START_SECONDS = 60
 CALL_SECONDS = 90
 LINE = 32_000_000
 OPEN = ("opening", "running", "paused", "manual")
+
+SENSITIVE_HEADER_RE = re.compile(r"^(?:set-)?cookie$|^(?:proxy-)?authorization$|^x-[\w-]*token$", re.I)
+SENSITIVE_FIELD_RE = re.compile(
+    r"(?i)([\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|session_?id)[\w.-]*\s*=\s*)[^&\s]*")
+
+
+def _mask_fields(text: str) -> str:
+    """Hide values of password/token-like form fields before storing traffic."""
+    return SENSITIVE_FIELD_RE.sub(rf"\1{rules.HIDDEN}", text or "")
+
 
 _sessions = {}  # session id -> Session
 
@@ -387,11 +398,37 @@ class Session:
     def _record(self, event: dict):
         kind = event["type"]
         if kind == "request":
+            url = _mask_fields(self.clean(str(event.get("url") or "")))
+            host = str(event.get("host") or "") or urlsplit(url).netloc
+
+            def headers_json(value) -> str:
+                pairs = []
+                for item in value or []:
+                    try:
+                        name, val = str(item[0]), str(item[1])
+                    except (TypeError, IndexError, KeyError):
+                        continue
+                    if SENSITIVE_HEADER_RE.match(name.strip()):
+                        val = rules.HIDDEN
+                    pairs.append([self.clean(name), self.clean(val)])
+                return json.dumps(pairs, ensure_ascii=False)
+
+            try:
+                duration_ms = int(event.get("duration_ms") or 0)
+            except (TypeError, ValueError):
+                duration_ms = 0
             db.insert("browser_requests", {
                 "session_id": self.id, "num": event["id"], "account": event["account"], "method": event["method"],
-                "url": self.clean(event["url"])[:2000], "status": event["status"],
-                "content_type": event["content_type"][:100], "size": event["size"],
-                "location": self.clean(event["location"])[:2000], "body": self.clean(event["body"])})
+                "url": url[:2000], "host": self.clean(host)[:255], "status": event["status"],
+                "content_type": str(event.get("content_type") or "")[:100],
+                "size": int(event.get("size") or 0),
+                "location": self.clean(event.get("location") or "")[:2000],
+                "body": _mask_fields(self.clean(event.get("body") or ""))[:20000],
+                "request_headers": headers_json(event.get("request_headers"))[:20000],
+                "request_body": _mask_fields(self.clean(str(event.get("request_body") or "")))[:20000],
+                "response_headers": headers_json(event.get("response_headers"))[:20000],
+                "duration_ms": duration_ms,
+                "error": self.clean(str(event.get("error") or ""))[:500]})
         elif kind == "cookies":
             _store_browser_cookies(self.project_id, self.id, event)
         elif kind == "blocked":

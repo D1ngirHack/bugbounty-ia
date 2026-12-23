@@ -189,6 +189,15 @@ convierte un scope en un flujo completo: **recon → análisis → hipótesis de
 - **HAR import/export y Burp MCP**: importa un HAR de Burp (`POST /api/findings/{id}/evidence/from-har`,
   filtrando por scope) como evidencias HTTP, expórtalas como HAR 1.2
   (`GET /api/findings/{id}/evidence/export?format=har`) o adjunta entradas del historial de Burp MCP.
+- **Grabador de tráfico del navegador (pestaña 🌐 Tráfico)**: el proxy MITM del navegador
+  autónomo registra cada petición/respuesta **in-scope** con cabeceras, cuerpos (hasta 20 KB),
+  tiempo, tamaño, estado y cuenta. Incluye visor con filtros (host, método, cuenta, estado y texto
+  en URL/cuerpo), detalle con «Copiar como cURL», exportación **HAR 1.2 / JSON**
+  (`GET /api/projects/{id}/traffic/export?format=har|json`), vaciado
+  (`DELETE /api/projects/{id}/traffic`) y **adjuntar una petición como evidencia** de un hallazgo
+  (`POST /api/projects/{id}/traffic/{req}/evidence`). Las contraseñas, cookies, tokens y campos
+  sensibles se redactan antes de guardar (`GET /api/projects/{id}/traffic`,
+  `GET /api/projects/{id}/traffic/{req}`).
 - **Cliente MCP genérico** (`/api/mcp/servers`, `/api/mcp/{name}/tools`, `/api/mcp/{name}/call`):
   conecta cualquier servidor MCP HTTP/SSE (JSON-RPC 2.0) y lista/llama sus herramientas.
 - **Notificaciones por webhook** (`/api/settings/notifications`, `/api/notifications/test`):

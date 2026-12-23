@@ -29,6 +29,28 @@ def _parse_cookie_header(raw: str) -> dict:
     return out
 
 
+def _header_pairs(headers) -> list:
+    """Headers as [[name, value], ...] keeping repeated names (Set-Cookie)."""
+    try:
+        items = list(headers.items(multi=True))
+    except TypeError:
+        items = list(headers.items())
+    return [[str(name), str(value)] for name, value in items]
+
+
+def _text_body(message, max_bytes: int = STREAM_OVER) -> str:
+    """Text body of a request/response when it is small and textual; '' otherwise."""
+    try:
+        if len(message.raw_content or b"") > max_bytes:
+            return ""
+        kind = message.headers.get("Content-Type", "").lower()
+        if any(t in kind for t in ("text/", "json", "xml", "javascript", "x-www-form-urlencoded")):
+            return (message.get_text(strict=False) or "")[:MAX_BODY]
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
 class Gate:
     """mitmproxy addon. `config` is read on every request, so changes apply at once."""
     name = "gate"
@@ -174,14 +196,44 @@ class Gate:
             flow.response.headers.pop(BLOCKED_HEADER, None)  # a web cannot pretend to be the proxy
         if "id" not in flow.metadata:
             return
-        kind = flow.response.headers.get("Content-Type", "")
-        text = not flow.response.stream and any(t in kind for t in ("text", "json", "xml", "javascript"))
+        req, resp = flow.request, flow.response
+        kind = resp.headers.get("Content-Type", "")
+        text = not resp.stream and any(t in kind for t in ("text", "json", "xml", "javascript"))
+        size = len(resp.raw_content or b"")
+        if not size:
+            declared = resp.headers.get("Content-Length", "")
+            size = int(declared) if declared.isdigit() else 0
+        try:
+            start, end = req.timestamp_start, resp.timestamp_end
+            duration_ms = max(0, int((end - start) * 1000)) if start and end else 0
+        except Exception:  # noqa: BLE001
+            duration_ms = 0
+        flow.metadata["_grabado"] = True
         self.record({
             "type": "request", "id": flow.metadata["id"], "account": flow.metadata["account"],
-            "method": flow.request.method, "url": flow.request.url, "status": flow.response.status_code,
-            "content_type": kind, "size": len(flow.response.raw_content or b""),
-            "location": flow.response.headers.get("Location", ""),
-            "body": (flow.response.get_text(strict=False) or "")[:MAX_BODY] if text else ""})
+            "method": req.method, "url": req.url, "host": req.host, "status": resp.status_code,
+            "content_type": kind, "size": size,
+            "location": resp.headers.get("Location", ""),
+            "request_headers": _header_pairs(req.headers),
+            "request_body": _text_body(req),
+            "response_headers": _header_pairs(resp.headers),
+            "body": (resp.get_text(strict=False) or "")[:MAX_BODY] if text else "",
+            "duration_ms": duration_ms})
+
+    def error(self, flow):
+        """A connection that failed before answering (also part of the record)."""
+        if "id" not in flow.metadata or flow.metadata.get("_grabado"):
+            return
+        err = getattr(flow, "error", None)
+        msg = str(getattr(err, "msg", "") or err or "")
+        flow.metadata["_grabado"] = True
+        self.record({
+            "type": "request", "id": flow.metadata["id"], "account": flow.metadata["account"],
+            "method": flow.request.method, "url": flow.request.url, "host": flow.request.host,
+            "status": 0, "content_type": "", "size": 0, "location": "",
+            "request_headers": _header_pairs(flow.request.headers),
+            "request_body": _text_body(flow.request),
+            "response_headers": [], "body": "", "duration_ms": 0, "error": msg[:300]})
 
     def tls_failed_server(self, data):
         self.record({"type": "bad_certificate", "host": ":".join(map(str, data.conn.address or ())),

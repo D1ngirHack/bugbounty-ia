@@ -58,6 +58,12 @@ puede ejecutar programas en tu equipo.
   cifrar junto a las claves: **no uses contraseñas personales** y crea cuentas dedicadas. Pide permiso antes de enviar o modificar datos,
   pero una web puede cambiar datos con un simple enlace que no lo aparente; revisa lo que hace en la
   ventana visible y usa **⏹ Parar** si algo no te encaja.
+- El **grabador de tráfico** del navegador guarda en `app.db` las cabeceras y los cuerpos (hasta
+  20 KB) de cada intercambio in-scope, con contraseñas, cookies, `Authorization` y campos sensibles
+  (`password=`, `token=`…) enmascarados antes de escribir. Aun así puede haber datos privados de la
+  web: trata la base de datos como confidencial. Las cookies de sesión capturadas para las cuentas
+  A/B se guardan en `browser_cookies` y `project_sessions` para que el auto-probe pueda cruzar
+  accesos; no compartas esas tablas ni los HAR/JSON exportados.
 
 ## Cifrado opcional de ajustes
 

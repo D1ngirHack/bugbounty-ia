@@ -309,5 +309,32 @@ class ProxyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(received(), 0)
 
 
+    async def test_full_exchange_is_recorded(self):
+        site = self.site({"/recibe": (201, {"Content-Type": "application/json"}, '{"ok":true}')})
+        await self.start([site])
+        payload = '{"x":"valor"}'
+        headers = ("Content-Type: application/json\r\nCookie: sid=abc\r\n"
+                   f"Content-Length: {len(payload)}\r\n\r\n{payload}")
+        status = await asyncio.to_thread(self.raw, "POST", site.url + "/recibe", "clave", headers)
+        self.assertEqual(status, 201)
+        for _ in range(60):
+            events = [e for e in self.events if e.get("type") == "request" and e.get("url", "").endswith("/recibe")]
+            if events:
+                break
+            await asyncio.sleep(0.05)
+        event = events[0]
+        self.assertEqual((event["method"], event["status"], event["host"]),
+                         ("POST", 201, "127.0.0.1"))
+        headers_seen = {name: value for name, value in event["request_headers"]}
+        self.assertEqual(headers_seen.get("Cookie"), "sid=abc")
+        self.assertEqual(headers_seen.get("X-Programa"), "ana")
+        self.assertNotIn("Proxy-Authorization", headers_seen)
+        self.assertEqual(event["request_body"], payload)
+        self.assertIn(["Content-Type", "application/json"], event["response_headers"])
+        self.assertEqual(event["body"], '{"ok":true}')
+        self.assertIsInstance(event["duration_ms"], int)
+        self.assertGreaterEqual(event["duration_ms"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

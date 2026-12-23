@@ -10,7 +10,7 @@ const STATUS = {
 }
 
 /** Live view of the autonomous browser session for a scan. */
-export default function BrowserPanel({ session, onChanged, showToast }) {
+export default function BrowserPanel({ session, onChanged, showToast, gotoTraffic }) {
   const [kind, label] = STATUS[session.status] || ['mut', session.status]
   const live = ['opening', 'running', 'manual', 'paused', 'browsing'].includes(session.status)
   const blocked = Object.entries(session.blocked || {})
@@ -34,7 +34,12 @@ export default function BrowserPanel({ session, onChanged, showToast }) {
           : <button className="btn sm" onClick={() => control(true)}>🖐 Tomar el control</button>)}
       </div>
       {session.reason && <div className="alert warn mt">{session.reason}</div>}
-      <div className="small muted mt">{session.requests_count} peticiones · {session.url || 'sin página'}</div>
+      <div className="small muted mt">
+        {session.requests_count} peticiones · {session.url || 'sin página'}
+        {session.requests_count > 0 && gotoTraffic && (
+          <button className="btn sm ghost" style={{ marginLeft: 8 }} onClick={gotoTraffic}>🌐 Ver tráfico</button>
+        )}
+      </div>
 
       <div className="row mt" style={{ gap: 14, alignItems: 'flex-start' }}>
         <div className="grow">

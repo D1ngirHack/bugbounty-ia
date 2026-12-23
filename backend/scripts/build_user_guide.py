@@ -1524,6 +1524,22 @@ def sec_9() -> list:
     s.append(figure("23-navegador-panel.png",
                     "Panel del navegador durante el escaneo: acciones, página actual y recursos de "
                     "otros dominios bloqueados (que puedes permitir uno a uno).", 150, 78))
+    s.append(H2("9.5 Grabador de tráfico y sesiones A/B"))
+    s.append(P(
+        "Cada intercambio **in-scope** que hace el navegador queda guardado en la pestaña **🌐 Tráfico** "
+        "con sus cabeceras, cuerpos (hasta 20 KB), tiempo, tamaño, estado y cuenta. Puedes filtrar por "
+        "host, método, cuenta, estado o texto; abrir una petición para ver su detalle; copiarla como "
+        "**cURL**; exportar todo en **HAR 1.2 / JSON**; vaciar el tráfico capturado; o **adjuntar una "
+        "petición como evidencia** de un hallazgo. Las contraseñas, cookies y tokens se enmascaran antes "
+        "de guardar.", "body"))
+    s.extend(bullets([
+        "**Sesiones A/B automáticas:** con las cuentas de prueba creadas (botón **🤖 Auto-crear A y B** "
+        "en la pestaña Escaneos), el navegador las registra o inicia sesión y el proxy guarda las cookies "
+        "de cada cuenta. Al terminar la fase se exportan solas a las sesiones A (atacante) y B (víctima) "
+        "del proyecto, que el auto-probe usa para confirmar IDOR/BOLA cruzando accesos.",
+        "**Importar del navegador:** en **🔐 Configurar sesión** puedes volver a copiar las cookies "
+        "capturadas cuando quieras con el botón **🍪 Importar del navegador**.",
+    ]))
     s.append(callout(
         "Con una IA en la nube, el contenido de las páginas sale de tu equipo",
         "El navegador envía a tu proveedor de IA el texto de las páginas que recorre. Si no debe salir "

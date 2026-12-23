@@ -69,7 +69,7 @@ function StepCard({ step, onTask }) {
   )
 }
 
-export default function ScansTab({ project, onChanged, showToast, gotoFindings, tourFocus, onSectionDone }) {
+export default function ScansTab({ project, onChanged, showToast, gotoFindings, gotoTraffic, tourFocus, onSectionDone }) {
   const [scans, setScans] = useState([])
   const [selected, setSelected] = useState(null)
   const [browser, setBrowser] = useState(null)
@@ -393,7 +393,7 @@ export default function ScansTab({ project, onChanged, showToast, gotoFindings, 
                 )}
               </div>
               {browser && browser.status !== 'skipped' && (
-                <BrowserPanel session={browser} onChanged={refresh} showToast={showToast} />
+                <BrowserPanel session={browser} onChanged={refresh} showToast={showToast} gotoTraffic={gotoTraffic} />
               )}
               {selected.steps.map((st) => (
                 <StepCard key={st.id} step={st} onTask={() => setWindowOpen(true)} />

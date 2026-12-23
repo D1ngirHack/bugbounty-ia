@@ -9,6 +9,7 @@ import uuid
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 DATA_DIR = Path(os.environ.get("BUGBOUNTY_DATA") or (Path(__file__).resolve().parent.parent / "data"))
 REPORTS_DIR = DATA_DIR / "reports"
@@ -285,11 +286,17 @@ CREATE TABLE IF NOT EXISTS browser_requests (
     account TEXT DEFAULT '',
     method TEXT DEFAULT '',
     url TEXT DEFAULT '',
+    host TEXT DEFAULT '',
     status INTEGER,
     content_type TEXT DEFAULT '',
     size INTEGER DEFAULT 0,
     location TEXT DEFAULT '',
     body TEXT DEFAULT '',
+    request_headers TEXT DEFAULT '[]',
+    request_body TEXT DEFAULT '',
+    response_headers TEXT DEFAULT '[]',
+    duration_ms INTEGER DEFAULT 0,
+    error TEXT DEFAULT '',
     created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS browser_permissions (
@@ -336,6 +343,14 @@ MIGRATIONS = {
         ("last_retest_verdict", "TEXT DEFAULT ''"),
         ("retest_count", "INTEGER DEFAULT 0"),
     ],
+    "browser_requests": [
+        ("host", "TEXT DEFAULT ''"),
+        ("request_headers", "TEXT DEFAULT '[]'"),
+        ("request_body", "TEXT DEFAULT ''"),
+        ("response_headers", "TEXT DEFAULT '[]'"),
+        ("duration_ms", "INTEGER DEFAULT 0"),
+        ("error", "TEXT DEFAULT ''"),
+    ],
 }
 
 
@@ -371,6 +386,12 @@ def init_db():
         _conn.executescript(SCHEMA)
         for table, col, ddl in pending:
             _conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+        # Older captured traffic had no host column: derive it from the URL once.
+        for row in _conn.execute(
+                "SELECT id, url FROM browser_requests WHERE (host IS NULL OR host = '') AND url != ''").fetchall():
+            host = urlsplit(row["url"] or "").netloc
+            if host:
+                _conn.execute("UPDATE browser_requests SET host = ? WHERE id = ?", (host, row["id"]))
         _conn.commit()
     _seed_demo_project()
 
@@ -454,7 +475,8 @@ def delete(table: str, row_id: str):
 
 
 JSON_FIELDS = {"in_scope", "out_scope", "phases", "reproduction", "checklist", "items",
-               "screenshots", "payout_table", "needs", "blocked", "external", "request"}
+               "screenshots", "payout_table", "needs", "blocked", "external", "request",
+               "request_headers", "response_headers"}
 
 
 def row_out(row):

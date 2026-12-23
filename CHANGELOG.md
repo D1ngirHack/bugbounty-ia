@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+- Grabador de tráfico del navegador autónomo (pestaña «🌐 Tráfico»): el proxy MITM guarda
+  cabeceras, cuerpos de petición y respuesta, tiempos y errores de cada intercambio in-scope;
+  visor con filtros, detalle con copia como cURL, exportación HAR 1.2 / JSON y botón para
+  adjuntar una petición como evidencia de un hallazgo. Contraseñas, cookies, tokens y campos
+  sensibles (`password`, `token`…) se enmascaran antes de guardar. Endpoints
+  `/api/projects/{id}/traffic` (+ `/{req}`, `/export`, `/evidence`).
+- `SECURITY.md` documenta qué guarda el grabador de tráfico y cómo tratar esas tablas y exportaciones.
 - Se puede cifrar la configuración, incluidas las claves de API, mediante un archivo de clave
   externo. Consulta el [alcance y la activación del cifrado](SECURITY.md#cifrado-opcional-de-ajustes).
 - Ajustes muestra un aviso cuando la configuración está bloqueada. Las pruebas de interfaz
