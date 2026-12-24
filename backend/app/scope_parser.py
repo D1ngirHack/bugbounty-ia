@@ -52,7 +52,6 @@ BLOCKED_EMAIL_PREFIXES = (
     "privacy", "dpo", "prensa", "press", "legal", "alertas", "notificaciones",
 )
 UA_KEY_RE = re.compile(r"user[\s_-]*agent", re.I)
-UA_ASSIGN_RE = re.compile(r"user[\s_-]*agent\s*[:=]\s*([^\r\n]+)", re.I)
 UA_VALUE_RE = re.compile(
     r"^\s*[-–—]?\s*(?P<base>\[[^\]\r\n]{1,80}\]|<[^>\r\n]{1,80}>|"
     r"[A-Za-z0-9][A-Za-z0-9._/\[\]{}()<>+-]{2,})"
@@ -72,6 +71,7 @@ UA_STOP = {
     "like", "valor", "value", "formato", "format", "tipo", "name", "nombre", "apodo",
     "todas", "cada", "una", "siempre", "always", "sent", "enviado", "enviar",
     "http", "https", "string", "cadena", "every", "cualquier",
+    "user-agent", "user_agent", "useragent", "user agent",
 }
 HEADER_RE = re.compile(
     r"(?<![A-Za-z0-9-])(X-[A-Za-z0-9-]{1,60})\s*:\s*(\[[^\]\r\n]{1,80}\]|[^\s,;'\"`<>]{1,120})")
@@ -300,12 +300,16 @@ def _clean_ua_value(raw: str) -> str:
 
 
 def _extract_user_agent(text: str) -> str:
-    # Primero el valor literal tras «User-Agent:». Así «User-Agent: [..] (h1)»
-    # no se confunde con el «HTTP» de la explicación anterior.
-    for match in UA_ASSIGN_RE.finditer(text or ""):
-        value = _clean_ua_value(match.group(1))
-        if value:
-            return value
+    # Primero el valor literal tras «User-Agent:». Se recorre cada mención por
+    # separado: una frase explicativa puede contener otra mención al literal
+    # («User-Agent: añade (h1) a tu User-Agent; ejemplo: User-Agent: [..] (h1)»).
+    for km in UA_KEY_RE.finditer(text or ""):
+        after = text[km.end():]
+        assigned = re.match(r"\s*[:=]\s*([^\r\n]+)", after)
+        if assigned:
+            value = _clean_ua_value(assigned.group(1))
+            if value:
+                return value
     # HackerOne también usa la forma «append the string (h1) to your user-agent».
     append = UA_APPEND_RE.search(text or "")
     if append:

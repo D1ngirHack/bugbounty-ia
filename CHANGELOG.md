@@ -12,7 +12,9 @@
 - **Requisitos tipo HackerOne mejor detectados**: `<username>@wearehackerone.com` se normaliza a
   `[username]@wearehackerone.com`; «User-Agent: `[..]` (h1)» / «append the string (h1)…» se guarda
   como `[user-agent] (h1)`, que la app convierte en `BugBountyAI (h1)` al ejecutar herramientas,
-  en vez de confundirlo con la palabra `HTTP` de la explicación.
+  en vez de confundirlo con la palabra `HTTP` de la explicación. Corregido además el caso de una
+  misma línea que menciona «User-Agent» de forma explicativa y luego el literal: el extractor
+  devuelve ahora `[user-agent] (h1)` y no la propia palabra `User-Agent` (`test_scope_requirements.py`).
 
 - **Checklist de configuración al importar el scope**: al pegar el texto completo del programa, la
   app extrae los requisitos de participación (email/alias, User-Agent, cabeceras HTTP obligatorias,

@@ -109,6 +109,7 @@ class ExtractParticipationTests(unittest.TestCase):
         self.assertEqual(part["email"], "[username]@wearehackerone.com")
         self.assertEqual(part["user_agent"], "[user-agent] (h1)")
         self.assertNotEqual(part["user_agent"], "HTTP")
+        self.assertNotEqual(part["user_agent"], "User-Agent")
         self.assertIsNone(part["rate_limit"])
         self.assertIn("accounts you own", part["accounts"])
         self.assertEqual(scope_parser.detect_platform(KHEALTH_TEXT), "hackerone")
@@ -130,6 +131,12 @@ class ExtractParticipationTests(unittest.TestCase):
         self.assertIn(("other", "ai.kanghealth"), out)
         self.assertIn(("other", "1180400838"), out)
         self.assertNotIn("kaccount.khealth.com", {e["value"] for e in res["in_scope"]})
+
+    def test_user_agent_mentioned_twice_in_one_line_prefers_literal(self):
+        text = ("- User-Agent: añade el string (h1) a tu User-Agent en todas las "
+                "peticiones (ejemplo: User-Agent: [..] (h1)).\n")
+        self.assertEqual(scope_parser.extract_participation(text)["user_agent"],
+                         "[user-agent] (h1)")
 
     def test_burp_scope_json_include_and_exclude(self):
         res = scope_parser.heuristic_parse(KHEALTH_BURP_JSON)

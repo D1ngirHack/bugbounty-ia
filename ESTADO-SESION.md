@@ -1,9 +1,9 @@
-# 🛡 BugBounty AI — Estado de la sesión (23 dic 2026)
+# 🛡 BugBounty AI — Estado de la sesión (24 dic 2026)
 
 ## Repositorio
 - **GitHub**: https://github.com/D1ngirHack/bugbounty-ia.git (rama `main`)
 - **Último commit de código**: `2f0ea7b`
-- **286 tests backend OK** (15 omitidos sin entorno de navegador; suite del proxy 15/15 y e2e Playwright 9/9 en `.venv-navegador`) · frontend compila · servidor en `http://127.0.0.1:8000`
+- **287 tests backend OK** (15 omitidos sin entorno de navegador; suite del proxy 15/15 y e2e Playwright 9/9 en `.venv-navegador`) · frontend compila · servidor en `http://127.0.0.1:8000`
 
 ## Proyectos reales en la base de datos
 
@@ -13,6 +13,7 @@
 | The Hackers Labs — VDP (Secur0) | `c5321e80d52f` | `github.com/CuriosidadesDeHackers/TheHackersLabs-Academy` (repo) | 4 | 1 |
 | Prueba analizar salida | `ff6ac7a7b643` | `*.test-scope.com` | 1 | 0 |
 | Demo — Example Corp | `e63fc302ede9` | ejemplo ficticio | 2 | 0 |
+| K Health — HackerOne (práctica) | `605784f64522` | `*.khealth.com` y `*.khealth-test.com` (CSV+JSON; 5 excl. + 6 guardias) | 0 | 0 |
 
 ## Lo que se ha construido en total
 
@@ -32,6 +33,8 @@
   de Burp. El CSV usa `eligible_for_submission` y el JSON `target.scope.include/exclude`; respeta
   `Ineligible`, conserva instrucciones y no confunde menor recompensa con exclusión. En el texto de
   HackerOne reconoce `<username>@wearehackerone.com` y el sufijo `(h1)` del User-Agent.
+- Extractor de requisitos: detecta `User-Agent: [..] (h1)` aunque la misma línea mencione
+  «User-Agent» de forma explicativa; test de regresión en `test_scope_requirements.py`.
 - Agente IA híbrido (plan → ejecutar → pivotar → analizar) con 22 herramientas
 - Navegador autónomo opcional (Playwright + mitmproxy, instala desde Ajustes)
 - IA configurable: OpenAI / Anthropic / Ollama / CLI (Claude/Codex/Gemini)
@@ -99,10 +102,14 @@
 - CHANGELOG.md con los cambios sin publicar
 - `docs/Guia-Uso-BugBounty-AI.pdf` (~60 páginas, profesional, incluye §9.5 grabador de tráfico,
   §4.7 cifrado ampliado, §4.8 sandbox Docker/bwrap y §4.9 MCP)
+- `docs/Practica-K-Health-HackerOne.pdf` (12 páginas): práctica real del 24-dic-2026 con el
+  programa K Health de HackerOne: proyecto, importación CSV+JSON, checklist de participación,
+  cuentas A/B, 2 HEAD in-scope con `BugBountyAI (h1)`, verificación de scope y capturas. También
+  disponible en Reportes PDF del proyecto y en `Proyectos/K Health — HackerOne (práctica)/`.
 - `docs/Guia-Profesional-Para-Tontos.pdf` (~16 páginas, para principiantes)
 
 ### Tests
-- Backend: 286 tests (15 omitidos sin navegador) incluyendo `test_private_evidence.py` (cifrado),
+- Backend: 287 tests (15 omitidos sin navegador) incluyendo `test_private_evidence.py` (cifrado),
   `test_sandbox.py` (selección docker/bwrap/auto, argv, limpieza, endpoints, fallo cerrado) y
   `test_scope_requirements.py` (extracción ES/EN, HackerOne/Burp, checklist, endpoints y validaciones)
 - Proxy del navegador: 15/15
